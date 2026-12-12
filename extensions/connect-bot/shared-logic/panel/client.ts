@@ -11,7 +11,7 @@
  * call with a fake of the same interface to observe the production URL, request options and
  * response parsing without touching `globalThis`.
  */
-import { type HttpRequestOptions, type HttpRequestResult, request } from "../../../../framework/interface/general/http";
+import { type HttpRequestFailure, type HttpRequestOptions, type HttpRequestResult, request } from "../../../../framework/interface/general/http";
 
 import type { ChatCredentials } from "../../../chat-connection";
 
@@ -50,6 +50,12 @@ let panelRequest: PanelRequest = request;
  */
 export function setPanelRequestForTest(next: PanelRequest | null): void {
 	panelRequest = next ?? request;
+}
+
+export class PanelRequestError extends Error {
+	constructor(readonly kind: HttpRequestFailure["kind"]) {
+		super("Panel request failed");
+	}
 }
 
 /** Result of one push attempt. */
@@ -94,7 +100,7 @@ export async function pushEvent(
 		// The panel is reached directly: never through an ambient or configured proxy.
 		proxy: false,
 	});
-	if (!result.ok) throw result.failure.error;
+	if (!result.ok) throw new PanelRequestError(result.failure.kind);
 	const response = result.response;
 	let body: unknown;
 	try {
@@ -108,8 +114,7 @@ export async function pushEvent(
 /**
  * Read a `register` success receipt, `{ outcome: "registered", onlineCount: N }` (N includes
  * this session). `undefined` for anything else — a non-2xx answer, or a 2xx answer whose body
- * is not the registered receipt. A panel that answers `404` therefore reports a failed arm
- * exactly as an unreachable one does.
+ * is not the registered receipt. HTTP rejection and invalid receipts keep distinct diagnostics.
  */
 export function readRegisterOutcome(outcome: PushOutcome): { readonly chatId: string; readonly token: string; readonly onlineCount: number } | undefined {
 	if (!outcome.ok || outcome.body === null || typeof outcome.body !== "object") return undefined;

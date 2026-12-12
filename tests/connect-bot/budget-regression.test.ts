@@ -66,7 +66,7 @@ const EVENTS_PATH = "/api/sessions/events";
 /** Arm success, verbatim, for one online session: what the panel's registered receipt produces. */
 const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
 /** Arm failure: the panel's answer never registered this session. */
-const ARM_FAILED = "无法连接 herdr-bot，未启用；请确认面板已启动";
+const ARM_FAILED = `无法连接 herdr-bot，未启用；登记请求超时（${TIGHT_BUDGET_MS}ms），请检查后端响应；远端登记结果未确认`;
 /** The `off` that happened locally while the panel never answered its unregister. */
 const PANEL_SILENT = "已在本地断开 herdr-bot；远端注销未确认";
 /** The `off` the panel answered. */

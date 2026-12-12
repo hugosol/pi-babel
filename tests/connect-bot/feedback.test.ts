@@ -1,24 +1,6 @@
-/**
- * The one text table at its own seam (E16, P37): `selectFeedback` — the pure function the contract
- * names — and the ten frozen texts it chooses between.
- *
- * The table is what every path that speaks to the operator goes through, so it is also where the
- * texts themselves can be checked without a harness, a panel or a session: each row below pairs a
- * normalized input with the words the behavior baseline fixed for it, and the expectations are the
- * baseline's own texts — the source of truth is the frozen table, never this function's output.
- *
- * Two things about the shape of the seam are checked here too, because they are what makes it one
- * table rather than a place where a status code decides a sentence: the silences (a disposal, an
- * unnoticed failure, a subagent) are answers of this function rather than absent calls, and the code
- * carries no numeric status at all. Which HTTP answer counts as "the panel is reachable" is the wire
- * client's and is exercised where it happens — `./off.test.ts` drives a `200` and a `404` to the same
- * row.
- */
+/** Operator notifications and silent outcomes. Registration diagnostics also run through arm.test.ts. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import * as path from "node:path";
 import { type FeedbackInput, selectFeedback } from "../../extensions/connect-bot/shared-logic/feedback";
-import { REPO_ROOT } from "../harness-dock/baseline";
 
 /** What one trigger says: a text at a severity, or nothing at all. */
 type Answer = { readonly level: "info" | "warning" | "error"; readonly message: string } | undefined;
@@ -31,12 +13,7 @@ interface Row {
 	readonly says: Answer;
 }
 
-/**
- * The rows the baseline fixes, in its order.
- *
- * Every text below is the baseline's verbatim — including the one change the migration decided, in
- * row H, whose usage error names `off` where the baseline wrote `offline`.
- */
+/** Representative connection, disconnection, and command outcomes. */
 const ROWS: readonly Row[] = [
 	{
 		letter: "A",
@@ -47,8 +24,8 @@ const ROWS: readonly Row[] = [
 	{
 		letter: "B",
 		label: "an arm no panel registered: this session is not being monitored",
-		input: { trigger: "arm", register: undefined },
-		says: { level: "error", message: "无法连接 herdr-bot，未启用；请确认面板已启动" },
+		input: { trigger: "arm-failed", failure: { kind: "transport" } },
+		says: { level: "error", message: "无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态" },
 	},
 	{
 		letter: "C",
@@ -122,7 +99,7 @@ const SILENCES: ReadonlyArray<readonly [string, FeedbackInput]> = [
 	["a refusal of a session that does have a UI", { trigger: "no-ui", hasUI: true }],
 ];
 
-describe("the table's words are the frozen baseline's, verbatim (E16, P37)", () => {
+describe("operator notifications describe connection outcomes", () => {
 	for (const { letter, label, input, says } of ROWS) {
 		test(`${letter}: ${label}`, () => {
 			expect(selectFeedback(input)).toEqual(says);
@@ -146,16 +123,4 @@ describe("the table's silences are its own answers, not absent calls (E16, P37)"
 	}
 });
 
-describe("no status code decides a sentence (P37)", () => {
-	test("the table's code carries no status at all", () => {
-		// The decision is the paths' normalized facts and nothing else: whether the panel was
-		// reachable at all, whether it registered this session, what the budget made of a push. A
-		// number appearing here would be a second vocabulary for the same outcome, and the wire
-		// client's own reading of `200`/`404` would have leaked into wording.
-		const code = readFileSync(path.join(REPO_ROOT, "extensions/connect-bot/shared-logic/feedback.ts"), "utf8")
-			.replace(/\/\*[\s\S]*?\*\//g, "")
-			.replace(/^\s*\/\/.*$/gm, "");
-		expect(code).not.toMatch(/\bstatus\b/);
-		expect(code).not.toMatch(/\b[1-5]\d\d\b/);
-	});
-});
+

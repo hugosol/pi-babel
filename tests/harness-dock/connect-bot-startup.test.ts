@@ -42,7 +42,7 @@ const MARKER_TEXT = "◐ connectBot";
 /** What the operator hears when the panel accepted the startup register. */
 const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
 /** What the operator hears when the panel did not answer as a register. */
-const ARM_FAILED = "无法连接 herdr-bot，未启用；请确认面板已启动";
+const ARM_FAILED = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
 /** The entry type connect-bot's own State would persist if it were session-entry (it is memory). */
 const STATE_ENTRY_TYPE = "connect-bot:state";
 

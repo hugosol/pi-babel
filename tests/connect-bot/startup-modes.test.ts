@@ -36,7 +36,7 @@ const MARKER_AREA_PLACEMENT = "aboveEditor";
 /** The extension's marker text: what the area shows while `enabled`. */
 const MARKER_TEXT = "◐ connectBot";
 /** What the operator is told when the panel did not answer as a register. */
-const ARM_FAILED = "无法连接 herdr-bot，未启用；请确认面板已启动";
+const ARM_FAILED = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
 /** What the operator is told when a registered session is connected. */
 const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
 /** What the operator is told when an explicit off removed the row. */
@@ -428,6 +428,7 @@ describe("an illegal startup policy refuses the binding before any business effe
 interface RegisterFailure {
 	/** What this controlled failure represents, in the scenario's own words. */
 	readonly label: string;
+	readonly expected: string;
 	/** The answer's status, when the panel answered at all. */
 	readonly status?: number;
 	/** The answer's body, when the panel answered at all. */
@@ -442,10 +443,10 @@ interface RegisterFailure {
  * never settles as a response at all.
  */
 const REGISTER_FAILURES: readonly RegisterFailure[] = [
-	{ label: "a refusal", status: 503, body: { error: "refused" } },
-	{ label: "a 2xx answer that is not the registered receipt", status: 200, body: { outcome: "accepted" } },
-	{ label: "a registered-shaped answer without its online count", status: 200, body: { outcome: "registered" } },
-	{ label: "a request the transport rejects (unreachable panel or the wait running out)", rejection: new Error("The request timed out") },
+	{ label: "a refusal", expected: ARM_FAILED, status: 503, body: { error: "refused" } },
+	{ label: "a 2xx answer that is not the registered receipt", expected: "无法连接 herdr-bot，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本", status: 200, body: { outcome: "accepted" } },
+	{ label: "a registered-shaped answer without its online count", expected: "无法连接 herdr-bot，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本", status: 200, body: { outcome: "registered" } },
+	{ label: "a request the transport rejects (unreachable panel or the wait running out)", expected: "无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态", rejection: new Error("The request timed out") },
 ];
 
 /**
@@ -502,7 +503,7 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			await announced;
 
 			// The one attempt failed and said exactly what a failed command-path arm says.
-			expect(double.notifications).toEqual([ARM_FAILED]);
+			expect(double.notifications).toEqual([failure.expected]);
 			expect(double.notificationLevels).toEqual(["error"]);
 			expect(sentKinds(requests)).toEqual(["register"]);
 			// The startup publication is the area cleared: the declared value never left off.
@@ -534,7 +535,7 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			// itself rather than assuming it landed in the same microtask as the notification.
 			expect(await waitFor(() => sentKinds(requests).includes("state"))).toBe(true);
 			expect(sentKinds(requests)).toEqual(["register", "register", "state"]);
-			expect(double.notifications).toEqual([ARM_FAILED, CONNECTED]);
+			expect(double.notifications).toEqual([failure.expected, CONNECTED]);
 			expect(double.widgets[double.widgets.length - 1]?.lines).toEqual([MARKER_TEXT]);
 			expect(double.timers).toHaveLength(1);
 
@@ -543,7 +544,7 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			double.run("connect-bot", "off", ctx);
 			await disconnected;
 			expect(sentKinds(requests)).toEqual(["register", "register", "state", "unregister"]);
-			expect(double.notifications).toEqual([ARM_FAILED, CONNECTED, DISCONNECTED]);
+			expect(double.notifications).toEqual([failure.expected, CONNECTED, DISCONNECTED]);
 			expect(double.widgets[double.widgets.length - 1]?.lines).toBeUndefined();
 			expect(double.timers.every(timer => timer.cancelled)).toBe(true);
 			// Even a successful connection is held in memory only: no session-entry payload exists.

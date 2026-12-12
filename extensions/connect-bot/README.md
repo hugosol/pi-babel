@@ -7,6 +7,21 @@ harness-independent logic is under [`shared-logic/`](shared-logic). Its OMP asse
 [`harnesses/pi-assembly.ts`](harnesses/pi-assembly.ts), each behind one thin entrypoint per
 [startup mode](#startup-modes).
 
+## Registration diagnostics
+
+A reachable page does not confirm session registration. connect-bot sends registration to
+`POST /api/sessions/events` and enables the connection only after a valid receipt.
+
+Failure notices distinguish transport failure, timeout with the configured budget, invalid HTTP
+configuration, cancellation, HTTP rejection, and an invalid success receipt. HTTP rejections show
+the status and, for known backend codes, the code and an explanation. A 404 points to the panel
+address or backend version. An invalid 2xx receipt points to an incompatible response format.
+Unknown codes, response bodies, and transport error details are not displayed because they may
+contain credentials. Existing occupancy, history-save, and unresolved-group notices are unchanged.
+
+A timeout or cancellation does not prove that the backend rejected the registration. Failure
+leaves connect-bot disabled and does not schedule a retry.
+
 ## Chat connection and native sessions
 
 One successful registration admits one concrete native session. The backend supplies its Chat ID
@@ -337,7 +352,7 @@ exactly by the held-register case above; the visual check confirms how those two
 
 **P19 — a failed registration stays off.** Stop the panel, exit the session, and launch the same
 automatic entrypoint again in a fresh process. The terminal shows
-`无法连接 herdr-bot，未启用；请确认面板已启动`, no marker and no enabled notice. Type a prompt: the
+`无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态`, no marker and no enabled notice. Type a prompt: the
 input is refused without reaching the model. Restart the panel, then run `/connect-bot`; the marker
 and connected notice appear. Submit a new prompt and verify only that prompt runs. Alternatively,
 use `/connect-bot off` to continue ordinary conversation without Chat authority.
