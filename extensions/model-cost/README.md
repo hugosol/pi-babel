@@ -2,6 +2,20 @@
 
 The consumption widget and `/budget` command for OMP and Pi show request-priced cost, session and Round totals, subagent runtime, Codex allowance estimates, and DeepSeek balance. Load the [OMP entrypoint](../../entrypoints/omp/model-cost.ts) or the [Pi entrypoint](../../entrypoints/pi/model-cost.ts). Both use [`definition.ts`](definition.ts) and [`shared-logic/`](shared-logic). See the [glossary](GLOSSARY.md) for accounting terms and [model data maintenance](docs/model-data-maintenance.md) for pricing sources.
 
+## OMP conversation usage
+
+OMP accounts the usage reported by assistant messages in each actual conversation, including
+subagent conversations. Automatic titles and other auxiliary requests outside that message stream
+are excluded. Failed or cancelled messages contribute their reported usage; a message with no
+reliable usage shows `本次请求未获取到用量数据（usage），未计入统计。` and adds no consumption.
+Provider-internal retries are visible only through the usage the resulting message reports.
+
+Tree navigation does not replay consumption or subtract earlier spending. A fork records only
+new consumption under its new session identity. Existing subagent aggregation is unchanged.
+HTTP status, headers and transport request IDs are unavailable for these Turns because the host's
+provider hooks do not identify which conversation message they belong to. Model and start time
+come from the assistant message; when its timestamp is absent, the observed message-start time is used.
+
 ## Codex allowance display
 
 When a successful account query provides a weekly allowance but no five-hour reading is held,

@@ -350,7 +350,7 @@ describe("reliable usage is accounted and an established zero is not the same as
 		expect(runtime.view.own(MAIN.sessionId)).toBeUndefined();
 		expect(boundary.feedback).toHaveLength(1);
 		expect(boundary.feedback[0]?.level).toBe("warning");
-		expect(boundary.feedback[0]?.message).toContain("没有可靠的 usage");
+		expect(boundary.feedback[0]?.message).toBe("本次请求未获取到用量数据（usage），未计入统计。");
 	});
 
 	test("a reading the harness reported as zero is accounted as the confirmed zero it is", async () => {

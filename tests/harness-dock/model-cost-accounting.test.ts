@@ -139,7 +139,7 @@ describe("a real request reaches the accounting with the host's own facts (P1, P
 			const notices = noticesOf(run.session);
 			expect(notices).toHaveLength(1);
 			expect(notices[0]?.level).toBe("warning");
-			expect(notices[0]?.message).toContain("没有可靠的 usage");
+			expect(notices[0]?.message).toContain("本次请求未获取到用量数据（usage），未计入统计。");
 			expect(run.session.stderr()).not.toContain("缺适用价格");
 		} finally {
 			await disposeRun(run);
@@ -192,7 +192,7 @@ describe("a real request reaches the accounting with the host's own facts (P1, P
 			// Nothing was skipped and no price was missing, so nothing is reported: the amount the
 			// extension's own data states is applied without an operator notice.
 			expect(noticesOf(run.session)).toEqual([]);
-			expect(run.session.stderr()).not.toContain("没有可靠的 usage");
+			expect(run.session.stderr()).not.toContain("本次请求未获取到用量数据（usage），未计入统计。");
 			expect(run.session.stderr()).not.toContain("缺适用价格");
 		} finally {
 			await disposeRun(run);
@@ -216,7 +216,7 @@ describe("a real request reaches the accounting with the host's own facts (P1, P
 			const notices = noticesOf(run.session);
 			expect(notices).toHaveLength(1);
 			expect(notices[0]?.level).toBe("warning");
-			expect(notices[0]?.message).toContain("没有可靠的 usage");
+			expect(notices[0]?.message).toContain("本次请求未获取到用量数据（usage），未计入统计。");
 			expect(run.session.stderr()).not.toContain("缺适用价格");
 		} finally {
 			await disposeRun(run);

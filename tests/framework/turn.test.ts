@@ -2,8 +2,8 @@
  * The Turn axis's native mapping at the public adapter seam (S1; contract P57; ticket 05).
  *
  * What the framework owes here is the *mapping*, not the Turn rules (those are the port double's
- * suite): a request start becomes a start signal with the request's own model and session; the
- * response boundary becomes the HTTP facts; the finalized assistant message becomes the settle with
+ * suite): an assistant message starts a Turn with its own model and session; auxiliary provider
+ * requests contribute no Turn or HTTP facts; the finalized assistant message becomes the settle with
  * its outcome and its reported usage. Above all, the harness's own turn boundary — which fires only
  * after the requested tools ran and carries their results — is not this axis's end. That is shown
  * by driving it: a tool-requesting response settles its Turn before the tools run, delivering that
@@ -112,7 +112,9 @@ interface NativeSurface {
 	readonly roundSessions: SessionFacts[];
 	/** The context the framework handed the factory, once the binding ran. */
 	readonly implementationContext: () => ImplementationContext;
-	startRequest(surface: SessionSurface): void;
+	startRequest(surface: SessionSurface, message?: OmpAgentMessage): void;
+	providerRequestStarts(surface: SessionSurface): void;
+	navigateTree(surface: SessionSurface): void;
 	responseArrives(surface: SessionSurface, http: { status: number; requestId?: string }): void;
 	streamUsage(surface: SessionSurface, message: OmpAgentMessage): void;
 	messageEnds(surface: SessionSurface, message: OmpAgentMessage): void;
@@ -246,7 +248,12 @@ function boundSurface(
 			if (implementationContext === undefined) throw new Error("the probe factory never ran");
 			return implementationContext;
 		},
-		startRequest: surface => deliver("before_provider_request", { type: "before_provider_request", payload: {} } as never, contextOf(surface)),
+		startRequest: (surface, message) => deliver("message_start", {
+			type: "message_start",
+			message: message ?? { role: "assistant", provider: surface.model?.provider, model: surface.model?.id },
+		} as never, contextOf(surface)),
+		providerRequestStarts: surface => deliver("before_provider_request", { type: "before_provider_request", payload: {} } as never, contextOf(surface)),
+		navigateTree: surface => deliver("session_tree", { type: "session_tree", oldLeafId: "old", newLeafId: "earlier" } as never, contextOf(surface)),
 		responseArrives: (surface, http) =>
 			deliver(
 				"after_provider_response",
@@ -293,6 +300,77 @@ function assistantMessage(overrides: Partial<OmpAgentMessage> = {}): OmpAgentMes
 }
 
 describe("the native model-cycle facts map to the framework's Turn facts (P57)", () => {
+	test("overlapping auxiliary requests never replace or settle a conversation Turn", () => {
+		const surface = boundSurface();
+		const { stderr } = withCapturedStderr(() => {
+			surface.providerRequestStarts(MAIN);
+			surface.startRequest(MAIN);
+			surface.providerRequestStarts(MAIN);
+			surface.responseArrives(MAIN, { status: 200, requestId: "title-response" });
+			surface.streamUsage(MAIN, assistantMessage({ usage: { input: 4, output: 1, totalTokens: 5 } }));
+			surface.providerRequestStarts(MAIN);
+			surface.messageEnds(MAIN, assistantMessage());
+			surface.responseArrives(MAIN, { status: 200, requestId: "late-title-response" });
+			surface.startRequest(MAIN);
+			surface.messageEnds(MAIN, assistantMessage({ responseId: "next-response" }));
+		});
+		expect(stderr).not.toContain("dropped");
+		expect(surface.starts).toHaveLength(2);
+		expect(surface.ends.map(end => end.turn.turnId)).toEqual(surface.starts.map(start => start.turn.turnId));
+		expect(surface.ends.map(end => end.end.usage?.totalTokens)).toEqual([20, 20]);
+		expect(surface.ends.every(end => end.end.http === undefined)).toBe(true);
+	});
+
+	test("message identity and timestamps win over the current model and delivery clock", () => {
+		const surface = boundSurface();
+		surface.startRequest(MAIN, assistantMessage({ provider: "another-provider", model: "another-model", timestamp: 1000 }));
+		surface.messageEnds({ ...MAIN, model: undefined }, assistantMessage({ completedAt: 1500 }));
+		expect(surface.starts[0].turn.provider).toBe("another-provider");
+		expect(surface.starts[0].turn.model).toBe("another-model");
+		expect(surface.starts[0].turn.startedAt).toBe(1000);
+		expect(surface.ends[0].end.endedAt).toBe(1500);
+	});
+
+	test.each(["error", "aborted"])("a %s attempt and its retry retain their own reported usage", stopReason => {
+		const surface = boundSurface();
+		surface.startRequest(MAIN);
+		surface.messageEnds(MAIN, assistantMessage({ stopReason, usage: { input: 3, output: 2, totalTokens: 5 } }));
+		surface.startRequest(MAIN);
+		surface.messageEnds(MAIN, assistantMessage());
+		surface.messageEnds(MAIN, assistantMessage());
+		expect(surface.ends.map(end => end.end.usage?.totalTokens)).toEqual([5, 20]);
+		expect(surface.ends.map(end => end.end.outcome)).toEqual([stopReason === "error" ? "failed" : "cancelled", "completed"]);
+		expect(new Set(surface.ends.map(end => end.turn.turnId)).size).toBe(2);
+	});
+
+	test("a missing-usage attempt does not absorb its retry's usage", () => {
+		const surface = boundSurface();
+		surface.startRequest(MAIN);
+		surface.messageEnds(MAIN, assistantMessage({ stopReason: "error", usage: undefined }));
+		surface.startRequest(MAIN);
+		surface.messageEnds(MAIN, assistantMessage());
+		expect(surface.ends.map(end => end.end.usage?.totalTokens)).toEqual([undefined, 20]);
+	});
+
+	test("tree navigation adds no usage and a fork keeps its new consumption separate", () => {
+		const surface = boundSurface();
+		surface.startRequest(MAIN);
+		surface.messageEnds(MAIN, assistantMessage());
+		surface.navigateTree(MAIN);
+		surface.providerRequestStarts(MAIN);
+		surface.responseArrives(MAIN, { status: 200, requestId: "branch-summary" });
+		expect(surface.ends.map(end => end.end.usage?.totalTokens)).toEqual([20]);
+		surface.startRequest(MAIN);
+		surface.messageEnds(MAIN, assistantMessage());
+		const fork = { ...MAIN, sessionId: "sess-fork" };
+		surface.navigateTree(fork);
+		surface.startRequest(fork);
+		surface.messageEnds(fork, assistantMessage());
+		expect(surface.ends.map(end => [end.turn.session.sessionId, end.end.usage?.totalTokens])).toEqual([
+			["sess-main", 20], ["sess-main", 20], ["sess-fork", 20],
+		]);
+	});
+
 	test("a tool-requesting response settles its own Turn before the tools run, and the follow-up request is a new Turn", () => {
 		const surface = boundSurface();
 		surface.runStarts(MAIN);
@@ -324,7 +402,7 @@ describe("the native model-cycle facts map to the framework's Turn facts (P57)",
 		expect(surface.ends[0].turn.turnId).toBe(surface.starts[0].turn.turnId);
 		expect(surface.ends[1].turn.turnId).toBe(surface.starts[1].turn.turnId);
 		expect(surface.starts[1].turn.session).toEqual(surface.starts[0].turn.session);
-		expect(surface.ends[1].end.providerRequestId).toBe("req-wire-2");
+		expect(surface.ends[1].end.providerRequestId).toBeUndefined();
 	});
 
 	test("a request start fixes the request's own model and the actual session facts", () => {
@@ -348,7 +426,7 @@ describe("the native model-cycle facts map to the framework's Turn facts (P57)",
 		expect(start.unavailable).toEqual(["round", "catalog price"]);
 	});
 
-	test("the response boundary and the finalized assistant message are one Turn's end", () => {
+	test("assistant usage settles without attributing unrelated HTTP response facts", () => {
 		const surface = boundSurface();
 		surface.runStarts(MAIN);
 		surface.startRequest(MAIN);
@@ -359,9 +437,9 @@ describe("the native model-cycle facts map to the framework's Turn facts (P57)",
 		const end = surface.ends[0];
 		expect(end.turn.roundId).toBe("sess-main#1");
 		expect(end.end.usage).toEqual({ input: 10, output: 7, cacheRead: 3, cacheWrite: 0, totalTokens: 20 });
-		expect(end.end.http?.status).toBe(200);
-		expect(end.end.http?.headers).toEqual({ "x-request-id": "req-wire-1" });
-		expect(end.end.providerRequestId).toBe("req-wire-1");
+		expect(end.end.http).toBeUndefined();
+		expect(end.end.providerRequestId).toBeUndefined();
+		expect(end.end.unavailable).toEqual(["HTTP response facts"]);
 		expect(end.end.providerResponseId).toBe("resp-wire-9");
 		expect(end.end.outcome).toBe("completed");
 	});
@@ -378,8 +456,11 @@ describe("the native model-cycle facts map to the framework's Turn facts (P57)",
 		expect(failed.ends[0].end.outcome).toBe("failed");
 	});
 
-	test("a message that is not the assistant response settles nothing", () => {
+	test("user and tool-result messages neither start nor settle a Turn", () => {
 		const surface = boundSurface();
+		surface.startRequest(MAIN, { role: "user" });
+		surface.startRequest(MAIN, { role: "toolResult" });
+		expect(surface.starts).toHaveLength(0);
 		surface.startRequest(MAIN);
 		surface.messageEnds(MAIN, { role: "user" });
 		surface.messageEnds(MAIN, { role: "toolResult" });
@@ -387,14 +468,14 @@ describe("the native model-cycle facts map to the framework's Turn facts (P57)",
 		expect(surface.ends).toHaveLength(0);
 	});
 
-	test("a context that reports no model fact starts no Turn, and says so on the diagnostic channel", () => {
+	test("an assistant message without model identity starts no Turn and reports the missing fact", () => {
 		const surface = boundSurface();
 		const { stderr } = withCapturedStderr(() => surface.startRequest({ ...MAIN, model: undefined }));
 
 		// No start is fabricated for a request whose model identity this host did not report, and the
 		// fact that could not be obtained is what the operator channel says.
 		expect(surface.starts).toHaveLength(0);
-		expect(stderr).toContain("reports no model identity at a request start");
+		expect(stderr).toContain("reports no model identity at an assistant message start");
 	});
 
 	test("a streamed reading is reported once per distinct usage, never as the final one", () => {
@@ -612,9 +693,7 @@ describe("the harness's own model prices reach the factory and the request-start
 		// The issued request keeps the price its own start fixed, even though the catalog moved while it
 		// was in flight; the end repeats the start's record rather than reading the catalog again.
 		expect(surface.ends[0].turn.price).toEqual(first);
-		// The transport's own reference id is carried apart and is not the Turn's identity.
-		expect(surface.ends[0].end.providerRequestId).toBe("req-wire-7");
-		expect(surface.ends[0].turn.turnId).not.toBe("req-wire-7");
+		expect(surface.ends[0].end.providerRequestId).toBeUndefined();
 
 		// A request issued after the change is priced from the catalog as it stands then, which is what
 		// makes the first snapshot an observation about the start rather than a frozen first answer.
