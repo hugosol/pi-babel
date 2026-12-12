@@ -498,8 +498,8 @@ describe("the scope declaration decides which sessions a group observes (P57)", 
 		// nor the delivery the failing handler was handed was disturbed.
 		expect(received).toHaveLength(1);
 		const diagnostics = double.diagnostics.join("\n");
-		expect(diagnostics).toContain("turn_start handler failed: boom");
-		expect(diagnostics).toContain("turn_end handler failed: async boom");
+		expect(diagnostics).toContain("turn_start handler failed: Error: boom");
+		expect(diagnostics).toContain("turn_end handler failed: Error: async boom");
 	});
 
 	test("a Turn delivery reaches only the group that declared the Turn axis", () => {

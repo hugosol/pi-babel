@@ -86,17 +86,17 @@ export function startupImplementation(
 	if (startup === undefined) return;
 	try {
 		Promise.resolve(startup(delivery)).catch((error: unknown) => {
-			const detail = error instanceof Error ? error.message : String(error);
+			const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 			reportFailure(`${extensionId}: startup activation failed: ${detail}`);
 		});
 	} catch (error) {
-		const detail = error instanceof Error ? error.message : String(error);
+		const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 		reportFailure(`${extensionId}: startup activation failed: ${detail}`);
 	}
 }
 
 function reportError(extensionId: string, operation: string, error: unknown, report: (message: string) => void): void {
-	report(`${extensionId}: ${operation} failed: ${error instanceof Error ? error.message : String(error)}`);
+	report(`${extensionId}: ${operation} failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
 }
 
 function closeAttempt(attempt: Attempt | undefined, report: (error: unknown) => void): Promise<void> | undefined {
@@ -178,7 +178,7 @@ function startBudget(
 	try {
 		policy = initializationPolicy();
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
+		const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
 		entry.outcome = { status: "failed", reason: "configuration", message };
 		reportError(extensionId, "initialization", message, reportFailure);
 		return;
@@ -235,7 +235,7 @@ function startBudget(
 				await closeAttempt(current, cleanupFailure);
 				if (!withinBudget()) return;
 				if (retries === policy.maxRetries) {
-					const detail = error instanceof Error ? error.message : String(error);
+					const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 					complete({ status: "failed", reason: "retries-exhausted", message: `retry limit exhausted (${detail})` });
 					return;
 				}
@@ -248,7 +248,7 @@ function startBudget(
 		}
 	}).catch((error: unknown) => {
 		if (!withinBudget()) return;
-		const message = error instanceof Error ? error.message : String(error);
+		const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
 		complete({ status: "failed", reason: "configuration", message });
 	}).then(() => attempt?.closing);
 	trackWork(record, work);

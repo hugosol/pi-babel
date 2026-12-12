@@ -4,6 +4,7 @@ import { defineAdapterDelivery } from "../../../../../framework/runtime/adapter-
 import { toolConfirmation } from "../../../../../framework/runtime/tool-confirmation";
 import { clipToolOutput } from "../../../../tool-output";
 import type { OmpExtensionApi } from "./types";
+import { feedbackTransport } from "./feedback";
 
 const spinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const spinnerMs = 120;
@@ -82,6 +83,9 @@ export function registerOmpTool(api: OmpExtensionApi): (tool: BoundTool) => void
 							(active, label) => api.events?.emit?.("herdr:blocked", { active, label }),
 						),
 					}));
+				} catch (error) {
+					feedbackTransport(ctx).notify("error", `${tool.name} failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+					throw error;
 				} finally { stop(); }
 			},
 		});

@@ -140,7 +140,7 @@ export function dispatchToGroups<K extends SemanticEvent["kind"]>(
 			settling.push(
 				Promise.resolve(outcome)
 					.catch((error: unknown) => {
-						const detail = error instanceof Error ? error.message : String(error);
+						const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 						reportFailure(`${extensionId}: ${kind} handler failed: ${detail}`);
 					})
 					.finally(() => {
@@ -148,7 +148,7 @@ export function dispatchToGroups<K extends SemanticEvent["kind"]>(
 					}),
 			);
 		} catch (error) {
-			const detail = error instanceof Error ? error.message : String(error);
+			const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 			reportFailure(`${extensionId}: ${kind} handler failed: ${detail}`);
 			step.settled?.();
 		}

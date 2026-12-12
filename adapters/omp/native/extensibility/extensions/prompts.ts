@@ -19,6 +19,7 @@ export interface RunInitiationContext {
 	readonly record: (ctx: OmpSessionContext) => OmpSessionContext;
 	readonly owner: (ctx: OmpSessionContext) => OwnerReference;
 	readonly markers: (ctx: OmpSessionContext) => MarkerTransport;
+	readonly reportDiagnostic: (message: string) => void;
 }
 
 /** Subscribes the native run-initiation hook once for this binding. */
@@ -27,26 +28,34 @@ export function observeRunInitiation(
 	handler: Parameters<HarnessPort["onRunInitiation"]>[0],
 	context: RunInitiationContext,
 ): void {
+	const fail = (error: unknown): never => {
+		context.reportDiagnostic(`pi-pidgin: before_agent_start handler failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+		throw error;
+	};
 	pi.on("before_agent_start", (event, ctx) => {
-		const recorded = context.record(ctx);
-		const contribution = handler(defineAdapterDelivery("run", {
-			owner: context.owner(recorded),
-			contributionIdentities: contributionIdentitiesOf(ctx),
-			markers: context.markers(ctx),
-		}));
-		const commit = (planned: RunPreparation | undefined): OmpRunInitiationResult | undefined => {
-			if (planned === undefined) return undefined;
-			const { contribution, systemContext } = planned;
-			return {
-				...(contribution === undefined ? {} : { message: {
-					customType: contribution.identity, content: contribution.content,
-					display: contribution.display, attribution: contribution.attribution,
-				} }),
-				...(systemContext === undefined || event?.systemPrompt === undefined ? {} : {
-					systemPrompt: [...event.systemPrompt, systemContext],
-				}),
+		try {
+			const recorded = context.record(ctx);
+			const contribution = handler(defineAdapterDelivery("run", {
+				owner: context.owner(recorded),
+				contributionIdentities: contributionIdentitiesOf(ctx),
+				markers: context.markers(ctx),
+			}));
+			const commit = (planned: RunPreparation | undefined): OmpRunInitiationResult | undefined => {
+				if (planned === undefined) return undefined;
+				const { contribution, systemContext } = planned;
+				return {
+					...(contribution === undefined ? {} : { message: {
+						customType: contribution.identity, content: contribution.content,
+						display: contribution.display, attribution: contribution.attribution,
+					} }),
+					...(systemContext === undefined || event?.systemPrompt === undefined ? {} : {
+						systemPrompt: [...event.systemPrompt, systemContext],
+					}),
+				};
 			};
-		};
-		return contribution instanceof Promise ? contribution.then(commit) : commit(contribution);
+			return contribution instanceof Promise ? contribution.then(commit).catch(fail) : commit(contribution);
+		} catch (error) {
+			return fail(error);
+		}
 	});
 }

@@ -106,7 +106,7 @@ test("OMP command registration preserves awaited success, refusal and rejected-a
 	await run!("clear", ctx);
 	expect(notices).toEqual([
 		{ level: "error", message: BUDGET_HELP },
-		{ level: "error", message: "/budget clear failed: the new period was refused" },
+		{ level: "error", message: expect.stringContaining("/budget clear failed: Error: the new period was refused") },
 	]);
 	expect(steps).toEqual(["started", "finished"]);
 });
@@ -240,7 +240,7 @@ describe("the host chain waits for the action, and an unhandled failure is repor
 		const run = await double.runToCompletion("budget", { args: "clear" });
 
 		expect(run.feedback).toEqual([
-			{ level: "error", message: "/budget clear failed: the archive could not be published" },
+			{ level: "error", message: expect.stringContaining("/budget clear failed: Error: the archive could not be published") },
 		]);
 	});
 
@@ -258,7 +258,7 @@ describe("the host chain waits for the action, and an unhandled failure is repor
 		const run = await double.runToCompletion("budget", { args: "clear" });
 
 		expect(run.feedback).toEqual([
-			{ level: "error", message: "/budget clear failed: the new period was refused" },
+			{ level: "error", message: expect.stringContaining("/budget clear failed: Error: the new period was refused") },
 		]);
 		// The framework did not retry: one invocation, one report.
 		expect(run.feedback).toHaveLength(1);
