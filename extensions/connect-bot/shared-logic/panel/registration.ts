@@ -6,11 +6,11 @@ import { reportDiagnostic } from "../../../../framework/interface/general/diagno
 import type { SessionCapability, SessionEventDelivery } from "../../../../framework/interface/session";
 import type { OwnerCapabilityHandle, OwnerReference } from "../../../../framework/interface/state";
 import { chatCredentials, openChatConnection, type ChatConnection, type ChatCredentials } from "../../../chat-connection";
-import { publishFeedback } from "../feedback";
+import { publishFeedback, type RegistrationFailure } from "../feedback";
 import type { ManagedTimers } from "../managed-timer";
 import { botSessions, type BotSession, type SessionFacts, stopLocalEffects } from "../session/session";
 import { applyRoundEdge, reportState, type RoundEdge } from "../session/state-machine";
-import { eventRejection, pushEvent, readRegisterOutcome } from "./client";
+import { eventRejection, PanelRequestError, pushEvent, readRegisterOutcome } from "./client";
 import { connectBotConfig } from "./config";
 import { disarmLocally } from "./disarm";
 import { initialHealth, pushResultObserver } from "./failure-budget";
@@ -264,7 +264,9 @@ export class PanelRegistrations {
 		const launch = this.#launch?.ownerKey === ownerKey ? this.#launch.admission : undefined;
 		if (launch) data.launch = launch;
 		// Do not abort this write on leave. A late successful receipt is needed for unregister.
-		const outcome = await pushEvent(endpoint, { sessionId: facts.sessionId, kind: "register", data }, requestTimeoutMs).catch(() => undefined);
+		const result = await pushEvent(endpoint, { sessionId: facts.sessionId, kind: "register", data }, requestTimeoutMs)
+			.catch(error => error instanceof PanelRequestError ? error : new PanelRequestError("transport"));
+		const outcome = result instanceof PanelRequestError ? undefined : result;
 		const receipt = outcome && readRegisterOutcome(outcome);
 		if (receipt === undefined) {
 			const code = outcome && eventRejection(outcome);
@@ -279,7 +281,12 @@ export class PanelRegistrations {
 				if (code === "session-ungrouped") publishFeedback(delivery.capability.feedback, { trigger: "ungrouped" });
 				else if (code === "chat-occupied") publishFeedback(delivery.capability.feedback, { trigger: "occupied" });
 				else if (code === "history-save-failed") publishFeedback(delivery.capability.feedback, { trigger: "history-unavailable" });
-				else publishFeedback(delivery.capability.feedback, { trigger: "arm", register: undefined });
+				else {
+					const failure: RegistrationFailure = result instanceof PanelRequestError
+						? result.kind === "timeout" ? { kind: "timeout", timeoutMs: requestTimeoutMs } : { kind: result.kind }
+						: result.ok ? { kind: "invalid-receipt", status: result.status } : { kind: "http", status: result.status, code };
+					publishFeedback(delivery.capability.feedback, { trigger: "arm-failed", failure });
+				}
 			}
 			return outcome && outcome.status >= 400 && outcome.status < 500 ? "not-needed" : "unconfirmed";
 		}

@@ -2293,7 +2293,7 @@ async function phaseReadingSemantics(cli: PiCli): Promise<void> {
 	const silentRecords = silentDocument === undefined ? [] : sessionsOf(silentDocument);
 	observe(
 		"a request whose provider reported no usage is skipped and told about, not counted as free",
-		silentNotices.some(message => message.includes("没有可靠的 usage 读数")) &&
+		silentNotices.some(message => message === "本次请求未获取到用量数据（usage），未计入统计。") &&
 			silent.run.capture.requests().length === 1 &&
 			silentRecords.length === 0,
 		`notices ${JSON.stringify(silentNotices)}, requests ${silent.run.capture.requests().length}, document ${JSON.stringify(silentDocument)}`,

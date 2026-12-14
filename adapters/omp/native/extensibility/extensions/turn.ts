@@ -1,6 +1,6 @@
 /**
- * OMP Turn observations: native subscriptions, response mapping and per-subscription
- * streaming readings from the extension runner's provider/message hooks. `lifecycle.ts` supplies
+ * OMP Turn observations from assistant messages in each session's conversation.
+ * Provider hooks also carry auxiliary requests and cannot identify these Turns. `lifecycle.ts` supplies
  * the delivery frame and binding diagnostics; `session-facts.ts` reads the Session/Owner facts. The shared framework owns Turn identity,
  * association and lifecycle semantics.
  */
@@ -81,12 +81,12 @@ export function observeTurns(
 	// a streaming event fires per delta, and only a changed reading is a fact at all.
 	const streamed = new Map<string, TurnUsage>();
 
-	pi.on("before_provider_request", (_event, ctx) => {
-		const model = ctx.model;
-		if (model?.id === undefined || model.provider === undefined) {
-			// The request's model identity is the one fact this signal cannot be without: a
-			// start that named no model would attribute and price the request to nothing.
-			context.reportMissingFact("model identity at a request start");
+	pi.on("message_start", (event, ctx) => {
+		const message = event.message;
+		if (message.role !== "assistant") return;
+		streamed.delete(ctx.sessionManager.getSessionId());
+		if (message.model === undefined || message.provider === undefined) {
+			context.reportMissingFact("model identity at an assistant message start");
 			return;
 		}
 		handler(defineAdapterDelivery("turn", {
@@ -94,32 +94,11 @@ export function observeTurns(
 			signal: {
 				kind: "request_started",
 				session: context.session(ctx),
-				at: Date.now(),
-				provider: model.provider,
-				model: model.id,
+				at: message.timestamp ?? Date.now(),
+				provider: message.provider,
+				model: message.model,
 			},
 		}));
-	});
-	pi.on("after_provider_response", (event, ctx) => {
-		handler(defineAdapterDelivery("turn", {
-			...context.frame(ctx),
-			signal: {
-				kind: "response_received",
-				session: context.session(ctx),
-				http: {
-					status: event.status,
-					headers: event.headers,
-					...(event.metadata === undefined ? {} : { metadata: event.metadata }),
-					...(typeof event.requestId === "string" && event.requestId.length > 0
-						? { requestId: event.requestId }
-						: {}),
-				},
-			},
-		}));
-	});
-	pi.on("message_start", (_event, ctx) => {
-		// A new message begins: the next response's streaming readings are its own.
-		streamed.delete(ctx.sessionManager.getSessionId());
 	});
 	pi.on("message_update", (event, ctx) => {
 		if (event.message.role !== "assistant") return;
@@ -139,12 +118,13 @@ export function observeTurns(
 		// hook also fires for is not a model cycle's end.
 		if (event.message.role !== "assistant") return;
 		const usage = usageOf(event.message);
+		streamed.delete(ctx.sessionManager.getSessionId());
 		handler(defineAdapterDelivery("turn", {
 			...context.frame(ctx),
 			signal: {
 				kind: "response_settled",
 				session: context.session(ctx),
-				at: Date.now(),
+				at: event.message.completedAt ?? Date.now(),
 				outcome: outcomeOf(event.message),
 				readings: usage === undefined ? [] : [usage],
 				...(event.message.responseId === undefined ? {} : { responseId: event.message.responseId }),

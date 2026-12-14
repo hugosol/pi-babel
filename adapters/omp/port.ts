@@ -82,8 +82,7 @@ export interface OmpPortContext {
  */
 export const OMP_PORT = defineAdapterPort<OmpPortContext>({
 	setLabel: context => label => context.pi.setLabel(label),
-	// The non-model channel this binding reports on. Startup happens before any UI exists, so a
-	// diagnostic goes to stderr: it is user-visible and can never reach model context.
+	// Diagnostics stay outside model context and also reach the UI after a context is available.
 	reportDiagnostic: context => context.reportDiagnostic,
 	modelPrices: context => context.providerFacts.prices,
 	providerAccess: context => context.providerFacts.access,
@@ -109,6 +108,7 @@ export const OMP_PORT = defineAdapterPort<OmpPortContext>({
 			record: context.record,
 			owner: context.ownerOf,
 			markers: markerTransport,
+			reportDiagnostic: context.reportDiagnostic,
 		}),
 	registerTool: context => registerOmpTool(context.pi),
 	registerCommand: context => command => {
@@ -147,8 +147,11 @@ export function createOmpPort(
 	// One State entry per binding: session restoration and commands are two uses of it.
 	const stateEntry = stateEntryOf(pi, definition);
 
-	// The non-model channel this binding reports on. Startup happens before any UI exists, so a
-	// diagnostic goes to stderr: it is user-visible and can never reach model context.
+	const reportToUi = (message: string): void => {
+		reportDiagnostic(message);
+		const current = context.latest();
+		if (current?.hasUI) feedbackTransport(current).notify("error", message);
+	};
 	const reportBindingDiagnostic = (message: string): void => {
 		reportDiagnostic(`${definition.id}: ${message}`);
 	};
@@ -196,7 +199,7 @@ export function createOmpPort(
 		stateEntry,
 		record,
 		ownerOf,
-		reportDiagnostic,
+		reportDiagnostic: reportToUi,
 		reportMissingFact,
 		sessionEvents,
 	});

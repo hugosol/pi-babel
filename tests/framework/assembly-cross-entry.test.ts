@@ -117,7 +117,7 @@ for (const harness of ["pi", "omp"] as const) {
 			const refusal = bind({ ...refused.api, registerCommand() { throw new Error("command registration refused"); } });
 			expect(refusal.bound).toBe(false);
 			if (refusal.bound) throw new Error("refusing harness accepted binding");
-			expect(refusal.failures).toEqual([{ kind: "initialization", detail: "registration failed: command registration refused" }]);
+			expect(refusal.failures).toEqual([{ kind: "initialization", detail: expect.stringContaining("registration failed: Error: command registration refused") }]);
 			await refused.emit(harness, "session_start");
 			await refused.emit(harness, "before_agent_start");
 			const accepted = nativeHost(`${harness}-accepted`);
@@ -167,7 +167,7 @@ for (const harness of ["pi", "omp"] as const) {
 			expect(await pending).toBeUndefined();
 			expect(trace).toEqual(["cross-cancel:entered", "cross-continue:entered", "cross-continue:committed", "cancelled:reported"]);
 			expect(first.entries).toEqual([]);
-			expect(first.notices).toEqual(["/cross-cancel report failed: cross-entry cancelled"]);
+			expect(first.notices).toEqual([expect.stringContaining("cross-entry cancelled")]);
 			expect(first.levels).toEqual(["error"]);
 			expect(second.entries).toEqual([]);
 			expect(second.notices).toEqual(["cross-continue:committed"]);

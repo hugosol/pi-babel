@@ -90,7 +90,7 @@ export function runCommandActions(
 	return Promise.resolve()
 		.then(() => action(delivery))
 		.catch((error: unknown) => {
-			const detail = error instanceof Error ? error.message : String(error);
+			const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 			invocation.feedback.notify("error", `/${command.name} ${declared} failed: ${detail}`);
 		});
 }

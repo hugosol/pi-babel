@@ -10,7 +10,7 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
  * be an all-zero default the harness invented.
  *
  * What these runs establish is the production path end to end: one real request's start facts and
- * the same Turn's end with its reliable usage and HTTP boundary; a delegating run in which the main
+ * the same Turn's end with its reliable usage; a delegating run in which the main
  * session spawns a real subagent that spawns a real grandchild, so every actual session's own
  * identity, direct parent and Turn are delivered while the owner-scoped group is driven by the main
  * session alone; and a run in which a real tool executes, so the harness's own `turn_end` — the one
@@ -237,7 +237,7 @@ async function disposeDockRun(run: DockRun): Promise<void> {
 }
 
 describe("a real session's request delivers Turn facts to both scopes (P57)", () => {
-	test("the request's start facts, the same Turn's end with reliable usage, and the HTTP boundary", async () => {
+	test("the assistant message's start facts and the same Turn's end with reliable usage", async () => {
 		const run = await startDockRun("turn-facts", () => undefined);
 		try {
 			const outcome = await run.session.prompt("one ordinary request");
@@ -280,17 +280,15 @@ describe("a real session's request delivers Turn facts to both scopes (P57)", ()
 			expect(sessionScopeEnd?.facts.turnId).toBe(turnId);
 			expect(ownerEnd?.facts.roundId).toBe(ownerStart?.facts.roundId);
 
-			// The response's own facts: the terminal usage chunk the capture endpoint sent (so this is
-			// a reported usage, not a default), the HTTP status and headers of the real response, and
-			// the two external reference ids the fixture itself set — the transport's request id and
-			// the stream's response id, which are not assumed equal.
+			// Usage and response identity come from the finalized assistant message. HTTP hooks
+			// also serve auxiliary requests, so their unassociated facts are excluded.
 			expect(ownerEnd?.facts.outcome).toBe("completed");
 			expect(ownerEnd?.facts.usage).toEqual(EXPECTED_USAGE);
-			expect(ownerEnd?.facts.status).toBe(200);
-			expect(ownerEnd?.facts.hasHeaders).toBe(true);
-			expect(ownerEnd?.facts.providerRequestId).toBe("capture-1");
+			expect(ownerEnd?.facts.status).toBeNull();
+			expect(ownerEnd?.facts.hasHeaders).toBe(false);
+			expect(ownerEnd?.facts.providerRequestId).toBeNull();
 			expect(ownerEnd?.facts.providerResponseId).toBe("chatcmpl-dock");
-			expect(ownerEnd?.facts.unavailable).toEqual([]);
+			expect(ownerEnd?.facts.unavailable).toEqual(["HTTP response facts"]);
 
 			// The run exits cleanly with no framework diagnostic of its own: nothing was dropped and
 			// nothing was reported as unreliable.
@@ -378,12 +376,8 @@ describe("a real session's request delivers Turn facts to both scopes (P57)", ()
 			// The subagents' responses carried the same reported usage the endpoint sent, on both edges'
 			// identity: reliable per Turn, not an all-zero default.
 			expect(ends.every(end => JSON.stringify(end.facts.usage) === JSON.stringify(EXPECTED_USAGE))).toBe(true);
-			expect(ends.every(end => end.facts.unavailable && JSON.stringify(end.facts.unavailable) === "[]")).toBe(true);
-			// Every Turn's HTTP boundary is the real response's, and the two external ids are carried
-			// apart rather than assumed equal or used as the Turn's identity.
-			expect(ends.map(end => String(end.facts.providerRequestId)).sort()).toEqual(
-				run.capture.requests().map(request => `capture-${request.index}`).sort(),
-			);
+			expect(ends.every(end => JSON.stringify(end.facts.unavailable) === JSON.stringify(["HTTP response facts"]))).toBe(true);
+			expect(ends.every(end => end.facts.providerRequestId === null)).toBe(true);
 			expect(ends.every(end => end.facts.providerResponseId === "chatcmpl-dock")).toBe(true);
 			expect(ends.every(end => end.facts.providerRequestId !== end.facts.turnId)).toBe(true);
 
@@ -427,7 +421,7 @@ describe("a real session's request delivers Turn facts to both scopes (P57)", ()
 			expect(starts[0]?.facts.turnId).not.toBe(starts[1]?.facts.turnId);
 			expect(ends[0]?.facts.turnId).toBe(starts[0]?.facts.turnId);
 			expect(ends[1]?.facts.turnId).toBe(starts[1]?.facts.turnId);
-			expect(ends.map(end => end.facts.providerRequestId)).toEqual(["capture-1", "capture-2"]);
+			expect(ends.map(end => end.facts.providerRequestId)).toEqual([null, null]);
 
 			// Where the native boundary really falls. The harness ran the requested tool and reported it
 			// in its own `turn_end`, which carries that tool's result; that event sits entirely between

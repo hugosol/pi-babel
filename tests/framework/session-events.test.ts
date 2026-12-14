@@ -246,7 +246,7 @@ describe("the framework's behavior runs before the injected handler, and one han
 		const boundary = double.deliverSession(OWNER, { statePayloads: [{ enabled: true }] });
 
 		// The failure reaches the adapter's non-model channel, naming the extension and the event.
-		expect(double.diagnostics).toEqual(["throwing-tools: session_start handler failed: boom"]);
+		expect(double.diagnostics).toEqual([expect.stringContaining("throwing-tools: session_start handler failed: Error: boom")]);
 		// The framework's own behavior ran for that event on both bindings — each one seeded the
 		// owner and published the area before its own handler was reached — and the failing
 		// binding's own line is in the rendering it published.

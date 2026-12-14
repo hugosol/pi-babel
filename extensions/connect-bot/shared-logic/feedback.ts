@@ -1,29 +1,4 @@
-/**
- * connect-bot's one feedback decision, and the ten texts it chooses between.
- *
- * Everything this extension says to the operator is one of ten words, and this module is where
- * they all are: arm success and failure (A, B), the two halves of an `off` (C, D), the two notices
- * the failure budget produces (E, F), the notice a session being left gets (G), the usage error for
- * an unrecognized argument (H) and the refusal a session with no UI gets (I) — plus J, the
- * refusal that has no words at all.
- *
- * {@link selectFeedback} is the one place that decides which of them applies, and it decides from
- * facts the callers have already normalized: an arm's register receipt or its absence, whether the
- * panel answered an `off`'s unregister at all, what the failure budget made of one settled push, the
- * reason a session ended. It reads no status code and no transport error text — a reachable panel
- * is a fact the caller established, not a number this table interprets. A trigger that says nothing
- * answers `undefined`, so silence is this function's decision too rather than an absent call: no
- * caller decides wording, severity or whether to speak.
- *
- * Every text below is the one the frozen behavior baseline used, verbatim, with the one change the
- * migration decided: the usage error names `off`, the only word form this command has, where the
- * baseline wrote `offline`. The severities are the baseline's as well: `info` reports an effect that
- * happened, `error` one that did not.
- *
- * The channel itself is the framework's (see `framework/interface/feedback`): a UI notification at
- * the severity chosen here when the session has a UI, one stderr line when it has not, and never
- * model context. This module owns the wording alone.
- */
+/** Operator feedback uses the framework notification channel, never model context. */
 import type { FeedbackLevel, FeedbackTransport } from "../../../framework/interface/feedback";
 import type { FailureAction } from "./panel/failure-budget";
 
@@ -33,18 +8,44 @@ export interface ExtensionFeedback {
 	readonly message: string;
 }
 
-/**
- * One thing that happened, in this extension's own vocabulary, carrying the normalized facts that
- * decide what the operator is told about it.
- *
- * The members are what a caller already has in hand when it asks: the receipt an arm's register
- * produced (or nothing, when the panel did not answer as one), an `off`'s two facts — whether
- * anything was connected, and whether the panel answered the unregister that followed — the reason
- * a session ended and whether it had been connected, what the failure budget made of one settled
- * push, an argument the command surface did not recognize, and whether a refused session has a UI.
- */
+/** Safe registration diagnostics, without response bodies or transport error text. */
+export type RegistrationFailure =
+	| { readonly kind: "transport" | "configuration" | "cancelled" }
+	| { readonly kind: "timeout"; readonly timeoutMs: number }
+	| { readonly kind: "http"; readonly status: number; readonly code?: string }
+	| { readonly kind: "invalid-receipt"; readonly status: number };
+
+// Only known protocol codes are displayed; server bodies and transport errors may contain credentials.
+const REGISTRATION_REJECTIONS: Readonly<Record<string, string>> = {
+	forbidden: "登记仅接受本机来源，请检查连接地址与转发配置",
+	"invalid-native-session": "原生会话信息无效，请核对扩展与后端版本",
+	"invalid-chat-credentials": "登记携带了无效接入凭据",
+	"launch-mismatch": "启动目标与原生会话不匹配",
+	"chat-role-conflict": "Chat 业务角色与本次发起冲突",
+	"chat-role-unverified": "后端无法核实 Chat 业务角色，请检查后端日志",
+	"entropy-unavailable": "后端无法签发接入凭据，请检查后端日志",
+};
+
+function registrationFailureMessage(failure: RegistrationFailure): string {
+	switch (failure.kind) {
+		case "transport": return "连接失败，请检查面板地址和监听状态";
+		case "timeout": return `登记请求超时（${failure.timeoutMs}ms），请检查后端响应；远端登记结果未确认`;
+		case "configuration": return "HTTP 请求配置无效，请检查 connect-bot 配置";
+		case "cancelled": return "登记请求已取消；远端登记结果未确认";
+		case "invalid-receipt": return `HTTP ${failure.status}，登记回执无效，请核对扩展与后端版本`;
+		case "http": {
+			const reason = failure.code !== undefined && Object.prototype.hasOwnProperty.call(REGISTRATION_REJECTIONS, failure.code) ? REGISTRATION_REJECTIONS[failure.code] : undefined;
+			if (reason) return `HTTP ${failure.status}（${failure.code}），${reason}`;
+			if (failure.status === 404) return "HTTP 404，登记接口 /api/sessions/events 不存在，请核对面板地址与后端版本";
+			if (failure.status === 403) return "HTTP 403，后端拒绝登记，请检查本机来源限制";
+			return `HTTP ${failure.status}，后端拒绝登记，请检查后端日志`;
+		}
+	}
+}
+
 export type FeedbackInput =
-	| { readonly trigger: "arm"; readonly register: { readonly onlineCount: number } | undefined }
+	| { readonly trigger: "arm"; readonly register: { readonly onlineCount: number } }
+	| { readonly trigger: "arm-failed"; readonly failure: RegistrationFailure }
 	| { readonly trigger: "off"; readonly enabledBefore: boolean; readonly releaseConfirmed: boolean }
 	| { readonly trigger: "disconnecting" | "ungrouped" | "occupied" | "session-occupied" | "history-unavailable" }
 	| { readonly trigger: "connection-revoked" }
@@ -53,21 +54,14 @@ export type FeedbackInput =
 	| { readonly trigger: "no-ui"; readonly hasUI: boolean }
 	| { readonly trigger: "subagent" };
 
-/**
- * What one trigger says to the operator, and how serious it is; `undefined` when it says nothing.
- *
- * The rows are the frozen baseline's texts, in the order the behavior baseline lists them. Each one
- * is decided by the normalized facts its own path produced and by nothing else, so two paths that
- * reach the same outcome reach the same words.
- */
+/** Returns the notification for one outcome, or undefined for a silent outcome. */
 export function selectFeedback(input: FeedbackInput): ExtensionFeedback | undefined {
 	switch (input.trigger) {
 		case "arm":
-			// A / B: the receipt also reports how many sessions are online right now — including this
-			// one — while a panel that did not answer as a register leaves this session unarmed.
-			return input.register === undefined
-				? { level: "error", message: "无法连接 herdr-bot，未启用；请确认面板已启动" }
-				: { level: "info", message: `已接入 herdr-bot 面板（当前 ${input.register.onlineCount} 个在线会话）` };
+			return { level: "info", message: `已接入 herdr-bot 面板（当前 ${input.register.onlineCount} 个在线会话）` };
+
+		case "arm-failed":
+			return { level: "error", message: `无法连接 herdr-bot，未启用；${registrationFailureMessage(input.failure)}` };
 
 		case "off":
 			// A confirmed remote release is separate from stopping locally.

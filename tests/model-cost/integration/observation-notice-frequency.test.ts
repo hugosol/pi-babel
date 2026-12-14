@@ -327,7 +327,7 @@ interface ControlledOmpSurface {
 	turnEdges(): readonly string[];
 	sessionStarts(): void;
 	agentStarts(): void;
-	/** The provider request that opens a Turn, as this host publishes it before the call. */
+	/** The assistant message that opens a conversation Turn. */
 	requestStarts(): void;
 	/** One native chunk of a streaming response, carrying the usage reported by then. */
 	streams(chunk: number): void;
@@ -411,7 +411,9 @@ function controlledOmpSurface(): ControlledOmpSurface {
 		turnEdges: () => turnEdges,
 		sessionStarts: () => native("session_start", { type: "session_start" }),
 		agentStarts: () => native("agent_start", { type: "agent_start" }),
-		requestStarts: () => native("before_provider_request", { type: "before_provider_request" }),
+		requestStarts: () => native("message_start", {
+			type: "message_start", message: { role: "assistant", provider: "official", model: "model-alpha" },
+		}),
 		// One chunk of the response's body: the native per-delta fact, with the usage reported by then.
 		// The session's own context reading grows with the response, exactly as a host's does while a
 		// message accumulates — the adapter's collection points, not the stream, decide when it is read.

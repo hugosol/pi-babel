@@ -31,7 +31,7 @@ export function createRequestContribution(data: ModelPricingData): RequestContri
 						kind: "skip",
 						notice: {
 							level: "warning",
-							message: `本次请求（${provider}/${model}）没有可靠的 usage 读数，已跳过该次消费统计；跳过不等于免费。`,
+							message: "本次请求未获取到用量数据（usage），未计入统计。",
 						},
 					};
 				}

@@ -288,24 +288,34 @@ export function observeUserInputEvents(
 	handler: Parameters<HarnessPort["onUserInput"]>[0],
 	admission = false,
 ): void {
+	const fail = (error: unknown, ctx: OmpSessionContext): never => {
+		const message = `input handler failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
+		context.reportBindingDiagnostic(message);
+		if (ctx.hasUI) feedbackTransport(ctx).notify("error", message);
+		throw error;
+	};
 	try {
 		pi.on("input", (event, ctx) => {
-			if (event.source === "extension" && !admission) return;
-			if (admission && event.source !== "extension") {
-				const name = /^\/([^\s]+)(?:\s|$)/.exec(event.text)?.[1];
-				if (name && (pi.getCommands?.().some(command => command.source === "extension" && command.name === name)
-					|| (ctx.mode === "tui" && (name === "new" || name === "resume" || name === "fork" || name === "branch" || name === "quit" || name === "exit")))) return;
+			try {
+				if (event.source === "extension" && !admission) return;
+				if (admission && event.source !== "extension") {
+					const name = /^\/([^\s]+)(?:\s|$)/.exec(event.text)?.[1];
+					if (name && (pi.getCommands?.().some(command => command.source === "extension" && command.name === name)
+						|| (ctx.mode === "tui" && (name === "new" || name === "resume" || name === "fork" || name === "branch" || name === "quit" || name === "exit")))) return;
+				}
+				const recorded = context.record(ctx);
+				const result = handler(defineAdapterDelivery("input", {
+					event: { kind: "user_input" },
+					owner: context.owner(recorded),
+					session: sessionFactsOf(pi, ctx),
+					hasUI: ctx.hasUI,
+					feedback: feedbackTransport(ctx),
+				}), event.source !== "extension");
+				return result instanceof Promise ? result.then(value => value === "reject" ? { handled: true } : undefined).catch(error => fail(error, ctx))
+					: result === "reject" ? { handled: true } : undefined;
+			} catch (error) {
+				return fail(error, ctx);
 			}
-			const recorded = context.record(ctx);
-			const result = handler(defineAdapterDelivery("input", {
-				event: { kind: "user_input" },
-				owner: context.owner(recorded),
-				session: sessionFactsOf(pi, ctx),
-				hasUI: ctx.hasUI,
-				feedback: feedbackTransport(ctx),
-			}), event.source !== "extension");
-			return result instanceof Promise ? result.then(value => value === "reject" ? { handled: true } : undefined)
-				: result === "reject" ? { handled: true } : undefined;
 		});
 	} catch (error) {
 		if (admission) throw error;

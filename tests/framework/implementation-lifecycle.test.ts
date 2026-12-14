@@ -254,7 +254,7 @@ test("session-identity-fork-groups P38 counts two retries after the initial read
 		}
 		await port.initiateRun(OWNER);
 		expect(reached.map(signal => signal.aborted)).toEqual([true, true, true]);
-		expect(port.diagnostics).toEqual(["count-budget: initialization failed: retry limit exhausted (read refused)"]);
+		expect(port.diagnostics).toEqual([expect.stringContaining("count-budget: initialization failed: retry limit exhausted (Error: read refused")]);
 	} finally {
 		port.deliverSession(OWNER, { event: { kind: "session_end", reason: "disposed" } });
 		vi.useRealTimers();
@@ -678,7 +678,7 @@ describe("handlers may finish asynchronously, and neither a throw nor a rejectio
 		await Promise.resolve();
 
 		expect(order).toEqual(["handler settled"]);
-		expect(double.diagnostics).toEqual(["handler-reject: session_start handler failed: the save was refused"]);
+		expect(double.diagnostics).toEqual([expect.stringContaining("handler-reject: session_start handler failed: Error: the save was refused")]);
 	});
 
 	test("a synchronous throw is reported once and still lets the framework's own behavior stand", () => {
@@ -695,7 +695,7 @@ describe("handlers may finish asynchronously, and neither a throw nor a rejectio
 		});
 		const delivery = double.deliverSession(OWNER, { event: start(), statePayloads: [{ enabled: true }] });
 
-		expect(double.diagnostics).toEqual(["handler-throw: session_start handler failed: boom"]);
+		expect(double.diagnostics).toEqual([expect.stringContaining("handler-throw: session_start handler failed: Error: boom")]);
 		// The owner's cell was seeded before the handler ran, so the boundary the event described
 		// still holds — and the delivery itself concluded instead of propagating the throw.
 		expect(double.state.view(OWNER.key).read("enabled")).toBe(true);
@@ -874,7 +874,7 @@ describe("one implementation serves every binding of one adapter (P56)", () => {
 		const result = adapter({ ...refused.api, setLabel: () => { throw new Error("loader refused label"); } });
 		expect(result.bound).toBe(false);
 		if (result.bound) throw new Error("the refusing loader unexpectedly accepted a binding");
-		expect(result.failures).toEqual([{ kind: "initialization", detail: "registration failed: loader refused label" }]);
+		expect(result.failures).toEqual([{ kind: "initialization", detail: expect.stringContaining("registration failed: Error: loader refused label") }]);
 		refused.start();
 		await refused.command("report");
 		expect(reached).toEqual(["1:cleanup"]);

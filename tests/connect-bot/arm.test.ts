@@ -197,18 +197,25 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 });
 
 describe("a panel that does not register this session arms nothing (E4, E17)", () => {
-	/**
-	 * Every way an arm can fail is the same outcome: a `404` after a herdr-bot restart, any other
-	 * non-2xx, a 2xx answer that is not the registered receipt, and a request that never
-	 * completed (reject or timeout — the call surfaces both as one failure).
-	 */
-	const unreachable: ReadonlyArray<readonly [string, () => Promise<HttpRequestResult>]> = [
-		["404 after a restart", async () => panelAnswer(404, { error: "unknown-session" })],
-		["a non-2xx answer", async () => panelAnswer(500, { error: "boom" })],
-		["a 2xx answer that is not the receipt", async () => panelAnswer(200, { outcome: "accepted" })],
+	// Failure reasons differ, but every rejected attempt must leave the session unarmed.
+	const unreachable: ReadonlyArray<readonly [string, () => Promise<HttpRequestResult>, string]> = [
+		["404 after a restart", async () => panelAnswer(404, { error: "unknown-session" }), "无法连接 herdr-bot，未启用；HTTP 404，登记接口 /api/sessions/events 不存在，请核对面板地址与后端版本"],
+		["a non-2xx answer", async () => panelAnswer(500, { error: "boom" }), "无法连接 herdr-bot，未启用；HTTP 500，后端拒绝登记，请检查后端日志"],
+		["a 2xx answer that is not the receipt", async () => panelAnswer(200, { outcome: "accepted", token: "secret-token" }), "无法连接 herdr-bot，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本"],
+		["a non-JSON receipt", async () => ({ ok: true, response: new Response("secret-token", { status: 200 }) }), "无法连接 herdr-bot，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本"],
+		["an invalid native session", async () => panelAnswer(400, { code: "invalid-native-session", message: "secret-token" }), "无法连接 herdr-bot，未启用；HTTP 400（invalid-native-session），原生会话信息无效，请核对扩展与后端版本"],
+		["a forbidden source", async () => panelAnswer(403, { code: "forbidden" }), "无法连接 herdr-bot，未启用；HTTP 403（forbidden），登记仅接受本机来源，请检查连接地址与转发配置"],
+		["a launch mismatch", async () => panelAnswer(409, { code: "launch-mismatch" }), "无法连接 herdr-bot，未启用；HTTP 409（launch-mismatch），启动目标与原生会话不匹配"],
+		["a role conflict", async () => panelAnswer(409, { code: "chat-role-conflict" }), "无法连接 herdr-bot，未启用；HTTP 409（chat-role-conflict），Chat 业务角色与本次发起冲突"],
+		["an unverified role", async () => panelAnswer(500, { code: "chat-role-unverified" }), "无法连接 herdr-bot，未启用；HTTP 500（chat-role-unverified），后端无法核实 Chat 业务角色，请检查后端日志"],
+		["a credential refusal", async () => panelAnswer(401, { code: "invalid-chat-credentials" }), "无法连接 herdr-bot，未启用；HTTP 401（invalid-chat-credentials），登记携带了无效接入凭据"],
+		["a credential generation failure", async () => panelAnswer(500, { code: "entropy-unavailable" }), "无法连接 herdr-bot，未启用；HTTP 500（entropy-unavailable），后端无法签发接入凭据，请检查后端日志"],
+		["a forbidden source without a code", async () => panelAnswer(403, {}), "无法连接 herdr-bot，未启用；HTTP 403，后端拒绝登记，请检查本机来源限制"],
+		["an unknown server code", async () => panelAnswer(500, { code: "secret-token", message: "secret-token" }), "无法连接 herdr-bot，未启用；HTTP 500，后端拒绝登记，请检查后端日志"],
+		["a prototype property as server code", async () => panelAnswer(500, { code: "toString" }), "无法连接 herdr-bot，未启用；HTTP 500，后端拒绝登记，请检查后端日志"],
 	];
 
-	for (const [label, answer] of unreachable) {
+	for (const [label, answer, expected] of unreachable) {
 		test(`${label} reports the arm failure and leaves the session unarmed`, async () => {
 			const { requests, request } = panel(answer);
 			const double = bound(request);
@@ -220,33 +227,40 @@ describe("a panel that does not register this session arms nothing (E4, E17)", (
 			await announced;
 
 			expect(requests.length).toBe(1);
-			expect(double.notifications).toEqual(["无法连接 herdr-bot，未启用；请确认面板已启动"]);
-			// Nothing was armed: no marker, no declared value recorded, no record for the owner.
-			expect(double.widgets).toEqual([]);
+			expect(double.notifications).toEqual([expected]);
+			// The initial empty area publication is not an enabled marker.
+			expect(double.widgets.every(write => write.lines === undefined)).toBe(true);
 			expect(double.appended).toEqual([]);
 			expect(botSessions.get(ownerKey(sessionId))).toBeUndefined();
 		});
 	}
 
-	test("a request that never completed reports the same failure", async () => {
-		const requests: Request[] = [];
-		const double = bound(async (url, init = {}) => {
-			requests.push({ url, init });
-			return { ok: false as const, failure: { kind: "transport" as const, error: new Error("the panel never answered") } };
+	for (const [kind, reason] of [
+		["transport", "连接失败，请检查面板地址和监听状态"],
+		["timeout", "登记请求超时（1000ms），请检查后端响应；远端登记结果未确认"],
+		["configuration", "HTTP 请求配置无效，请检查 connect-bot 配置"],
+		["cancelled", "登记请求已取消；远端登记结果未确认"],
+	] as const) {
+		test(`a ${kind} failure reports its category without transport secrets`, async () => {
+			const requests: Request[] = [];
+			const double = bound(async (url, init = {}) => {
+				requests.push({ url, init });
+				return { ok: false as const, failure: { kind, error: new Error("secret-token in transport error") } };
+			});
+			const sessionId = `arm-failed-${kind}`;
+			const ctx = double.context({ sessionId, cwd: "E:/work/beta" });
+
+			const announced = double.nextNotification();
+			double.run("connect-bot", "", ctx);
+			await announced;
+
+			expect(requests.length).toBe(1);
+			expect(double.notifications).toEqual([`无法连接 herdr-bot，未启用；${reason}`]);
+			expect(double.widgets.every(write => write.lines === undefined)).toBe(true);
+			expect(double.appended).toEqual([]);
+			expect(botSessions.get(ownerKey(sessionId))).toBeUndefined();
 		});
-		const sessionId = "arm-failed-unreachable";
-		const ctx = double.context({ sessionId, cwd: "E:/work/beta" });
-
-		const announced = double.nextNotification();
-		double.run("connect-bot", "", ctx);
-		await announced;
-
-		expect(requests.length).toBe(1);
-		expect(double.notifications).toEqual(["无法连接 herdr-bot，未启用；请确认面板已启动"]);
-		expect(double.widgets).toEqual([]);
-		expect(double.appended).toEqual([]);
-		expect(botSessions.get(ownerKey(sessionId))).toBeUndefined();
-	});
+	}
 });
 
 describe("an arm's requests state the direct connection and the extension's own budget (E17)", () => {
@@ -346,8 +360,8 @@ describe("running connect while connected keeps the current admission", () => {
 });
 
 describe("an arm that fails leaves nothing behind and can be retried (E4, story 64)", () => {
-	/** The arm failure the operator is told, verbatim: the same words for every failed attempt. */
-	const ARM_FAILED = "无法连接 herdr-bot，未启用；请确认面板已启动";
+	/** Transport failure leaves this attempt disconnected. */
+	const ARM_FAILED = "无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态";
 
 	test("a rejected register reports the failure, and no timer or request outlives it", async () => {
 		jest.useFakeTimers();
@@ -408,17 +422,16 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 		jest.advanceTimersByTime(connectBotConfig().requestTimeoutMs);
 		await announced;
 
-		// A timeout is the same outcome as a reject: the request is abandoned, the operator is told
-		// this session is not connected, and nothing was armed.
-		expect(double.notifications).toEqual([ARM_FAILED]);
-		expect(double.widgets).toEqual([]);
+		const timeoutMessage = `无法连接 herdr-bot，未启用；登记请求超时（${connectBotConfig().requestTimeoutMs}ms），请检查后端响应；远端登记结果未确认`;
+		expect(double.notifications).toEqual([timeoutMessage]);
+		expect(double.widgets.every(write => write.lines === undefined)).toBe(true);
 		expect(botSessions.get(ownerKey(sessionId))).toBeUndefined();
 
 		// The abandoned attempt leaves nothing behind either: no retry, no timer, no further word.
 		jest.advanceTimersByTime(60_000);
 		expect(attempts.length).toBe(1);
 		expect(double.timers).toEqual([]);
-		expect(double.notifications).toEqual([ARM_FAILED]);
+		expect(double.notifications).toEqual([timeoutMessage]);
 	});
 
 	test("an invalid connection token disarms without registering again", async () => {
@@ -459,14 +472,15 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 			async () => panelAnswer(200, registered(1)),
 		]);
 		const double = bound(request);
+		const failureMessage = "无法连接 herdr-bot，未启用；HTTP 404，登记接口 /api/sessions/events 不存在，请核对面板地址与后端版本";
 		const sessionId = "arm-retry";
 		const ctx = double.context({ sessionId, cwd: "E:/work/gamma", model: "deepseek" });
 
 		const refused = double.nextNotification();
 		double.run("connect-bot", "", ctx);
 		await refused;
-		expect(double.notifications).toEqual([ARM_FAILED]);
-		expect(double.widgets).toEqual([]);
+		expect(double.notifications).toEqual([failureMessage]);
+		expect(double.widgets.every(write => write.lines === undefined)).toBe(true);
 		expect(botSessions.get(ownerKey(sessionId))).toBeUndefined();
 
 		// The panel is back: running the same command again arms this session, with nothing about
@@ -475,8 +489,8 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 		double.run("connect-bot", "", ctx);
 		await armed;
 
-		expect(double.notifications).toEqual([ARM_FAILED, "已接入 herdr-bot 面板（当前 1 个在线会话）"]);
-		expect(double.widgets).toEqual([
+		expect(double.notifications).toEqual([failureMessage, "已接入 herdr-bot 面板（当前 1 个在线会话）"]);
+		expect(double.widgets.filter(write => write.lines !== undefined)).toEqual([
 			{ key: MARKER_AREA_KEY, lines: [MARKER_TEXT], placement: MARKER_AREA_PLACEMENT },
 		]);
 		expect(botSessions.get(ownerKey(sessionId))?.sessionId).toBe(sessionId);

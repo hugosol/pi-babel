@@ -331,7 +331,7 @@ export function bindExtension(
 				});
 	} catch (error) {
 		observationBinding.dispose();
-		const detail = error instanceof Error ? error.message : String(error);
+		const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 		const failure: BindingFailure = { kind: "initialization", detail: `the implementation factory failed: ${detail}` };
 		port.reportDiagnostic(describeBindingFailure(definition.id, failure));
 		return { bound: false, failures: [failure] };
@@ -827,7 +827,7 @@ export function bindExtension(
 		readyEntry?.leave();
 		const failure: BindingFailure = {
 			kind: "initialization",
-			detail: `registration failed: ${error instanceof Error ? error.message : String(error)}`,
+			detail: `registration failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
 		};
 		return refuse(failure);
 	}

@@ -339,7 +339,7 @@ export function createRoundSynthesis(inputs: RoundSynthesisInputs): RoundSynthes
 				confirmable = candidate.heldWork() === false;
 			}
 		} catch (error) {
-			const detail = error instanceof Error ? error.message : String(error);
+			const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 			reportFailure(`${definition.id}: reading whether the session is at quiescence failed: ${detail}`);
 			return;
 		}
@@ -376,7 +376,7 @@ export function createRoundSynthesis(inputs: RoundSynthesisInputs): RoundSynthes
 			try {
 				nextTask(() => recheck(sessionId, observation));
 			} catch (error) {
-				const detail = error instanceof Error ? error.message : String(error);
+				const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
 				reportFailure(`${definition.id}: arranging the round end re-check failed: ${detail}`);
 			}
 		},

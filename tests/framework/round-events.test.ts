@@ -149,7 +149,7 @@ describe("a round edge reaches the handler subscribed to it (F6, P8)", () => {
 
 		double.deliverRound(OWNER, { event: { kind: "round_start" } });
 
-		expect(double.diagnostics).toEqual(["throwing-tools: round_start handler failed: boom"]);
+		expect(double.diagnostics).toEqual([expect.stringContaining("throwing-tools: round_start handler failed: Error: boom")]);
 		expect(received).toEqual(["round_start"]);
 	});
 });

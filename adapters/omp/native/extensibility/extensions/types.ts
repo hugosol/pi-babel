@@ -65,9 +65,8 @@ export interface OmpSessionContext {
 	/**
 	 * The model this session is running, as the context reports it.
 	 *
-	 * It is the model of the request that is being issued when a provider hook fires, which is why
-	 * the request-start mapping reads it there: a later change of the session's model must not
-	 * re-attribute a request that has already been sent.
+	 * Commands and startup observations read this current selection. Turn accounting uses the
+	 * assistant message's own provider and model, which can differ after a model switch.
 	 */
 	readonly model?: { readonly id?: string; readonly provider?: string };
 	/**
@@ -241,7 +240,10 @@ export interface OmpAfterProviderResponseEvent {
 /** The message facts this adapter reads, mapped from the harness's own message object. */
 export interface OmpAgentMessage {
 	readonly role?: string;
+	readonly provider?: string;
 	readonly model?: string;
+	readonly timestamp?: number;
+	readonly completedAt?: number;
 	readonly responseId?: string;
 	readonly stopReason?: string;
 	readonly errorMessage?: string;
@@ -254,7 +256,7 @@ export interface OmpAgentMessage {
 	};
 }
 
-/** A message starting: read only to know which turn a streamed usage reading belongs to. */
+/** An assistant message starts a Turn; user and tool-result messages do not. */
 export interface OmpMessageStartEvent {
 	readonly type: "message_start";
 	readonly message: OmpAgentMessage;

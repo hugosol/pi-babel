@@ -47,7 +47,7 @@ const PANEL_SILENT = "已在本地断开 herdr-bot；远端注销未确认";
 const DISCONNECTED = "已断开 herdr-bot 面板";
 /** The notice a session being left gets when another identity takes its place. */
 /** Arm failure: the receipt the panel's answer would have carried never arrived in time. */
-const ARM_FAILED = "无法连接 herdr-bot，未连接；请确认面板已启动".replace("未连接", "未启用");
+const ARM_FAILED = `无法连接 herdr-bot，未启用；登记请求超时（${SHIPPED_BUDGET_MS}ms），请检查后端响应；远端登记结果未确认`;
 /** The first failure of an outage, verbatim from the frozen baseline: what a dropped beat announces. */
 const FIRST_FAILURE = "与 herdr-bot 面板连接中断；若持续失败将自动断开";
 
