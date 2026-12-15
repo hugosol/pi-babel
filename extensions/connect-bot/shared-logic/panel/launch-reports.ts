@@ -2,7 +2,7 @@ import type { SessionEventDelivery } from "../../../../framework/interface/sessi
 import { pushEvent } from "./client";
 import { connectBotConfig } from "./config";
 import type { SessionFacts } from "../session/session";
-import type { LaunchAdmission } from "./registration";
+
 
 const CLAIMS: unique symbol = Symbol.for("pi-pidgin.connect-bot.launch-claims");
 
@@ -24,19 +24,28 @@ type NativeLaunchFacts = Pick<SessionFacts, "agentType" | "sessionId" | "cwd"> &
 /** One managed invocation can claim its initial owner, never an in-process replacement. */
 export class LaunchReports {
 	#active: LaunchOwner | undefined;
-	#admission: LaunchAdmission | undefined;
+	readonly #wire;
 
-	takeAdmission(): LaunchAdmission | undefined {
-		const admission = this.#admission;
-		this.#admission = undefined;
-		return admission;
+	constructor() {
+		// Snapshot the launcher's wire tuple when this wrapper binds, not when a
+		// potentially delayed native session_start is delivered.
+		const { HERDR_BOT_LAUNCH_ID: launchId, HERDR_BOT_LAUNCH_TARGET_ID: targetId } = process.env;
+		if (launchId && targetId) this.#wire = { launchId, targetId };
+	}
+
+	get launchId() { return this.#wire?.launchId; }
+
+	get admission(): LaunchReports | undefined { return this.#active ? this : undefined; }
+
+	registration(ownerKey: string, sessionId: string) {
+		if (this.#active?.ownerKey === ownerKey && this.#active.sessionId === sessionId) return this.#wire;
+		return undefined;
 	}
 
 	started(delivery: SessionEventDelivery, readNative: () => NativeLaunchFacts | undefined): void {
 		if (delivery.event.kind !== "session_start" || delivery.event.reason !== "initial") return;
-		const launchId = process.env.HERDR_BOT_LAUNCH_ID;
-		const targetId = process.env.HERDR_BOT_LAUNCH_TARGET_ID;
-		if (!launchId || !targetId || delivery.owner.kind !== "owner" || delivery.session.kind !== "main") return;
+		if (!this.#wire || delivery.owner.kind !== "owner" || delivery.session.kind !== "main") return;
+		const { launchId } = this.#wire;
 		const scope = globalThis as ProcessClaims;
 		const claims = scope[CLAIMS] ??= new Set();
 		if (claims.has(launchId)) return;
@@ -46,10 +55,9 @@ export class LaunchReports {
 		const { sessionId, agentType, sessionFile, cwd } = native;
 		if (sessionId !== delivery.session.sessionId || !sessionId || !cwd) return;
 
-		this.#admission = { launchId, targetId };
 		const owner: LaunchOwner = {
 			ownerKey: delivery.owner.key, sessionId,
-			data: { launchId, targetId, agentType, pid: process.pid, cwd, ...(sessionFile ? { sessionFile } : {}) },
+			data: { ...this.#wire, agentType, pid: process.pid, cwd, ...(sessionFile ? { sessionFile } : {}) },
 			publications: new AbortController(), ready: false,
 		};
 		this.#active = owner;

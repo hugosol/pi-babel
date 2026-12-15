@@ -31,9 +31,9 @@ export const MANUAL_STARTUP_POLICY = join(EXTENSION_REPOSITORY_ROOT, "entrypoint
 /** The automatic startup mode's policy document, selected by every automatic entrypoint. */
 export const AUTOMATIC_STARTUP_POLICY = join(EXTENSION_REPOSITORY_ROOT, "entrypoints", "startup", "auto.yaml");
 
-export function connectBotStartupMode(entrypoint: string | undefined): "normal" | "managed" | "skip" {
+export function connectBotStartupMode(entrypoint: string | undefined, launchId: string | undefined): "normal" | "managed" | "skip" {
 	const selected = process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT;
-	if (!selected || !process.env.HERDR_BOT_LAUNCH_ID || !process.env.HERDR_BOT_LAUNCH_TARGET_ID) return "normal";
+	if (!selected || !launchId) return "normal";
 	if (!entrypoint) return "skip";
 	try {
 		return realpathSync.native(fileURLToPath(entrypoint)) === realpathSync.native(selected) ? "managed" : "skip";

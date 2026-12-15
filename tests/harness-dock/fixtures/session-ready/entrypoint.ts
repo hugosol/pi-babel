@@ -6,7 +6,7 @@ import { defineExtension, defineImplementation } from "../../../../framework/int
 import type { SessionEventDelivery } from "../../../../framework/interface/session";
 
 function record(kind: string, session?: string, file?: string): void {
-	appendFileSync(process.env.DOCK_READY_TRACE!, `${JSON.stringify({ kind, session, file })}\n`);
+	appendFileSync(process.env.DOCK_READY_TRACE!, `${JSON.stringify({ kind, session, file, pid: process.pid, parentPid: process.ppid })}\n`);
 }
 
 const definition = defineExtension({ id: "dock-session-ready", displayName: "Dock session ready" });

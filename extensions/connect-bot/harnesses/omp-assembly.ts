@@ -33,7 +33,7 @@ import { createConnectBotCommand, type ConnectBotActivation } from "../shared-lo
 import { CONNECT_BOT } from "../definition";
 import type { ManagedTimers } from "../shared-logic/managed-timer";
 import type { InputReadinessHandle } from "../../../framework/interface";
-import { PanelRegistrations, type LaunchAdmission, type ReleaseResult } from "../shared-logic/panel/registration";
+import { PanelRegistrations, type ReleaseResult } from "../shared-logic/panel/registration";
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
 import { EXTENSION_REPOSITORY_ROOT, connectBotStartupMode } from "./startup-modes";
@@ -203,7 +203,8 @@ function observeSessionContext(pi: OmpExtensionApi): {
  */
 export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: OmpExtensionApi) => void {
 	const bindConnectBot = (pi: OmpExtensionApi): void => {
-		const mode = connectBotStartupMode(entrypoint);
+		const launch = new LaunchReports();
+		const mode = connectBotStartupMode(entrypoint, launch.launchId);
 		if (mode === "skip") return;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
@@ -212,7 +213,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			readonly registrations: PanelRegistrations;
 			readonly launch: LaunchReports;
 			readonly command: DirectedCommandImplementation;
-			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchAdmission, priorRelease?: Promise<ReleaseResult>) => void;
+			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchReports, priorRelease?: Promise<ReleaseResult>) => void;
 		}>({
 			// The extension's own half: the business state is the panel registration lifecycle and the
 			// command implementation built around it. One registration lifecycle per binding, so the
@@ -221,7 +222,6 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			// has no effect of its own, so a refused binding leaves no resource of the extension's behind.
 			create: context => {
 				const registrations = new PanelRegistrations();
-				const launch = new LaunchReports();
 				const command = createConnectBotCommand(
 					{
 						sessionFacts: () => sessionFactsOf(observed.current()),
@@ -262,7 +262,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 							if (priorRelease) state.enable(delivery, undefined, priorRelease);
 							state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
 							if (mode === "managed") {
-								const admission = state.launch.takeAdmission();
+								const admission = state.launch.admission;
 								if (admission) state.enable(delivery, admission);
 							}
 						},
@@ -292,7 +292,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			// start, when this mode's policy states an enabling effective choice. It hands the
 			// intent to the same activation the command runs.
 			startup: (state, delivery) => {
-				if (mode === "normal") state.enable(delivery, state.launch.takeAdmission());
+				if (mode === "normal") state.enable(delivery, state.launch.admission);
 			},
 		});
 		const binding = ompAdapter(CONNECT_BOT, {

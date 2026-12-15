@@ -234,18 +234,15 @@ export function observeSessionEvents(
 		startOf(startReasonOf(event), ctx);
 	});
 	pi.on("session_shutdown", (_event, ctx) => {
+		// A child or a late shutdown from the previous owner cannot cancel this
+		// owner's pending readiness or retire its live input binding.
+		const owner = context.owner(ctx);
+		if (owner.kind !== "owner" || owner.key !== activeOwnerKey) return;
 		clearTimeout(readyTimer);
 		readyTimer = undefined;
-		// Only a session this binding started can end: the owner that is ending is the one this
-		// binding serves, whatever the shutting-down session resolves now.
-		const endedOwnerKey = activeOwnerKey;
-		if (endedOwnerKey === undefined) return;
-		const endedSession = ctx.sessionManager.getSessionId() === activeSession?.sessionId
-			? sessionFactsOf(pi, ctx)
-			: activeSession;
 		activeOwnerKey = undefined;
 		activeSession = undefined;
-		deliver({ kind: "session_end", reason: "disposed" }, { kind: "owner", key: endedOwnerKey }, ctx, endedSession);
+		deliver({ kind: "session_end", reason: "disposed" }, owner, ctx);
 	});
 }
 
