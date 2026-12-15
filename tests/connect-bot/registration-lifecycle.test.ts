@@ -132,7 +132,8 @@ test("session-identity-fork-groups P32 waits for the current panel credential to
 
 // Seam: the native input and slash-command callbacks of the actual panel assembly.
 // S3/S4: a cached local-chat decision is not a business admission or a role grant.
-test("AH01 proactive node text requires both a live business receipt and a confirmed role", async () => {
+test.each(["default", "steer"] as const)("AH01 AH02 %s proactive node text requires both a live business receipt and a confirmed role", async delivery => {
+	const mode = delivery === "steer" ? delivery : undefined;
 	const host = bound(async (_url, init = {}) => panelAnswer(200,
 		envelopeOf({ init }).kind === "register" ? registered() : { outcome: "accepted" }));
 	const sent: string[] = [];
@@ -141,21 +142,21 @@ test("AH01 proactive node text requires both a live business receipt and a confi
 	const closeRole = nodeRole(host, () => associated);
 	const sender = ompAdapter(defineExtension({ id: "text-sender", displayName: "Text sender" }))(host.api);
 	if (!sender.bound) throw new Error("Sender did not bind");
-	const sessionId = "node-text";
-	const ctx = host.context({ sessionId, cwd: "E:/work/registration" });
+	const sessionId = `node-text-${delivery}`;
+	const ctx = host.context({ sessionId, cwd: "E:/work/registration", idle: mode === undefined });
 	host.startSession(ctx);
 	try {
 		expect(await host.submit("local before registration", ctx)).toBe(true);
-		expect(await sender.submitText(sessionId, "no admission")).toMatchObject({ status: "rejected", reason: expect.stringContaining("admission") });
+		expect(await sender.submitText(sessionId, "no admission", mode)).toMatchObject({ status: "rejected", reason: expect.stringContaining("admission") });
 		const connected = host.nextNotification();
 		host.run("connect-bot", "", ctx);
 		await connected;
 		expect(await host.submit("local before role assignment", ctx)).toBe(true);
-		expect(await sender.submitText(sessionId, "no role")).toMatchObject({ status: "rejected", reason: expect.stringContaining("Role context") });
+		expect(await sender.submitText(sessionId, "no role", mode)).toMatchObject({ status: "rejected", reason: expect.stringContaining("Role context") });
 		expect(sent).toEqual([]);
 		associated = true;
 		host.run("connect-bot", "", ctx);
-		expect(await sender.submitText(sessionId, "authorized")).toEqual({ status: "submitted" });
+		expect(await sender.submitText(sessionId, "authorized", mode)).toEqual({ status: "submitted" });
 		expect(sent).toEqual(["authorized"]);
 		expect((await host.prepareModel(ctx)).join("\n")).toContain("exec-active");
 	} finally {

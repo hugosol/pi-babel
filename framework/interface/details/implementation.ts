@@ -115,6 +115,9 @@ export interface SessionRoleTools {
 	readonly changed: AbortSignal;
 }
 
+/** How a user message should be delivered if the session is already working. */
+export type WorkingInputMode = "followUp" | "steer";
+
 /** Submission is a handoff, not a claim that the provider has consumed the input. */
 export type InputSubmission =
 	| { readonly status: "submitted" }

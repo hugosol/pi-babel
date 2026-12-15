@@ -29,7 +29,7 @@ export default function probe(api: PiExtensionApi | OmpExtensionApi) {
 			const release = join(process.env.DOCK_INPUT_DIR!, `release-${index}`);
 			// The release is written by a different process, outside this clock.
 			while (!existsSync(release)) await delay(10, undefined, { ref: false });
-			const result = await binding.submitText(sessionId, text);
+			const result = await binding.submitText(sessionId, text, index === 1 && process.env.DOCK_INPUT_MODE === "steer" ? "steer" : undefined);
 			note(`${index}:${result.status}`);
 		}
 	}

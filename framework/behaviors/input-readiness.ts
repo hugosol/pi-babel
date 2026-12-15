@@ -1,6 +1,6 @@
 import { inputReadinessTimeoutMs } from "../core/initialization-config";
-import type { InputReadinessDelivery, InputReadinessResult, InputSubmission } from "../interface/details/implementation";
-import type { InitializationOutcome } from "../runtime/port";
+import type { InputReadinessDelivery, InputReadinessResult, InputSubmission, WorkingInputMode } from "../interface/details/implementation";
+import type { InitializationOutcome, SessionDelivery } from "../runtime/port";
 
 type Stage = "initialization" | "admission" | "role";
 const stageLabel: Record<Stage, string> = {
@@ -14,7 +14,7 @@ export interface ReadinessParticipant {
 	readonly retry: () => Promise<InitializationOutcome>;
 	/** True only for a binding with registered tools and a role-stage check. */
 	readonly roleTools: boolean;
-	readonly submitText?: (text: string) => boolean;
+	readonly submitText?: SessionDelivery["submitText"];
 	readonly check?: {
 		readonly stage: Exclude<Stage, "initialization">;
 		readonly wait: (delivery: InputReadinessDelivery) => InputReadinessResult | Promise<InputReadinessResult>;
@@ -103,8 +103,8 @@ export class InputReadiness {
 		return this.isReady() ? this.#ready?.get(participant)?.systemContext : undefined;
 	}
 
-	async submitText(participant: ReadinessParticipant, sessionId: string, text: string): Promise<InputSubmission> {
-		if (this.#facts.session.sessionId !== sessionId || !participant.submitText) {
+	async submitText(participant: ReadinessParticipant, sessionId: string, text: string, mode: WorkingInputMode): Promise<InputSubmission> {
+		if (this.#facts.session.sessionId !== sessionId) {
 			return { status: "rejected", reason: SESSION_CHANGED };
 		}
 		const refusal = await this.admit();
@@ -126,7 +126,10 @@ export class InputReadiness {
 			if (!hasContext) return { status: "rejected", reason: "Role context is not ready." };
 		}
 		try {
-			return participant.submitText(text) ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
+			const result = participant.submitText?.(text, mode);
+			if (result === "submitted") return { status: "submitted" };
+			if (result === "session-changed") return { status: "rejected", reason: SESSION_CHANGED };
+			return { status: "rejected", reason: `Native ${mode} input is unavailable for this session.` };
 		} catch {
 			return { status: "unknown" };
 		}

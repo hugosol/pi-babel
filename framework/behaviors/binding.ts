@@ -836,8 +836,8 @@ export function bindExtension(
 	return { bound: true, definition, initialization: {
 		wait: ownerKey => waitForInitialization(implementation, ownerKey),
 		retry: ownerKey => retryInitialization(definition.id, implementation, ownerKey, port.reportDiagnostic),
-	}, submitText: (sessionId, text) => readyEntry
-		? readyEntry.readiness.submitText(readyEntry.participant, sessionId, text)
+	}, submitText: (sessionId, text, mode = "followUp") => readyEntry
+		? readyEntry.readiness.submitText(readyEntry.participant, sessionId, text, mode)
 		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
 	inputReadiness: {
 		retry: () => readyEntry?.readiness.retry(),
