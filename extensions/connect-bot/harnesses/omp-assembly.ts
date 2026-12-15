@@ -25,7 +25,7 @@
  * that relative path belongs to — its own module location does, so the root it derives is supplied
  * to the adapter as a plain directory string.
  */
-import { type OmpExtensionApi, type OmpSessionContext, ompAdapter } from "../../../adapters/omp";
+import { type OmpExtensionApi, type OmpSessionContext, ompAdapter, prepareResumeDirectory } from "../../../adapters/omp";
 import { type DirectedCommandImplementation } from "../../../framework/interface/command";
 import { defineImplementation } from "../../../framework/interface";
 import type { InputBinding } from "../shared-logic/panel/input";
@@ -89,12 +89,13 @@ function managedTimersOf(ctx: ConnectBotSessionContext): ManagedTimers {
 }
 
 /** The facts one invocation's context reports, as the plain data shared logic consumes. */
-function sessionFactsOf(ctx: ConnectBotSessionContext): SessionFacts {
+function sessionFactsOf(ctx: ConnectBotSessionContext, resumed = false): SessionFacts {
 	return {
 		agentType: "omp",
 		sessionId: ctx.sessionManager.getSessionId(),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
-		cwd: ctx.cwd,
+		// The session_start context was captured before directory preparation.
+		cwd: resumed ? process.cwd() : ctx.cwd,
 		model: ctx.model?.name,
 		sessionName: ctx.sessionManager.getSessionName?.(),
 	};
@@ -206,6 +207,9 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 		const launch = new LaunchReports();
 		const mode = connectBotStartupMode(entrypoint, launch.launchId);
 		if (mode === "skip") return;
+		const directory = mode === "managed" && process.argv.includes("--resume")
+			? process.argv.find(arg => arg.startsWith("--cwd="))?.slice(6) : undefined;
+		const prepared = directory ? prepareResumeDirectory(pi, directory) : undefined;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
 		let input: InputBinding;
@@ -242,7 +246,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					enable: (delivery, admission, priorRelease) => {
 						const ctx = observed.current();
 						command.enable(delivery, {
-							sessionFacts: sessionFactsOf(ctx),
+							sessionFacts: sessionFactsOf(ctx, !!admission && !!prepared),
 							managedTimers: managedTimersOf(ctx),
 							canAcceptInput: () => ctx.isIdle?.(),
 							launch: admission,
@@ -257,7 +261,8 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					events: {
 						session_start: (state, delivery) => {
 							const ctx = observed.current();
-							const facts = sessionFactsOf(ctx);
+							if (prepared && !prepared()) return;
+							const facts = sessionFactsOf(ctx, !!prepared);
 							const priorRelease = state.registrations.ownerEntered(delivery);
 							if (priorRelease) state.enable(delivery, undefined, priorRelease);
 							state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
