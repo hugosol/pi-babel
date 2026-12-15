@@ -6,7 +6,10 @@ import type { DurableOpenOptions, DurableSDK, DurableToolBridge } from "../../..
 import type { ToolExecutionDelivery } from "../../../framework/interface/tool";
 import { checkOutputs, mergeOutputs, occupied, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition, WorkflowRefusal } from "../shared-logic/model";
 import type { ApprovalOperation, AutoCloseFact, ChiefDelegationPlan, Collection, FileBinding, FrozenMapDefinition, JsonObject, MapDefinition, MapInvocation, MapParameterInput, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
-import { parseDelegate, parseEmpty, parseExternalReport, parseWorkflowCommand, result, workflowTools, WORKFLOW_EXTENSION_IDS, WORKFLOW_TOOL_NAMES } from "../shared-logic/tools";
+import { parseDelegate, parseEmpty, parseExternalReport, parseWorkflowCommand, result, WORKFLOW_EXTENSION_IDS, WORKFLOW_TOOL_NAMES } from "../shared-logic/tools";
+import { chiefTools } from "../shared-logic/chief";
+import { managerTools } from "../shared-logic/manager";
+import { nodeTools } from "../shared-logic/node";
 import type { ReportArguments, RunArguments, WorkflowCommand } from "../shared-logic/tools";
 import { isChiefReport } from "../../workflow-chat/common/chief-report";
 import type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../workflow-chat/common/chief-tool-contract";
@@ -974,7 +977,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		}, callContext);
 	};
 
-	const tools = workflowTools(invoke);
+	const tools = { chief: chiefTools(invoke), manager: managerTools(invoke), node: nodeTools(invoke) };
 	const hook = sdk.hook(sdk.ToolTask, { beforeTool, afterTool });
 	const binding = { executeTool: bridge, replay: "safe" as const,
 		prepareTool(name: string, args: unknown) { parseWorkflowCommand(name, args); } };

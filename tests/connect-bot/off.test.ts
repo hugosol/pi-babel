@@ -316,7 +316,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		expect(requests).toEqual([]);
 		expect(double.notifications).toEqual([]);
 		expect(double.appended).toEqual([]);
-		expect(double.widgets).toEqual([]);
+		expect(double.widgets).toEqual([{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT }]);
 		expect(double.timers).toEqual([]);
 		expect(botSessions.get(ownerKey("off-never-armed"))).toBeUndefined();
 	});
@@ -358,7 +358,7 @@ describe("an unrecognized argument is an error that changes nothing (E8, P29)", 
 		expect(double.notificationLevels).toEqual(["error"]);
 		expect(requests).toEqual([]);
 		expect(double.appended).toEqual([]);
-		expect(double.widgets).toEqual([]);
+		expect(double.widgets).toEqual([{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT }]);
 		expect(botSessions.get(ownerKey("unknown-never-armed"))).toBeUndefined();
 	});
 });

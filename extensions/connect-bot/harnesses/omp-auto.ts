@@ -10,6 +10,4 @@
 import { connectBotOmp } from "./omp-assembly";
 import { AUTOMATIC_STARTUP_POLICY } from "./startup-modes";
 
-export function automaticConnectBotOmp(entrypoint: string) {
-	return connectBotOmp(AUTOMATIC_STARTUP_POLICY, entrypoint);
-}
+export default connectBotOmp(AUTOMATIC_STARTUP_POLICY, new URL("../../../entrypoints/omp-auto/connect-bot.ts", import.meta.url).href);
