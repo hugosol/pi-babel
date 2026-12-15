@@ -25,6 +25,7 @@ for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distin
 	const wire: unknown[] = [];
 	const proxy = createServer(async (request, response) => {
 		try {
+			if (request.url === "/input") return await backend.receiveInput(request, response);
 			if (request.method !== "POST" || request.url !== "/api/chief/reports") { response.writeHead(404).end(); return; }
 			const chunks: Buffer[] = [];
 			for await (const chunk of request) chunks.push(Buffer.from(chunk));
@@ -68,7 +69,7 @@ for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distin
 		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender }));
 		const nativeFile = join(backend.root.path, "native-sender.jsonl");
 		writeFileSync(nativeFile, JSON.stringify({ type: "session", version: 3, id: nativeId, cwd: dock.root.workDir }) + "\n");
-		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir }));
+		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir, input_port: address.port }));
 		const operation = { type: "nativeLaunchTask", delegationId: "chief:1", args: { botId: "sender", zoneId: "owned", input: "Summarize only", materials: [] } };
 		await backend.post(`/api/chats/orchestrate/${chief!.chatId}/input`, { runId: chief!.runId, requestId: "delegate", text: JSON.stringify(operation) });
 		const receipt = join(dock.root.workDir, "operation.json");
@@ -81,7 +82,10 @@ for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distin
 		}
 		const launched = JSON.parse(readFileSync(receipt, "utf8"));
 		expect(launched).toMatchObject({ ok: true, value: { stage: "starting" } });
-		await terminal(launched.value.id);
+		expect((await terminal(launched.value.id)).inputSubmitted).toBe(true);
+		const inputs = readFileSync(join(backend.root.path, "calls.jsonl"), "utf8").trim().split("\n")
+			.map(line => JSON.parse(line)).filter(call => call.kind === "connect_input");
+		expect(inputs).toMatchObject([{ agentType: host, sessionId: nativeId, chatId: backend.chatId(nativeId), input: expect.stringContaining("Summarize only") }]);
 		const reports = () => fetch(backend.endpoint + "/api/chief/reports").then(r => r.json());
 		const notifications = join(dock.root.workDir, "notifications.jsonl");
 		const calls = () => existsSync(notifications) ? readFileSync(notifications, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];

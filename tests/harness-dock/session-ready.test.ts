@@ -3,7 +3,9 @@ import { expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { buildSessionEnv, createRunRoot, listSessionFiles, readSessionLog, resolveInstalledOmp, startCaptureServer, writeAgentSettings, type RunRoot } from ".";
-import { piVersion, resolvePiCli, startPiRun } from "./pi-session";
+import { piVersion, resolvePiCli, startPiRun, type PiCli } from "./pi-session";
+import type { InstalledOmp } from "./installed-omp";
+import { startSessionDaemon } from "./session";
 import { deliver } from "../connect-bot/support/input-peer";
 import { awaitFixtureRelease } from "./fixture-release";
 
@@ -39,7 +41,9 @@ function nativeUserMessage(root: RunRoot, marker: string) {
 	return undefined;
 }
 
-function startTerminal(root: RunRoot, command: readonly string[], harness: "omp" | "pi", args: readonly string[], extra: Record<string, string> = {}) {
+async function startTerminal(root: RunRoot, cli: InstalledOmp | PiCli, args: readonly string[], extra: Record<string, string> = {}) {
+	const harness = "command" in cli ? "pi" : "omp";
+	const command = "command" in cli ? cli.command : [cli.path, ...cli.argvPrefix];
 	const trace = path.join(root.captureDir, TRACE);
 	const home = path.join(root.path, "home");
 	mkdirSync(home, { recursive: true });
@@ -49,7 +53,7 @@ function startTerminal(root: RunRoot, command: readonly string[], harness: "omp"
 		agentDir: root.agentDir,
 		extra: {
 			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, TERM: "xterm-256color",
-			...(harness === "omp" ? { OMP_DAEMON_DIR: path.join(root.path, "daemon"), OMP_DAEMON_IDLE_GRACE_MS: "1" } : {}),
+			...(harness === "omp" ? { OMP_DAEMON_DIR: path.join(root.path, "daemon"), OMP_DAEMON_IDLE_GRACE_MS: "3000" } : {}),
 			DOCK_READY_HARNESS: harness, DOCK_READY_TRACE: trace,
 			DOCK_READY_RELEASE: path.join(root.captureDir, RELEASE),
 			...extra,
@@ -60,9 +64,18 @@ function startTerminal(root: RunRoot, command: readonly string[], harness: "omp"
 	const terminal = new Bun.Terminal({ cols: 120, rows: 36, data(_terminal, data) {
 		output += decoder.decode(data, { stream: true });
 	} });
-	const child = Bun.spawn([...command, "--no-extensions", "--session-dir", root.sessionDir, ...args, "-e", PROBE], {
-		cwd: root.workDir, env, terminal,
-	});
+	let stopDaemon: Awaited<ReturnType<typeof startSessionDaemon>>;
+	let child: Bun.Subprocess;
+	try {
+		if ("argvPrefix" in cli) stopDaemon = await startSessionDaemon({ harness: cli, runRoot: root }, env);
+		child = Bun.spawn([...command, "--no-extensions", "--session-dir", root.sessionDir, ...args, "-e", PROBE], {
+			cwd: root.workDir, env, terminal,
+		});
+	} catch (error) {
+		terminal.close();
+		await stopDaemon?.();
+		throw error;
+	}
 	function observations(): Array<{ kind: string; session?: string; file?: string; pid: number; parentPid: number }> {
 		if (!existsSync(trace)) return [];
 		return readFileSync(trace, "utf8").split(/\r?\n/).slice(0, -1).map(line => JSON.parse(line));
@@ -84,13 +97,14 @@ function startTerminal(root: RunRoot, command: readonly string[], harness: "omp"
 		async close() {
 			try {
 				if (child.exitCode === null) {
-					terminal.write("\x04");
+					terminal.write(harness === "omp" ? "/exit\r" : "\x04");
 					const exit = await Promise.race([child.exited, Bun.sleep(2500).then(() => null)]);
 					if (exit === null) child.kill();
 				}
 				return await child.exited;
 			} finally {
 				terminal.close();
+				await stopDaemon?.();
 			}
 		},
 	};
@@ -138,9 +152,9 @@ test("AH16 installed OMP reports session ready while a later startup hook is pen
 		const connectBot = deployConnectBot(root, "omp", `http://127.0.0.1:${panel.port}`);
 		const launch = { launchId: "dock-omp-invocation", targetId: "dock-target-correlation" };
 		writeAgentSettings(root.agentDir, { "startup.setupWizard": false, "startup.checkUpdate": false, "composer.predictions": false });
-		const run = startTerminal(root, [omp.path, ...omp.argvPrefix], "omp", [
+		const run = await startTerminal(root, omp, [
 			"-e", path.join(import.meta.dir, "fixtures/extension-root/provider.ts"), "-e", connectBot,
-			"--model", "dock-gateway/dock-model", "--no-lsp", "--no-title",
+			"--model", "dock-gateway/dock-model", "--offline", "--no-lsp", "--no-title",
 		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_LAUNCH_TARGET_ID: launch.targetId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
 		let confirmExit: (() => void) | undefined;
 		let exit: number;
@@ -175,7 +189,7 @@ test("AH16 installed OMP reports session ready while a later startup hook is pen
 				agentType: "omp", chatId: "omp-managed", sessionId: native.session, input: marker,
 			})).toEqual({ status: "submitted" });
 			await run.until("managed OMP input at provider", () => capture.requests().find(request => request.raw.includes(marker)));
-			// Ctrl-D during an active Round is not a request to leave the TUI.
+			// A panel state can arrive before the TUI has returned to its composer.
 			await run.until("managed OMP round completion", () => messages.find(({ kind, data }) =>
 				kind === "state" && data && typeof data === "object" && "value" in data && data.value === "awaiting-input"
 				&& "roundSequence" in data && data.roundSequence === 1));
@@ -183,6 +197,9 @@ test("AH16 installed OMP reports session ready while a later startup hook is pen
 			expect(messages.filter(message => message.kind === "launch_identity")).toEqual([identity]);
 			expect(run.observations().filter(event => event.kind === "session_ready")).toEqual([ready]);
 			expect(messages.filter(message => message.kind === "launch_ready")).toEqual([reported]);
+			run.type("/connect-bot off\r");
+			await run.until("managed OMP unregister", () => messages.find(message => message.kind === "unregister" && "chatId" in message && message.chatId === "omp-managed"));
+			await run.until("OMP disconnect receipt", () => run.outputContains("已断开 herdr-bot 面板") || undefined);
 		} finally {
 			exit = await run.close().finally(confirmExit);
 			console.log(`ready dock: OMP ${omp.version} (${[omp.path, ...omp.argvPrefix].join(" ")}); owned process exited ${exit}; controlled loopback provider`);
@@ -222,7 +239,7 @@ test("AH16 installed Pi reports input initialization on first launch and native 
 			writeFileSync(path.join(root.captureDir, TRACE), "");
 			const mark = reports.length;
 			const launch = { launchId: `pi-${phase}`, targetId: "same-terminal" };
-			const run = startTerminal(root, cli.command, "pi", [
+			const run = await startTerminal(root, cli, [
 				...args, ...(native === undefined ? [] : ["--session", native.file]),
 			], {
 				PI_PROGRAM_STATUS: "1", DOCK_READY_PI_MODAL: phase === "first" ? "1" : "0",
@@ -308,7 +325,7 @@ test("AH16 installed Pi releases managed admission before registering the replac
 		const connectBot = deployConnectBot(root, "pi-auto", `http://127.0.0.1:${panel.port}`);
 		const launch = { launchId: "dock-pi-invocation", targetId: "dock-target-correlation" };
 		const ambientManual = path.join(root.path, "toolkit", "entrypoints", "pi", "connect-bot.ts");
-		const run = startTerminal(root, cli.command, "pi", [
+		const run = await startTerminal(root, cli, [
 			"-e", ambientManual, "-e", connectBot,
 			"--model", selector, "--no-mcp", "--no-approve", "--tui-mode", "regular",
 		], { HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_LAUNCH_TARGET_ID: launch.targetId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
