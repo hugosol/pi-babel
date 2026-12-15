@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { ControlledSession, createRunRoot, readSessionLog, resolveInstalledOmp, startCaptureServer } from ".";
 import { deliver, sealInput } from "../connect-bot/support/input-peer";
 import { REPO_ROOT } from "./baseline";
-import { awaitFixtureRelease } from "./fixture-release";
 import { DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { PiSession, piVersion, resolvePiCli } from "./pi-session";
 
@@ -27,9 +26,8 @@ function deploy(base: string, host: string, endpoint: string) {
 
 // S3/S4/S6: start the production extension, not a probe which calls submit on its behalf.
 // Verify literal and expanded user input at the provider and revoke via the actual command.
-test.each(["pi", "omp"] as const)("AH04 installed %s accepts one-shot local input only while connected", async host => {
+test.each(["pi", "omp"] as const)("AH04 AH11 installed %s accepts one-shot local input only while connected", async host => {
 	const root = createRunRoot("receiver-" + host);
-	const daemon = join(root.path, "daemon");
 	const token = crypto.randomUUID();
 	const chatId = "receiver-chat";
 	let registration: { sessionId: string; data: { inputPort: number; pid: number; agentType: string } } | undefined;
@@ -57,8 +55,8 @@ test.each(["pi", "omp"] as const)("AH04 installed %s accepts one-shot local inpu
 		writeFileSync(join(folder, "SKILL.md"), "---\nname: dock-review\ndescription: Review selected material.\n---\n\nAH04-SKILL-BODY\n");
 		const home = join(root.path, "home");
 		mkdirSync(home);
-		const env = { HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, OMP_DAEMON_DIR: daemon,
-			OMP_DAEMON_IDLE_GRACE_MS: "0", DOCK_CAPTURE_BASE_URL: capture.baseUrl };
+		const env = { HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
+			DOCK_CAPTURE_BASE_URL: capture.baseUrl };
 		const extensions = [join(import.meta.dir, "fixtures/extension-root/provider.ts"), deploy(join(root.path, "deployment"), host, panel.url.origin)];
 		if (host === "pi") {
 			const cli = resolvePiCli();
@@ -118,7 +116,6 @@ test.each(["pi", "omp"] as const)("AH04 installed %s accepts one-shot local inpu
 		} finally {
 			panel.stop(true);
 			capture.stop();
-			if (host === "omp") await awaitFixtureRelease(root.path, root.workDir, daemon, performance.now() + 10_000);
 			root.dispose();
 		}
 	}
