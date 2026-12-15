@@ -6,7 +6,7 @@
  * `entrypoints/omp`, a real session runs in the isolated install, and every subagent is
  * the harness's own built-in one — the scripted provider answers a turn with a `task`
  * tool call, so the harness spawns a real subagent session of its own. Spawning is made
- * blocking (async execution off in a one-shot config overlay) so a turn's requests and
+ * blocking by the run-local worker declaration so a turn's requests and
  * its subagent's requests arrive in a deterministic order.
  *
  * Evidence is read where a consumer sees it: each session's own JSONL (the persisting
@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { INIT_PROMPT, REMINDER_PROMPT } from "../../extensions/codebase-tools/shared-logic/prompts";
+import { writeAgentSettings, writeBlockingAgent } from "../harness-dock/agent-config";
 import { REPO_ROOT } from "../harness-dock/baseline";
 import { type InstalledOmp, resolveInstalledOmp } from "../harness-dock/installed-omp";
 import { type CaptureServer, type CaptureStep, type CapturedRequest, startCaptureServer } from "../harness-dock/capture-server";
@@ -34,12 +35,6 @@ const INIT_IDENTITY = "codebase-tools:init";
 const REMINDER_IDENTITY = "codebase-tools:reminder";
 const STATE_ENTRY_TYPE = "codebase-tools:state";
 const COMMAND = "codebase-tools";
-
-/**
- * The one-shot config overlay every run uses: `async.enabled` off makes a `task` spawn
- * block, so the spawning turn does not finish until its subagent does.
- */
-const BLOCKING_SPAWN_OVERLAY = "async:\n  enabled: false\n";
 
 /** The parent turns this suite drives, and the assignment each delegation carries. */
 const OFF_TURN = "codebase-tools owner-off turn";
@@ -94,7 +89,7 @@ function delegatingResponder(delegations: readonly Delegation[]): (request: Capt
 		return {
 			toolCall: {
 				name: "task",
-				arguments: JSON.stringify({ task: hit.assignment, solutionSpace: "one fixed string reply" }),
+				arguments: JSON.stringify({ context: "Complete the assignment inline.", tasks: [{ agent: "dock-worker", task: hit.assignment, solutionSpace: "one fixed string reply" }] }),
 			},
 		};
 	};
@@ -107,10 +102,8 @@ interface Run {
 
 function createRun(label: string, respond: (request: CapturedRequest) => CaptureStep | undefined): Run {
 	const runRoot = createRunRoot(label);
-	// The overlay lives in the run root, so the default agent environment and the
-	// repository are untouched; the harness reads it for this process only.
-	const overlay = path.join(runRoot.path, "overlay.yml");
-	writeFileSync(overlay, BLOCKING_SPAWN_OVERLAY, "utf8");
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2 });
 	writeFileSync(path.join(runRoot.workDir, "owner-followup.txt"), "The child has read its own follow-up material.\n");
 	return { runRoot, capture: startCaptureServer({ dir: runRoot.captureDir, respond }) };
 }
@@ -160,14 +153,12 @@ function requestsCarrying(run: Run, marker: string): CapturedRequest[] {
 
 /** Start one session in a run: a fresh process over the run's session directory. */
 function openSession(run: Run): Promise<ControlledSession> {
-	const overlay = path.join(run.runRoot.path, "overlay.yml");
 	return ControlledSession.start({
 		harness,
 		runRoot: run.runRoot,
 		extensions: [PROVIDER_FIXTURE, OMP_ENTRYPOINT_DIR],
 		model: DOCK_MODEL_SELECTOR,
 		env: { [DOCK_CAPTURE_BASE_URL_ENV]: run.capture.baseUrl },
-		extraArgs: ["--config", overlay],
 	});
 }
 

@@ -79,16 +79,18 @@ export function observeTurns(
 	// is final, and what an unreliable fact means are the framework's rules.
 	// The last reading this binding already reported while a response streamed, per session:
 	// a streaming event fires per delta, and only a changed reading is a fact at all.
-	const streamed = new Map<string, TurnUsage>();
+	const streams = new Map<string, { timestamp?: number; usage?: TurnUsage }>();
 
 	pi.on("message_start", (event, ctx) => {
 		const message = event.message;
 		if (message.role !== "assistant") return;
-		streamed.delete(ctx.sessionManager.getSessionId());
+		const sessionId = ctx.sessionManager.getSessionId();
 		if (message.model === undefined || message.provider === undefined) {
+			streams.delete(sessionId);
 			context.reportMissingFact("model identity at an assistant message start");
 			return;
 		}
+		streams.set(sessionId, { timestamp: message.timestamp });
 		handler(defineAdapterDelivery("turn", {
 			...context.frame(ctx),
 			signal: {
@@ -102,12 +104,13 @@ export function observeTurns(
 	});
 	pi.on("message_update", (event, ctx) => {
 		if (event.message.role !== "assistant") return;
+		// OMP queues delta callbacks independently from start/end notifications.
+		// A delayed update must not become evidence for the next assistant message.
+		const stream = streams.get(ctx.sessionManager.getSessionId());
+		if (!stream || (stream.timestamp !== undefined && event.message.timestamp !== undefined && stream.timestamp !== event.message.timestamp)) return;
 		const usage = usageOf(event.message);
-		if (usage === undefined) return;
-		const sessionId = ctx.sessionManager.getSessionId();
-		const previous = streamed.get(sessionId);
-		if (previous !== undefined && sameReading(previous, usage)) return;
-		streamed.set(sessionId, usage);
+		if (!usage || (stream.usage && sameReading(stream.usage, usage))) return;
+		stream.usage = usage;
 		handler(defineAdapterDelivery("turn", {
 			...context.frame(ctx),
 			signal: { kind: "usage_streamed", session: context.session(ctx), usage },
@@ -118,7 +121,7 @@ export function observeTurns(
 		// hook also fires for is not a model cycle's end.
 		if (event.message.role !== "assistant") return;
 		const usage = usageOf(event.message);
-		streamed.delete(ctx.sessionManager.getSessionId());
+		streams.delete(ctx.sessionManager.getSessionId());
 		handler(defineAdapterDelivery("turn", {
 			...context.frame(ctx),
 			signal: {

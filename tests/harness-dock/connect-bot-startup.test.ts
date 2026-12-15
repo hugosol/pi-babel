@@ -307,7 +307,7 @@ async function waitUntil(condition: () => Promise<boolean>, timeoutMs = 30_000):
 }
 
 describe("the automatic entrypoint activates on the real host without a command (P3, P16, P17, P33)", () => {
-	test("a held register stops the first model request and the marker waits for the receipt", async () => {
+	test("a held ordinary register delays the marker but not the first local turn", async () => {
 		const panel = PanelDouble.start();
 		panel.hold();
 		const run = createRun("connect-bot-auto", panel.endpoint);
@@ -325,14 +325,15 @@ describe("the automatic entrypoint activates on the real host without a command 
 			first = session.prompt("a turn while the panel has not answered");
 			void first.catch(() => {}); // Teardown owns the prompt even if the native observation fails.
 			await session.awaitFrame(frame => frame.type === "extension_ui_request" && frame.message === observed, "native input observation");
-			expect(run.capture.requests()).toHaveLength(0);
+			expect(await first).toMatchObject({ status: "completed", agentInvoked: true });
+			expect(run.capture.requests()).toHaveLength(1);
+			expect(run.capture.requests()[0]?.raw).toContain("a turn while the panel has not answered");
 			expect(lastAreaLines(session!)).toBeUndefined();
 			expect(panel.kinds("register")).toHaveLength(1);
 
 			panel.release();
 			expect(await waitFor(() => notices(session!).includes(CONNECTED))).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!)?.[0] === MARKER_TEXT)).toBe(true);
-			expect(await first).toMatchObject({ status: "completed", agentInvoked: true });
 			expect(run.capture.requests()).toHaveLength(1);
 			expect(await waitFor(() => panel.kinds("state").length > 0)).toBe(true);
 
@@ -352,7 +353,7 @@ describe("the automatic entrypoint activates on the real host without a command 
 		}
 	}, 300_000);
 
-	test("a refused startup receipt blocks input until the operator explicitly turns connect-bot off (P19)", async () => {
+	test("a refused ordinary startup permits local input before and after turning connect-bot off (P19)", async () => {
 		const panel = PanelDouble.start();
 		panel.hold();
 		const run = createRun("connect-bot-auto-refused", panel.endpoint);
@@ -364,13 +365,13 @@ describe("the automatic entrypoint activates on the real host without a command 
 
 			expect(await waitFor(() => notices(session!).some(message => message.includes("无法连接 herdr-bot")))).toBe(true);
 			expect(lastAreaLines(session!)).toBeUndefined();
-			const rejected = await session!.request({ type: "prompt", message: "a turn after the refusal" });
-			expect(rejected.data).toEqual({ agentInvoked: false });
-			expect(run.capture.requests()).toHaveLength(0);
+			expect(await session.prompt("a turn after the refusal")).toMatchObject({ status: "completed", agentInvoked: true });
+			expect(run.capture.requests()).toHaveLength(1);
+			expect(run.capture.requests()[0]?.raw).toContain("a turn after the refusal");
 			expect((await session!.prompt("/connect-bot off")).status).toBe("completed");
 			expect((await session!.prompt("ordinary input after closing connect-bot")).agentInvoked).toBe(true);
-			expect(run.capture.requests()).toHaveLength(1);
-			expect(run.capture.requests()[0]?.raw).not.toContain("a turn after the refusal");
+			expect(run.capture.requests()).toHaveLength(2);
+			expect(run.capture.requests()[1]?.raw).toContain("ordinary input after closing connect-bot");
 
 			const exit = await session!.stop();
 			expect(exit.exitCode).toBe(0);
@@ -472,7 +473,7 @@ describe("the automatic path registers with the actual isolated panel (P16, P18)
 });
 
 describe("a refused automatic registration requires an explicit retry (P19)", () => {
-	test("the failure rejects input without replay and the command connects later", async () => {
+	test("local input is not replayed when the command connects later", async () => {
 		const panel = PanelDouble.start();
 		panel.hold();
 		const run = createRun("connect-bot-auto-refused-recovery", panel.endpoint);
@@ -490,9 +491,9 @@ describe("a refused automatic registration requires an explicit retry (P19)", ()
 			expect(panel.kinds("heartbeat")).toEqual([]);
 			expect(lastAreaLines(session!)).toBeUndefined();
 
-			const rejected = await session!.request({ type: "prompt", message: "a turn after the startup refusal" });
-			expect(rejected.data).toEqual({ agentInvoked: false });
-			expect(run.capture.requests()).toHaveLength(0);
+			expect(await session.prompt("a turn after the startup refusal")).toMatchObject({ status: "completed", agentInvoked: true });
+			expect(run.capture.requests()).toHaveLength(1);
+			expect(run.capture.requests()[0]?.raw).toContain("a turn after the startup refusal");
 			expect(panel.kinds("register")).toHaveLength(1);
 
 			// The original command is the operator's retry, and its effects are the unchanged ones.
@@ -503,10 +504,10 @@ describe("a refused automatic registration requires an explicit retry (P19)", ()
 			expect(await waitFor(() => lastAreaLines(session!)?.[0] === MARKER_TEXT)).toBe(true);
 			expect(panel.kinds("register")).toHaveLength(2);
 			expect(await waitFor(() => panel.kinds("state").length === 1)).toBe(true);
-			expect(run.capture.requests()).toHaveLength(0);
-			expect((await session!.prompt("new input after explicit retry")).agentInvoked).toBe(true);
 			expect(run.capture.requests()).toHaveLength(1);
-			expect(run.capture.requests()[0]?.raw).not.toContain("a turn after the startup refusal");
+			expect((await session!.prompt("new input after explicit retry")).agentInvoked).toBe(true);
+			expect(run.capture.requests()).toHaveLength(2);
+			expect(run.capture.requests()[1]?.raw).toContain("new input after explicit retry");
 
 			const disarmed = await session!.prompt("/connect-bot off");
 			expect(disarmed.status).toBe("completed");
@@ -565,9 +566,10 @@ describe("a restored session's old enabled payload is not a connection (P22, P24
 			expect(lastAreaLines(automatic)).toBeUndefined();
 			expect(panel.kinds("state")).toEqual([]);
 			const count = run.capture.requests().length;
-			const turn = await automatic.request({ type: "prompt", message: "a turn after the refused resumed register" });
-			expect(turn.data).toEqual({ agentInvoked: false });
-			expect(run.capture.requests()).toHaveLength(count);
+			const turn = await automatic.prompt("a turn after the refused resumed register");
+			expect(turn).toMatchObject({ status: "completed", agentInvoked: true });
+			expect(run.capture.requests()).toHaveLength(count + 1);
+			expect(run.capture.requests()[count]?.raw).toContain("a turn after the refused resumed register");
 			// No startup path wrote a second record: memory persistence is still memory.
 			expect(connectBotStatePayloads(file)).toEqual([{ enabled: true }]);
 

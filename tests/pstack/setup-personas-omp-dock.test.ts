@@ -86,11 +86,11 @@ test("pstack setup updates fresh native role resolution without affecting unrela
       if (!last || last.role !== "user") return undefined;
       const text = JSON.stringify(last.content);
       for (const [prompt, { agent, assignment, tool, args }] of taskCases) {
-        if (text.includes(assignment)) {
+        if (text.includes(assignment) && !text.includes("<system-notice>")) {
           return tool ? { toolCall: { name: tool, arguments: JSON.stringify(args) } } : { replyText: assignment + " COMPLETE" };
         }
         const userText = Array.isArray(last.content) ? last.content[last.content.length - 1]?.text : last.content;
-        if (userText === prompt) {
+        if (typeof userText === "string" && userText.endsWith(prompt)) {
           return { toolCall: { name: "task", arguments: JSON.stringify({
             context: "Verify this explicit role dispatch.",
             tasks: [{ name: "Proof", agent, task: assignment, solutionSpace: "One explicit tool effect." }],
@@ -109,7 +109,7 @@ test("pstack setup updates fresh native role resolution without affecting unrela
     const settings = join(root, "models.local.json");
     const roleIndex = join(generated, "roles.local.json");
     const global = join(run.agentDir, "config.yml");
-    const globalBytes = `modelRoles:\n  default: ${alpha}\nasync:\n  enabled: false\n`;
+    const globalBytes = `modelRoles:\n  default: ${alpha}\ntask:\n  batch: true\n`;
     writeFileSync(global, globalBytes);
     mkdirSync(join(run.agentDir, "agents"));
     const controlPersona = join(run.agentDir, "agents", "other-suite-role.md");
@@ -136,16 +136,23 @@ test("pstack setup updates fresh native role resolution without affecting unrela
     }
     async function dispatch(session: ControlledSession, assignment: string, agent: string, tool?: string, args?: object) {
       const offset = capture.requests().length;
+      const before = session.frames().length;
       const prompt = `Dispatch explicit native task number ${taskCases.size + 1}.`;
       taskCases.set(prompt, { agent, assignment, tool, args });
       expect(await session.prompt(prompt)).toMatchObject({ agentInvoked: true, status: "completed" });
+      const result = session.frames().slice(before).find(frame => frame.type === "tool_execution_end" && frame.toolName === "task");
+      expect(result).toMatchObject({ isError: false });
+      // OMP runs non-blocking personas as background jobs. The parent
+      // prompt finishing does not mean that the worker has produced output.
+      await session.awaitFrame(frame => {
+        const message = frame.message;
+        return frame.type === "message_end" && message !== null && typeof message === "object" &&
+          "customType" in message && message.customType === "async-result" && session.frames().indexOf(frame) >= before;
+      }, "native task result");
       const turn = capture.requests().slice(offset);
       const children = turn.filter(({ json }) => (json as Completion).tools?.length &&
-        (json as Completion).messages.some(message => message.role === "user" && JSON.stringify(message.content).includes(assignment)));
+        JSON.stringify((json as Completion).messages.find(message => message.role === "user")?.content ?? "").includes(assignment));
       expect(children).toHaveLength(tool ? 2 : 1);
-      const taskResults = session.frames().filter(frame => frame.type === "tool_execution_end" && frame.toolName === "task");
-      const result = taskResults[taskResults.length - 1];
-      expect(result).toMatchObject({ isError: false });
       return { request: children[0]!.json as Completion, raw: children[0]!.raw, continuation: children[1]?.raw };
     }
     async function checkControl(assignment: string) {

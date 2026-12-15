@@ -24,7 +24,6 @@ import { type CaptureServer, type CaptureServerOptions, type CapturedRequest, st
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { type RunRoot, createRunRoot } from "./run-root";
 import { ControlledSession, type RpcFrame } from "./session";
-import { awaitFixtureRelease } from "./fixture-release";
 
 
 let harness: InstalledOmp;
@@ -403,13 +402,11 @@ describe("connect-bot's pending startup attempt does not disturb another consume
 test("AH01 real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
 	const run = createRun("ordinary-panel-stopped");
 	const home = path.join(run.runRoot.path, "home");
-	const daemon = path.join(run.runRoot.path, "daemon");
 	mkdirSync(home);
 	let session: ControlledSession | undefined;
 	try {
 		session = await openSession(run, [entrypoint(run, "auto", "connect-bot")], {
 			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
-			OMP_DAEMON_DIR: daemon, OMP_DAEMON_IDLE_GRACE_MS: "0",
 		});
 		expect(await areaReaches(session, [CONNECT_BOT_LINE])).toBe(true);
 		expect((await session.prompt("ordinary before panel shutdown")).status).toBe("completed");
@@ -430,7 +427,6 @@ test("AH01 real OMP ordinary dialogue continues in the same session after the pa
 		expect(await session.stop()).toMatchObject({ exitCode: 0, timedOut: false });
 	} finally {
 		await stopSession(session);
-		await awaitFixtureRelease(run.runRoot.path, run.runRoot.workDir, daemon, performance.now() + 10_000);
 		disposeRun(run);
 	}
 }, 30_000);
