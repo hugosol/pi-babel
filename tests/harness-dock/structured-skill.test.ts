@@ -44,7 +44,7 @@ function deployNode(base: string, host: string, endpoint: string) {
 
 // S4 / P35: a receipt or a correct transcript chip cannot establish the model's role.
 // Distinguish the selected skill from a same-named resource outside this session.
-for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(`AH03 installed %s consumes ${role} Skill as user input`, async host => {
+for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(`AH03 ${role === "Task" ? "AH13 " : ""}installed %s consumes ${role} Skill as user input`, async host => {
 	const root = createRunRoot(`skill-${host}`);
 	const capture = startCaptureServer({ dir: root.captureDir, respond: () => ({ replyText: "DONE" }) });
 	let session: PiSession | ControlledSession | undefined;
@@ -118,6 +118,7 @@ for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(
 		for (const [index, { reason }] of refusals.entries()) {
 			expect(session.stderr()).toMatch(new RegExp(`dock-skill:${index}:rejected:.*${reason}`));
 		}
+		console.log(session.stderr().split("\n").filter(line => line.startsWith("dock-skill:")).join("\n"));
 		expect(session.stderr()).not.toContain("dock-skill:command");
 		const history = JSON.stringify(readSessionLog(root.sessionDir).entries);
 		expect(history).not.toContain("model_mention");
