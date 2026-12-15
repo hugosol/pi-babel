@@ -432,7 +432,7 @@ test("AH01 real OMP ordinary dialogue continues in the same session after the pa
 }, 30_000);
 
 describe("navigation and an owner boundary never apply the startup again (P21, P25)", () => {
-	test("new, branch, and switch release the previous admission and register each native identity", async () => {
+	test("AH34 new, branch, and switch release the previous admission and register each native identity", async () => {
 		const run = createRun("connect-bot-navigation");
 		let session: ControlledSession | undefined;
 		try {
