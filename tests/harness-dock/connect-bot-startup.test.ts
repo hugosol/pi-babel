@@ -599,7 +599,7 @@ describe("a restored session's old enabled payload is not a connection (P22, P24
 });
 
 describe("a session with no recorded value resumed at startup takes its mode's choice (P24)", () => {
-	test("an automatic process resuming a manual session registers without a command and enables on its receipt", async () => {
+	test("AH31 installed OMP: an automatic process resuming a manual session registers without a command and enables on its receipt", async () => {
 		const panel = PanelDouble.start();
 		const run = createRun("connect-bot-recovery-default", panel.endpoint);
 		let first: ControlledSession | undefined;
@@ -617,6 +617,7 @@ describe("a session with no recorded value resumed at startup takes its mode's c
 			resumed = await openSession(run, "auto", ["--resume", file]);
 			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
 			expect(panel.kinds("register")[0]?.sessionId).toBe(sessionIdOf(file));
+			expect(await sessionFileOf(resumed)).toBe(file);
 			expect(await waitFor(() => notices(resumed!).includes(CONNECTED))).toBe(true);
 			expect(await waitFor(() => lastAreaLines(resumed!)?.[0] === MARKER_TEXT)).toBe(true);
 			expect(await waitFor(() => panel.kinds("state").length === 1)).toBe(true);
@@ -626,6 +627,7 @@ describe("a session with no recorded value resumed at startup takes its mode's c
 			// The startup enable was a receipt-backed connection, not a persisted preference.
 			expect(connectBotStatePayloads(file)).toEqual([]);
 			expect((await resumed.stop()).exitCode).toBe(0);
+			console.log(`AH31: OMP ${harness.version}; exact session resumed, local turn completed, both owned processes exited 0`);
 		} finally {
 			await stopSession(resumed);
 			await stopSession(first);
