@@ -419,6 +419,55 @@ test.each(["initialization", "admission", "role"] as const)("AH01 proactive text
 	}
 });
 
+// S4 / P34: returning to the same ID must not let a pending intervention
+// follow the current session, even if its original readiness check succeeds.
+test("AH02 steer cannot cross a session transfer while waiting for readiness", async () => {
+	const host = readinessHost();
+	host.ctx.isIdle = () => false;
+	const checking = Promise.withResolvers<void>();
+	const ready = Promise.withResolvers<boolean>();
+	const binding = host.bind("steer-sender", { stage: "admission", wait: () => {
+		checking.resolve();
+		return ready.promise;
+	} });
+	if (!binding.bound) throw new Error("Sender did not bind");
+	try {
+		await host.start();
+		const old = binding.submitText("readiness-a", "old", "steer");
+		await checking.promise;
+		expect(host.sent).toEqual([]);
+		await host.switch("readiness-b", "resume");
+		expect(await old).toMatchObject({ status: "rejected", reason: expect.stringContaining("session changed") });
+		expect(await binding.submitText("readiness-a", "wrong target", "steer")).toMatchObject({ status: "rejected" });
+		await host.switch("readiness-a", "resume");
+		ready.resolve(true);
+		expect(await binding.submitText("readiness-a", "fresh", "steer")).toEqual({ status: "submitted" });
+		expect(host.sent).toEqual(["fresh"]);
+	} finally {
+		ready.resolve(true);
+		await host.end();
+	}
+});
+
+// S4 / P34: an OMP surface without activity or native user delivery cannot
+// safely steer. Reject before sending; do not report a fictitious session change.
+test.each(["activity", "user delivery"] as const)("AH02 steer explains unavailable native %s without sending", async missing => {
+	const host = readinessHost();
+	if (missing === "activity") delete host.ctx.isIdle;
+	else delete host.api.sendUserMessage;
+	const binding = host.bind("steer-sender");
+	if (!binding.bound) throw new Error("Sender did not bind");
+	try {
+		await host.start();
+		expect(await binding.submitText("readiness-a", "intervene", "steer")).toMatchObject({
+			status: "rejected", reason: expect.stringMatching(/steer.*unavailable/i),
+		});
+		expect(host.sent).toEqual([]);
+	} finally {
+		await host.end();
+	}
+});
+
 function settledTasks(): Promise<void> {
 	const { promise, resolve } = Promise.withResolvers<void>();
 	setImmediate(resolve);
@@ -454,7 +503,7 @@ function readinessHost() {
 		}
 	};
 	return {
-		notices, sent,
+		api, ctx, notices, sent,
 		bind(id: string, readiness?: InputReadinessDeclaration<object>, initialize?: () => Promise<void>, enter?: (sessionId: string) => void) {
 			return frameworkOmp.ompAdapter(defineExtension({ id, displayName: id }), {
 				implementation: defineImplementation({ create: () => ({}),
