@@ -34,7 +34,18 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	writeFileSync(join(root.path, "options.toml"), catalog.replace(/^entrypoint = .*$/gm, `entrypoint = '${join(REPO_ROOT, "entrypoints/omp-auto/node-chat.ts")}'`));
 	const tomlPath = (value: string) => JSON.stringify(value.replace(/\\/g, "/"));
 	const config = join(root.path, "herdr-bot.toml");
+	const node = Bun.which("node");
+	if (!node) throw new Error("Node.js is required for the isolated chief");
+	const peer = join(root.path, "pi-durable/dist/cli.mjs");
+	mkdirSync(join(root.path, "pi-durable/dist"), { recursive: true });
+	copyFileSync(join(import.meta.dir, "refusing-chief.mjs"), peer);
+	writeFileSync(join(root.path, "auth.json"), "{}");
 	writeFileSync(config, [
+		`core.roots.project = ${tomlPath(root.path)}`,
+		`core.chat.pi-durable.node = ${tomlPath(node)}`,
+		`core.chat.pi-durable.auth_file = ${tomlPath(join(root.path, "auth.json"))}`,
+		`core.chat.pi-durable.data_directory = ${tomlPath(join(root.path, "durable"))}`,
+		`core.chat.pi-durable.native_workflow = { module = ${tomlPath(peer)} }`,
 		"[core.server]", 'listen_addr = "127.0.0.1:0"',
 		"[core.herdr]", `workspace_name = '${basename(root.path)}'`, `executable = ${tomlPath(cli)}`,
 		"[tasks]", `metadata_file = ${tomlPath(join(root.path, "options.toml"))}`, `storage_file = ${tomlPath(join(root.path, "tasks.json"))}`,

@@ -29,6 +29,15 @@ export interface IsolatedProviderOverride {
 	readonly apiKey?: string;
 }
 
+/** In current OMP a spawn is inline only when its agent declares blocking.
+ * The host's task tool still owns execution, nested sessions, tools and history. */
+export function writeBlockingAgent(agentDir: string): void {
+	const dir = path.join(agentDir, "agents");
+	mkdirSync(dir, { recursive: true });
+	writeFileSync(path.join(dir, "dock-worker.md"),
+		"---\nname: dock-worker\ndescription: Complete the specified dock assignment.\nblocking: true\nspawns: [dock-worker]\n---\nFollow the assignment.\n");
+}
+
 /** Render one YAML scalar: strings are quoted so `off`/`yes` stay strings. */
 function yamlScalar(value: string | number | boolean): string {
 	return typeof value === "string" ? JSON.stringify(value) : String(value);
