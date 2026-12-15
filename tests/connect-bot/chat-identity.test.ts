@@ -81,9 +81,8 @@ function panel() {
 }
 
 test("session-identity-fork-groups P24/P30/P47: managed admission uses launch proof once and reconnects the same record", async () => {
-	const previous = { launchId: process.env.HERDR_BOT_LAUNCH_ID, targetId: process.env.HERDR_BOT_LAUNCH_TARGET_ID, entrypoint: process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT };
+	const previous = { launchId: process.env.HERDR_BOT_LAUNCH_ID, entrypoint: process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT };
 	process.env.HERDR_BOT_LAUNCH_ID = "toolkit-owned-launch";
-	process.env.HERDR_BOT_LAUNCH_TARGET_ID = "toolkit-owned-target";
 	process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT = fileURLToPath(new URL("../../entrypoints/omp/connect-bot.ts", import.meta.url));
 	const observations = panel();
 	const host = ompDouble();
@@ -100,7 +99,7 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		await observations.firstState;
 		expect(observations.events.find(event => event.kind === "register")).toEqual({
 			kind: "register", sessionId: "resume-native", data: { agentType: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
-				sessionFile: "E:/owned/resume/history.jsonl", forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch", targetId: "toolkit-owned-target" } },
+				sessionFile: "E:/owned/resume/history.jsonl", forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
 		});
 		const old = currentChatConnection(nativeSessionScope(ctx.sessionManager), "resume-native");
 		expect(old?.chatId).toBe("persistent-chat");
@@ -124,8 +123,6 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		host.shutdown(ctx);
 		if (previous.launchId === undefined) delete process.env.HERDR_BOT_LAUNCH_ID;
 		else process.env.HERDR_BOT_LAUNCH_ID = previous.launchId;
-		if (previous.targetId === undefined) delete process.env.HERDR_BOT_LAUNCH_TARGET_ID;
-		else process.env.HERDR_BOT_LAUNCH_TARGET_ID = previous.targetId;
 		if (previous.entrypoint === undefined) delete process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT;
 		else process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT = previous.entrypoint;
 	}
@@ -136,7 +133,6 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 function bindLaunch<T>(entry: "omp" | "pi-auto", launchId: string, bind: () => T): T {
 	const env = {
 		HERDR_BOT_LAUNCH_ID: launchId,
-		HERDR_BOT_LAUNCH_TARGET_ID: "shared-terminal",
 		HERDR_BOT_CONNECT_BOT_ENTRYPOINT: fileURLToPath(new URL(`../../entrypoints/${entry}/connect-bot.ts`, import.meta.url)),
 	};
 	const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
@@ -183,7 +179,7 @@ test("AH16 late shutdown and receipt for the same OMP identity retire only the f
 	const a = { ...first.context(native), mode: "tui" as const };
 	const b = { ...second.context(native), mode: "tui" as const };
 	const reports = (kind: string) => events.filter(e => e.kind === kind).map(e => e.data);
-	const facts = { targetId: "shared-terminal", agentType: "omp", pid: process.pid, cwd: native.cwd };
+	const facts = { agentType: "omp", pid: process.pid, cwd: native.cwd };
 	try {
 		first.startSession(a);
 		expect(reports("launch_identity")).toEqual([{ ...facts, launchId: "first-omp" }]);
@@ -197,8 +193,8 @@ test("AH16 late shutdown and receipt for the same OMP identity retire only the f
 		expect(reports("launch_ready")).toContainEqual({ ...facts, launchId: "second-omp" });
 		expect(reports("launch_ended")).toEqual([{ ...facts, launchId: "first-omp" }]);
 		expect(reports("register")).toEqual([
-			expect.objectContaining({ launch: { launchId: "first-omp", targetId: "shared-terminal" } }),
-			expect.objectContaining({ launch: { launchId: "second-omp", targetId: "shared-terminal" } }),
+			expect.objectContaining({ launch: { launchId: "first-omp" } }),
+			expect.objectContaining({ launch: { launchId: "second-omp" } }),
 		]);
 		expect(events.filter(e => e.chatId).map(e => [e.kind, e.chatId])).toEqual([["state", "chat-2"], ["unregister", "chat-1"]]);
 		second.shutdown(b);
@@ -251,7 +247,7 @@ test("AH16 OMP child and late shutdown cannot advance or cancel the current inpu
 		expect(calls).toEqual(["fresh request"]);
 		const registrations = observations.events.filter(e => e.kind === "register");
 		expect(registrations.map(e => e.sessionId)).toEqual(["original", "next"]);
-		expect(registrations[0]?.data).toMatchObject({ launch: { launchId: "transfer-omp", targetId: "shared-terminal" } });
+		expect(registrations[0]?.data).toMatchObject({ launch: { launchId: "transfer-omp" } });
 		expect(registrations[1]?.data).not.toHaveProperty("launch");
 		expect(observations.events.filter(e => e.kind.startsWith("launch_")).map(e => [e.kind, e.sessionId])).toEqual([
 			["launch_identity", "original"], ["launch_ready", "original"], ["launch_ended", "original"],
@@ -326,8 +322,8 @@ test("AH16 Pi keeps an interrupted transfer with its launch when the same native
 		await second.sessionStarts(native, "startup");
 		await observations.nextState;
 		expect(observations.events.filter(e => e.kind === "register")).toMatchObject([
-			{ sessionId: native.sessionId, data: { launch: { launchId: "first-pi", targetId: "shared-terminal" } } },
-			{ sessionId: native.sessionId, data: { launch: { launchId: "second-pi", targetId: "shared-terminal" } } },
+			{ sessionId: native.sessionId, data: { launch: { launchId: "first-pi" } } },
+			{ sessionId: native.sessionId, data: { launch: { launchId: "second-pi" } } },
 		]);
 		const replacement = bindLaunch("pi-auto", "first-pi", piRuntime);
 		const next = { ...native, sessionId: "pi-replacement" };

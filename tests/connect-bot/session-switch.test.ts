@@ -115,9 +115,7 @@ afterEach(() => {
 test("launch evidence retires with the originating native owner without blocking ordinary registration", async () => {
 	jest.useFakeTimers();
 	const previousId = process.env.HERDR_BOT_LAUNCH_ID;
-	const previousTarget = process.env.HERDR_BOT_LAUNCH_TARGET_ID;
 	process.env.HERDR_BOT_LAUNCH_ID = "dock-launch-first-owner";
-	process.env.HERDR_BOT_LAUNCH_TARGET_ID = "dock-target-owned-pane";
 	const readyResponse = Promise.withResolvers<HttpRequestResult>();
 	const peer = panel(kind => kind === "launch_ready" ? readyResponse.promise : panelAnswer(200, {}));
 	const host = bound(peer.request);
@@ -139,7 +137,7 @@ test("launch evidence retires with the originating native owner without blocking
 		jest.advanceTimersByTime(100);
 		await settleAll();
 		const launchData = {
-			launchId: "dock-launch-first-owner", targetId: "dock-target-owned-pane", agentType: "omp", pid: process.pid,
+			launchId: "dock-launch-first-owner", agentType: "omp", pid: process.pid,
 			sessionFile: "E:/owned/sessions/native-origin.jsonl", cwd: "E:/work/launch",
 		};
 		expect(events()).toEqual([
@@ -190,8 +188,6 @@ test("launch evidence retires with the originating native owner without blocking
 		readyResponse.resolve(panelAnswer(200, {}));
 		if (previousId === undefined) delete process.env.HERDR_BOT_LAUNCH_ID;
 		else process.env.HERDR_BOT_LAUNCH_ID = previousId;
-		if (previousTarget === undefined) delete process.env.HERDR_BOT_LAUNCH_TARGET_ID;
-		else process.env.HERDR_BOT_LAUNCH_TARGET_ID = previousTarget;
 	}
 });
 

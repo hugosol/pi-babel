@@ -49,11 +49,11 @@ remote row expires under the backend's policy.
 
 ## Managed launch observations
 
-When the launcher supplies both `HERDR_BOT_LAUNCH_ID` and `HERDR_BOT_LAUNCH_TARGET_ID`,
+Each new process (including Resume) receives its own `HERDR_BOT_LAUNCH_ID`. On startup,
 connect-bot publishes through the existing `POST /api/sessions/events` interface. The envelope is
-`{sessionId, kind, data: {launchId, targetId, agentType, pid, cwd, sessionFile?}}`. `sessionId` and the
+`{sessionId, kind, data: {launchId, agentType, pid, cwd, sessionFile?}}`. `sessionId` and the
 optional `sessionFile` are native session manager readings; a native path need not have been
-persisted yet. `targetId` is an opaque correlation, not a claimed Pane or Terminal ID. The receiver
+persisted yet. `launchId` is only a correlation value, not proof of ownership. The receiver
 must independently bind it to the live target in the selected host instance and validate the
 publishing process (`pid`, a number). Each event carries the same tuple; HTTP arrivals may reorder.
 
@@ -75,11 +75,11 @@ evidence; a host receipt is not a `launch_identity` or `launch_ready` event.
   reject late reports after withdrawal.
 
 The launcher sets `HERDR_BOT_CONNECT_BOT_ENTRYPOINT` to the configured absolute entrypoint path.
-When both launch correlation variables are present, only the wrapper with that canonical path
+When the launch ID is present, only the wrapper with that canonical path
 binds. The selected wrapper admits the first managed startup even if its ordinary policy is manual.
 A Pi replacement runtime uses the same wrapper but cannot reuse the consumed launch proof.
 
-The first managed admission includes `data.launch: {launchId, targetId}`. The backend uses
+The first managed admission includes `data.launch: {launchId}`. The backend uses
 that correlation with verified native identity, the resolved Chat and the current admission to
 confirm the managed role. An explicit retry can use the same correlation while still entering
 that original session; success, off or transfer retires it. A later fork, replacement session or

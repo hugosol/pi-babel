@@ -27,10 +27,10 @@ export class LaunchReports {
 	readonly #wire;
 
 	constructor() {
-		// Snapshot the launcher's wire tuple when this wrapper binds, not when a
+		// Snapshot the launcher’s correlation when this wrapper binds, not when a
 		// potentially delayed native session_start is delivered.
-		const { HERDR_BOT_LAUNCH_ID: launchId, HERDR_BOT_LAUNCH_TARGET_ID: targetId } = process.env;
-		if (launchId && targetId) this.#wire = { launchId, targetId };
+		const launchId = process.env.HERDR_BOT_LAUNCH_ID;
+		if (launchId) this.#wire = { launchId };
 	}
 
 	get launchId() { return this.#wire?.launchId; }
