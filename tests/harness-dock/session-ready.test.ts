@@ -181,7 +181,7 @@ test("AH31 installed OMP keeps a selected cwd despite a live different header", 
 }, 42_000);
 
 // A later native hook stays pending: readiness invites an input attempt without waiting for bootstrap.
-test("AH16 AH18 AH30 installed OMP reports session ready while a later startup hook is pending", async () => {
+test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later startup hook is pending", async () => {
 	const root = createRunRoot("omp-session-ready");
 	const capture = startCaptureServer({ dir: root.captureDir });
 	const messages: PanelMessage[] = [];
@@ -261,7 +261,7 @@ test("AH16 AH18 AH30 installed OMP reports session ready while a later startup h
 // S2/S3, P18. Observe early native OSC idle while a previous session_start handler is
 // still held; a later handler then opens an actual native modal after ready. Neither OSC
 // nor the existence of a ready record guarantees admissibility at the next instant.
-test("AH16 AH18 AH30 AH31 installed Pi reports input initialization on first launch and native resume, not permanent input availability", async () => {
+test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on first launch and native resume, not permanent input availability", async () => {
 	const cli = resolvePiCli();
 	const version = await piVersion(cli);
 	const { root, capture, selector } = startPiRun(cli, "pi-session-ready", { provider: "readiness-dock", model: "local" });
