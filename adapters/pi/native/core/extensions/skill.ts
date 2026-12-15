@@ -6,6 +6,7 @@ import type { PiExtensionApi, PiExtensionContext } from "./types";
 /** Pi's slash expansion falls back to literal text on failure. Prepare its user
  * skill block from the registered source instead, with command expansion off. */
 export async function preparePiSkill(pi: PiExtensionApi, ctx: PiExtensionContext, sessionId: string, input: SkillInvocation) {
+	if (!pi.sendUserMessage || !pi.getCommands) return "Skill invocation is unavailable in this session.";
 	const { name, args, instructions } = input;
 	const source = () => pi.getCommands?.().find(command => command.source === "skill" && command.name === `skill:${name}`)?.sourceInfo.path;
 	const path = source();

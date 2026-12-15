@@ -117,16 +117,16 @@ export function observeSessionEvents(
 		}
 		handler(defineAdapterDelivery("session", {
 			inputScope: ctx.sessionManager,
-			...(event.kind === "session_start" && pi.sendUserMessage ? {
+			...(event.kind === "session_start" ? {
 				prepareSkill: skill => prepareOmpSkill(pi, ctx, session.sessionId, skill),
-				submitText(text: string) {
-					if (ctx.sessionManager.getSessionId() !== session.sessionId) return false;
-					// OMP's explicit followUp is a queue operation even when idle.
-					if (!ctx.isIdle) return false;
+				submitText(text, mode) {
+					if (ctx.sessionManager.getSessionId() !== session.sessionId) return "session-changed";
+					// OMP's explicit queue modes do not start idle work.
+					if (!pi.sendUserMessage || !ctx.isIdle) return "unavailable";
 					const idle = ctx.isIdle() && !ctx.hasPendingMessages?.();
-					void pi.sendUserMessage!(text, idle ? { attribution: "user" } : { attribution: "user", deliverAs: "followUp" }).catch(() =>
+					void pi.sendUserMessage(text, idle ? { attribution: "user" } : { attribution: "user", deliverAs: mode }).catch(() =>
 						context.reportBindingDiagnostic("Native user input failed after submission"));
-					return true;
+					return "submitted";
 				},
 			} : {}),
 			event,

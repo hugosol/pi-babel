@@ -301,7 +301,7 @@ type OmpInputResult = { readonly text?: string; readonly handled?: boolean };
  */
 export interface OmpExtensionApi {
 	sendMessage?(message: OmpInjectedPromptMessage, options: { triggerTurn: true; deliverAs?: "followUp" }): void;
-	sendUserMessage?(text: string, options: { attribution: "user"; deliverAs?: "followUp" }): Promise<void>;
+	sendUserMessage?(text: string, options: { attribution: "user"; deliverAs?: "followUp" | "steer" }): Promise<void>;
 	/** The native command table distinguishes local extension commands from model-bearing skills. */
 	getCommands?(): readonly { readonly name: string; readonly source: "extension" | "prompt" | "skill"; readonly path?: string }[];
 	/** Sets the display label for this extension. */

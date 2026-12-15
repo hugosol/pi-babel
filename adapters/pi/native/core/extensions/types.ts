@@ -284,7 +284,7 @@ type PiInputResult = { readonly action: "handled" } | { readonly action: "transf
 
 export interface PiExtensionApi {
 	getCommands?(): readonly { readonly name: string; readonly source: string; readonly sourceInfo: { readonly path: string } }[];
-	sendUserMessage?(text: string, options: { expandPromptTemplates: false; deliverAs: "followUp" }): void;
+	sendUserMessage?(text: string, options: { expandPromptTemplates: false; deliverAs: "followUp" | "steer" }): void;
 	on(event: "session_start", handler: PiSessionEventHandler<PiSessionStartEvent>): () => void;
 	on(event: "model_select", handler: PiSessionEventHandler<PiModelSelectEvent>): () => void;
 	on(event: "thinking_level_select", handler: PiSessionEventHandler<PiThinkingLevelSelectEvent>): () => void;
