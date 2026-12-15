@@ -30,6 +30,7 @@
  * rather than recomputed from the implementation.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
+import { withPiProviderParent } from "../../../framework/support/pi-session-files";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -678,7 +679,7 @@ describe("a Round is one actual session's own requests, and a child's work rides
 		// The subagent the main session spawned while that tool ran, in the same process and under the
 		// same owner line: pi's own lineage link is what states its direct parent, and its request is its
 		// own — a second actual session, not a second reading of the first one's.
-		surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(CHILD, "startup"));
 		request(surface, CHILD, SECOND_USAGE);
 
 		// The tool's result returns and the main session issues the follow-up request of the same Round.
@@ -765,10 +766,10 @@ describe("a Round is one actual session's own requests, and a child's work rides
 		// Two subagents at once — the child and the child's own child — each with a request in flight
 		// before either response settles: their identities are their own, so neither response can land
 		// in the other session's own buckets.
-		surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(CHILD, "startup"));
 		surface.runStarts(CHILD);
 		surface.requestStarts(CHILD);
-		surface.sessionStarts(GRANDCHILD, "startup");
+		withPiProviderParent(CHILD.sessionId, () => surface.sessionStarts(GRANDCHILD, "startup"));
 		surface.runStarts(GRANDCHILD);
 		surface.requestStarts(GRANDCHILD);
 		vi.advanceTimersByTime(4_000);
@@ -1008,7 +1009,7 @@ describe("one observed request is accounted exactly once (P8)", () => {
 
 		// This root then observes the same child session working: a new request of that session adds to
 		// the record another process already committed rather than replacing it or counting it twice.
-		surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(CHILD, "startup"));
 		request(surface, CHILD, SECOND_USAGE);
 		expect(view.own(CHILD.sessionId)).toEqual({
 			official: { "model-alpha": consumed(tokensAdded(USAGE, SECOND_USAGE), AMOUNT + SECOND_AMOUNT) },
@@ -1090,10 +1091,10 @@ describe("the tree and its inclusive total hold only the sessions this one reall
 		// The child starts as pi reports a session it cannot name: the display falls back to the name the
 		// document recorded for that identity, and a session nothing ever named at all falls back to its
 		// own id rather than being invented into a label.
-		surface.sessionStarts(NAMELESS_CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(NAMELESS_CHILD, "startup"));
 		// The session the document never recorded, and which no delivery names: what makes it a session
 		// this instance knows is the activity edge pi publishes with its facts — its own Round beginning.
-		surface.sessionStarts(ANONYMOUS_CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(ANONYMOUS_CHILD, "startup"));
 		surface.runStarts(ANONYMOUS_CHILD);
 		await surface.agentStarts(MAIN);
 		await surface.command("detail", MAIN);
