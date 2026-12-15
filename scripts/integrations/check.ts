@@ -33,11 +33,18 @@ const NATIVE_EXTENSIONS = [{
 	extension: "pi-suite", harness: "pi", entrypoint: "entrypoints/pi/pi-suite.ts", regression: "bun test tests/pi-suite",
 }] as const;
 
+// A contribution deployment uses the framework's Tool/Prompt binding directly,
+// not the interactive HarnessPort. It cannot supply arbitrary session adapters.
+const CONTRIBUTION_ADAPTERS = [{
+	adapter: "pi-durable", entrypoint: "entrypoints/pi-durable/durable-workflow.ts", regression: "bun test tests/workflow-chat/native-workflow.test.ts",
+}] as const;
+
 export interface IntegrationReport {
 	readonly stage: "integration-contracts";
 	readonly behaviorTestsRun: false;
 	readonly complete: boolean;
 	readonly results: readonly CheckedIntegration[];
+	readonly contributionAdapters?: readonly (typeof CONTRIBUTION_ADAPTERS[number])[];
 	readonly nativeExtensions?: readonly (typeof NATIVE_EXTENSIONS[number])[];
 }
 
@@ -76,7 +83,14 @@ export function checkIntegrations(options: CheckOptions): IntegrationReport {
 		throw new Error("pi-suite is a native Pi integration, not framework-mediated. Run bun test tests/pi-suite for its public-host regression.");
 	}
 	if (extensions.length === 0) throw new Error("No extension sources found; select --extension <id-or-source-path>.");
-	const adapters = options.demandOnly ? [] : options.adapter === undefined ? discoverNames(options.root, "adapters") : [options.adapter];
+	const targets = options.demandOnly ? [] : options.adapter === undefined ? discoverNames(options.root, "adapters") : [options.adapter];
+	const contributionAdapters = CONTRIBUTION_ADAPTERS.filter(item => targets.includes(item.adapter)
+		&& existsSync(path.resolve(options.root, item.entrypoint))
+		&& existsSync(path.resolve(options.root, "adapters", item.adapter, "index.ts")));
+	if (options.adapter !== undefined && contributionAdapters.length > 0) {
+		throw new Error(`${options.adapter} is a contribution adapter, not a HarnessPort. Run ${contributionAdapters[0]!.regression}.`);
+	}
+	const adapters = targets.filter(adapter => !contributionAdapters.some(item => item.adapter === adapter));
 	if (!options.demandOnly && adapters.length === 0) throw new Error("No adapters found; use --demand-only or select --adapter <name>.");
 	const results: CheckedIntegration[] = [];
 	for (const extension of extensions) {
@@ -87,6 +101,7 @@ export function checkIntegrations(options: CheckOptions): IntegrationReport {
 	}
 	return { stage: "integration-contracts", behaviorTestsRun: false, complete: results.every(result => result.complete), results,
 		...(nativeExtensions.length > 0 ? { nativeExtensions } : {}),
+		...(contributionAdapters.length > 0 ? { contributionAdapters } : {}),
 	};
 }
 
@@ -115,6 +130,9 @@ export function printIntegrationReport(report: IntegrationReport): void {
 			}
 		}
 		for (const diagnostic of result.diagnostics) console.log(`  ${diagnostic.file}:${diagnostic.line}:${diagnostic.column} [${diagnostic.code}] ${diagnostic.message}\n    ${diagnostic.suggestion}`);
+	}
+	for (const item of report.contributionAdapters ?? []) {
+		console.log(`${item.adapter}: CONTRIBUTION ONLY (outside HarnessPort analysis); entry ${item.entrypoint}; regression: ${item.regression}`);
 	}
 	for (const native of report.nativeExtensions ?? []) {
 		console.log(`${native.extension} / ${native.harness}: NATIVE ONLY (outside framework adapter analysis); entry ${native.entrypoint}; regression: ${native.regression}`);
