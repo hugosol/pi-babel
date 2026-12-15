@@ -58,6 +58,8 @@ export type {
 	InputReadinessDelivery,
 	InputReadinessHandle,
 	InputSubmission,
+	SkillInvocation,
+	WorkingInputMode,
 	SessionRoleTools,
 	InputReadinessResult,
 	StartupDelivery,

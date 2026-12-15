@@ -22,6 +22,8 @@ import type { OmpSessionHeader } from "../../session/fork-source";
  * holds, and which UI channel its feedback has.
  */
 export interface OmpSessionContext {
+	getSystemPrompt?(): readonly string[];
+	readonly skills?: readonly { readonly name: string; readonly filePath: string; readonly baseDir: string; readonly hide?: boolean }[];
 	/** Identity of the session the handler runs for. */
 	readonly agent: {
 		readonly kind: "main" | "sub";
@@ -298,9 +300,10 @@ type OmpInputResult = { readonly text?: string; readonly handled?: boolean };
  * factory. Only the used members are named; the loader passes the full API.
  */
 export interface OmpExtensionApi {
-	sendUserMessage?(text: string, options: { attribution: "user"; deliverAs?: "followUp" }): Promise<void>;
+	sendMessage?(message: OmpInjectedPromptMessage, options: { triggerTurn: true; deliverAs?: "followUp" }): void;
+	sendUserMessage?(text: string, options: { attribution: "user"; deliverAs?: "followUp" | "steer" }): Promise<void>;
 	/** The native command table distinguishes local extension commands from model-bearing skills. */
-	getCommands?(): readonly { readonly name: string; readonly source: "extension" | "prompt" | "skill" }[];
+	getCommands?(): readonly { readonly name: string; readonly source: "extension" | "prompt" | "skill"; readonly path?: string }[];
 	/** Sets the display label for this extension. */
 	setLabel(label: string): void;
 	registerTool: (tool: {
