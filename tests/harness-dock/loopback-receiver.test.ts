@@ -55,8 +55,7 @@ test.each(["pi", "omp"] as const)("AH04 AH11 installed %s accepts one-shot local
 		writeFileSync(join(folder, "SKILL.md"), "---\nname: dock-review\ndescription: Review selected material.\n---\n\nAH04-SKILL-BODY\n");
 		const home = join(root.path, "home");
 		mkdirSync(home);
-		const env = { HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
-			DOCK_CAPTURE_BASE_URL: capture.baseUrl };
+		const env = { HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, DOCK_CAPTURE_BASE_URL: capture.baseUrl };
 		const extensions = [join(import.meta.dir, "fixtures/extension-root/provider.ts"), deploy(join(root.path, "deployment"), host, panel.url.origin)];
 		if (host === "pi") {
 			const cli = resolvePiCli();

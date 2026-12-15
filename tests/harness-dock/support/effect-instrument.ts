@@ -175,6 +175,9 @@ function recordCalls(instance: unknown, names: readonly string[], kind: "fs" | "
 const dumpPath = process.env[DUMP_VARIABLE];
 
 if (dumpPath !== undefined && dumpPath.length > 0) {
+	// The recorder belongs to this RPC process, not to the detached services
+	// it may spawn. A service exiting later must not overwrite the RPC dump.
+	delete process.env[DUMP_VARIABLE];
 	// Reason: the members are captured before any wrap, so the dump itself is written through this
 	// runtime's own writeFileSync rather than through a wrapper this module installed.
 	const nodeFs = require("node:fs") as { readonly writeFileSync: (path: string, data: string, encoding: string) => void };

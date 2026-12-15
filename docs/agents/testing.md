@@ -99,7 +99,7 @@ backend fixtures read credentials from the invocation-owned Herdr fixture receip
 
 `native-chief-report.test.ts` and `native-chief-resend.test.ts` exercise confirmation and report results through the installed Pi and OMP sender tools. They use controlled provider and HTTP peers and do not establish real-model behavior. Chief delegation and report receipt are tested through `tests/workflow-chat/native-workflow.test.ts` in pi-durable.
 
-`bun test tests/harness-dock/chief-report-backend-faults.test.ts` checks a blocked journal destination, external Herdr refusal after save, and connection loss after the backend commits. Tool results and backend readback distinguish the outcomes without retries. Set `CHIEF_REPORTS_EVIDENCE_DIR` to an invocation-owned directory to retain the results. Use the paired safe shutdown shell and metadata via `HERDR_BOT_BINARY`, `HERDR_BOT_METADATA`, `HERDR_BOT_REPO`, and an independent absolute `CARGO_TARGET_DIR`. Do not use the production backend for dock regression.
+`bun test tests/harness-dock/chief-report-backend-faults.test.ts` checks a blocked journal destination, a controlled pi-durable chief refusing notification after save, and connection loss after the backend commits. Tool results and backend readback distinguish the outcomes without retries. Set `CHIEF_REPORTS_EVIDENCE_DIR` to an invocation-owned directory to retain the results. Use the paired safe shutdown shell and metadata via `HERDR_BOT_BINARY`, `HERDR_BOT_METADATA`, `HERDR_BOT_REPO`, and an independent absolute `CARGO_TARGET_DIR`. Do not use the production backend for dock regression.
 
 ## Native node approval/report acceptance
 

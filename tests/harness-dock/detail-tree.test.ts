@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { MODEL_COST_WIDGET_KEY } from "../../extensions/model-cost/harnesses/omp/widget";
 import { DEEPSEEK_DISPLAY_BUDGET } from "../../extensions/model-cost/shared-logic/business/context/session-context";
 import { formatTokens } from "../../extensions/model-cost/shared-logic/presentation/display";
-import { writeAgentSettings, writeProviderOverride } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings, writeProviderOverride } from "./agent-config";
 import { REPO_ROOT } from "./baseline";
 import { type CaptureServer, type CaptureStep, type CapturedRequest, startCaptureServer } from "./capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV } from "./fixtures/extension-root/provider";
@@ -47,7 +47,7 @@ const DELEGATE_PROMPT = "dock detail run: delegate to a child";
 const CHILD_ASSIGNMENT = "dock detail child: finish now";
 const CHILD_TASK_NAME = "dock-detail-child";
 /** The agent definition the spawned session runs: the host's own name for that kind of agent. */
-const SPAWN_AGENT = "task";
+const SPAWN_AGENT = "dock-worker";
 /** The fixture that reports the harness's own answers at a session's own start, natively. */
 const SESSION_START_PROBE = path.join(import.meta.dir, "fixtures", "session-start-probe", "entrypoint.ts");
 /** The fixture that reports the framework's own start delivery through the public factory. */
@@ -188,7 +188,8 @@ async function startRun(label: string, options: RunOptions = {}): Promise<DockRu
 	const home = options.home ?? isolateHome(runRoot);
 	// Blocking delegation is the host setting this needs: an RPC host otherwise runs a spawn as a
 	// background job, which a suite that prompts once has no second prompt to observe.
-	writeAgentSettings(runRoot.agentDir, { "async.enabled": false });
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 	const capture = startCaptureServer({
 		dir: options.runRoot === undefined ? runRoot.captureDir : path.join(runRoot.path, `captures-${label}`),
 		replyText: "dock detail reply",
@@ -650,7 +651,7 @@ describe("a real spawn's own start facts reach its row, the document and the nex
 			// What the harness itself answered at the spawned session's own start, read straight off the
 			// native extension API by the probe fixture — the source side of the extension's mapping. The
 			// registry id the spawn was allocated is the name that call gave the task; the agent definition
-			// the session runs is the kind of agent (`task`), which is a category rather than the task's
+			// the session runs is the kind of agent (`dock-worker`), which is a category rather than the task's
 			// name; the model and the level are the pair the session began on. The bundled `task` agent runs
 			// the *auto* thinking selector, so whatever level the harness answers here is one it resolved
 			// itself — and if it resolves none at the session's start, the honest reading is that no level

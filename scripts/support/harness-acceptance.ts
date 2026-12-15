@@ -122,14 +122,19 @@ async function sourceState(repoRoot: string, recordPath: string, evidenceDir: st
 		return relative.startsWith("../") || path.isAbsolute(relative) ? [] : [`:(exclude)${relative}`];
 	});
 	const paths = ["--", ".", ...exclusions];
-	const [head, status, diff, untracked] = await Promise.all([
+	const [head, status] = await Promise.all([
 		command(["git", "rev-parse", "HEAD"], repoRoot),
 		command(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", ...paths], repoRoot),
+	]);
+	// With all untracked files requested, an empty status establishes both
+	// empty inputs. Keep Git's binary diff and exact filenames for dirty trees.
+	const [diff, untracked] = status ? await Promise.all([
 		command(["git", "diff", "HEAD", "--binary", "--no-ext-diff", ...paths], repoRoot),
 		command(["git", "ls-files", "--others", "--exclude-standard", "-z", ...paths], repoRoot),
-	]);
+	]) : ["", ""];
 	const untrackedFiles = await Promise.all(untracked.split("\0").filter(Boolean).sort().map(async (file) => ({ path: file, sha256: sha256(await readFile(path.join(repoRoot, file))) })));
-	return { repoRoot, head: head.trim(), status: status.split("\0").filter(Boolean), diffSha256: sha256(diff), untrackedFiles, sha256: sha256(JSON.stringify([head.trim(), status, sha256(diff), untrackedFiles])) };
+	const diffSha256 = sha256(diff);
+	return { repoRoot, head: head.trim(), status: status.split("\0").filter(Boolean), diffSha256, untrackedFiles, sha256: sha256(JSON.stringify([head.trim(), status, diffSha256, untrackedFiles])) };
 }
 
 async function lockfiles(repoRoot: string): Promise<JsonRecord[]> {

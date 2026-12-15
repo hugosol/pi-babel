@@ -4,6 +4,8 @@ import * as path from "node:path";
 import { buildSessionEnv, createRunRoot, listSessionFiles, readSessionLog, resolveInstalledOmp, startCaptureServer, writeAgentSettings, type RunRoot } from ".";
 import { piVersion, resolvePiCli, startPiRun } from "./pi-session";
 
+import { awaitFixtureRelease } from "./fixture-release";
+
 const PROBE = path.join(import.meta.dir, "fixtures/session-ready/entrypoint.ts");
 const TRACE = "ready-trace.jsonl";
 const RELEASE = "release-hook";
@@ -46,6 +48,7 @@ function startTerminal(root: RunRoot, command: readonly string[], harness: "omp"
 		agentDir: root.agentDir,
 		extra: {
 			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, TERM: "xterm-256color",
+			...(harness === "omp" ? { OMP_DAEMON_DIR: path.join(root.path, "daemon"), OMP_DAEMON_IDLE_GRACE_MS: "1" } : {}),
 			DOCK_READY_HARNESS: harness, DOCK_READY_TRACE: trace,
 			DOCK_READY_RELEASE: path.join(root.captureDir, RELEASE),
 			...extra,
@@ -59,7 +62,7 @@ function startTerminal(root: RunRoot, command: readonly string[], harness: "omp"
 	const child = Bun.spawn([...command, "--no-extensions", "--session-dir", root.sessionDir, ...args, "-e", PROBE], {
 		cwd: root.workDir, env, terminal,
 	});
-	function observations(): Array<{ kind: string; session?: string; file?: string }> {
+	function observations(): Array<{ kind: string; session?: string; file?: string; pid: number; parent: number }> {
 		if (!existsSync(trace)) return [];
 		return readFileSync(trace, "utf8").split(/\r?\n/).slice(0, -1).map(line => JSON.parse(line));
 	}
@@ -115,7 +118,9 @@ test("installed OMP reports session ready while a later startup hook is pending"
 			const native = await run.until("held native startup", () => run.observations().find(event => event.kind === "native-start-held"));
 			if (!native.session) throw new Error("The OMP observation carried no native session ID");
 			const identity = await run.until("production launch identity", () => messages.find(message => message.kind === "launch_identity"));
-			const expected = { ...launch, agentType: "omp", pid: run.pid, cwd: root.workDir, ...(native.file ? { sessionFile: native.file } : {}) };
+			// Interactive OMP can run the native session under its restart supervisor.
+			expect([native.pid, native.parent]).toContain(run.pid);
+			const expected = { ...launch, agentType: "omp", pid: native.pid, cwd: root.workDir, ...(native.file ? { sessionFile: native.file } : {}) };
 			expect(identity).toEqual({ kind: "launch_identity", sessionId: native.session, data: expected });
 			const ready = await run.until("public session_ready", () => run.observations().find(event => event.kind === "session_ready"));
 			expect(ready.session).toBe(native.session);
@@ -137,7 +142,8 @@ test("installed OMP reports session ready while a later startup hook is pending"
 	} finally {
 		await panel.stop(true);
 		capture.stop();
-		rmSync(root.path, { recursive: true, force: true, maxRetries: 5 });
+		await awaitFixtureRelease(root.path, root.workDir, path.join(root.path, "daemon"), performance.now() + 10_000);
+		root.dispose();
 	}
 }, 42_000);
 

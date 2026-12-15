@@ -2,7 +2,7 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
 /** Real locally installed OMP coverage, with isolated agent state and controlled provider requests. */
 import { beforeAll, describe, expect, test } from "bun:test";
 import * as path from "node:path";
-import { writeAgentSettings, writeProviderOverride } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings, writeProviderOverride } from "./agent-config";
 import { type CaptureServer, type CaptureStep, type CapturedRequest, startCaptureServer } from "./capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV } from "./fixtures/extension-root/provider";
 import {
@@ -66,7 +66,7 @@ function delegationStep(): CaptureStep {
 			name: "task",
 			arguments: JSON.stringify({
 				context: "dock viewed-marker context",
-				tasks: [{ name: CHILD_NAME, agent: "task", task: CHILD_ASSIGNMENT, solutionSpace: "one fixed answer, nothing open" }],
+				tasks: [{ name: CHILD_NAME, agent: "dock-worker", task: CHILD_ASSIGNMENT, solutionSpace: "one fixed answer, nothing open" }],
 			}),
 		},
 	};
@@ -112,7 +112,8 @@ async function startRun(label: string): Promise<DockRun> {
 	const runRoot = createRunRoot(label);
 	// Blocking delegation: the Owner's run waits for the spawned session, so its own requests and the
 	// area renderings they cause are complete by the time this run's prompt concludes.
-	writeAgentSettings(runRoot.agentDir, { "async.enabled": false });
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 	const capture = startCaptureServer({
 		dir: runRoot.captureDir,
 		replyText: "dock viewed-marker reply",

@@ -23,7 +23,7 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
  */
 import { beforeAll, describe, expect, test } from "bun:test";
 import * as path from "node:path";
-import { writeAgentSettings } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings } from "./agent-config";
 import { type CapturedRequest, type CaptureStep, type CaptureServer, startCaptureServer } from "./capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { TURN_FACTS_ID, TURN_FACTS_PRICE } from "./fixtures/turn-facts/entrypoint";
@@ -156,7 +156,7 @@ function delegationStep(name: string, assignment: string): CaptureStep {
 			name: "task",
 			arguments: JSON.stringify({
 				context: "dock delegation context",
-				tasks: [{ name, agent: "task", task: assignment, solutionSpace: "one fixed answer, nothing open" }],
+				tasks: [{ name, agent: "dock-worker", task: assignment, solutionSpace: "one fixed answer, nothing open" }],
 			}),
 		},
 	};
@@ -202,7 +202,8 @@ async function startDockRun(label: string, respond: (request: CapturedRequest) =
 	const runRoot = createRunRoot(label);
 	// A delegating run needs the host's blocking delegation: an RPC host otherwise runs each spawn as
 	// a background job, which this dock has no second prompt to observe.
-	writeAgentSettings(runRoot.agentDir, { "async.enabled": false });
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 	const capture = startCaptureServer({
 		dir: runRoot.captureDir,
 		replyText: "dock turn facts reply",

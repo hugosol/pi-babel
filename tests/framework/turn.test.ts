@@ -509,6 +509,29 @@ describe("the native model-cycle facts map to the framework's Turn facts (P57)",
 		expect(surface.ends[0]!.end.usage).toBeUndefined();
 	});
 
+	test("a queued OMP delta cannot reopen a settled message or leak into the next Turn", () => {
+		const surface = boundSurface();
+		const old = assistantMessage({ provider: "deepseek", model: "deepseek-v4-pro", timestamp: 1000, usage: { input: 9, output: 1, totalTokens: 10 } });
+		const next = assistantMessage({ provider: "deepseek", model: "deepseek-v4-pro", timestamp: 2000, usage: { input: 1, output: 1, totalTokens: 2 } });
+		const readings: number[] = [];
+		observeTurns(surface.api, ({ signal }) => {
+			if (signal.kind === "usage_streamed") readings.push(signal.usage.input);
+		}, {
+			frame: ctx => ({ owner: ownerReferenceOf(surface.api, ctx), hasUI: ctx.hasUI, feedback: feedbackTransport(ctx) }),
+			session: ctx => sessionFactsOf(surface.api, ctx),
+			reportMissingFact: () => undefined,
+		});
+		surface.startRequest(MAIN, old);
+		surface.messageEnds(MAIN, old);
+		surface.streamUsage(MAIN, old);
+		surface.startRequest(MAIN, next);
+		surface.streamUsage(MAIN, old);
+		surface.streamUsage(MAIN, next);
+		surface.messageEnds(MAIN, next);
+		expect(readings).toEqual([1]);
+		expect(surface.ends.map(edge => edge.end.usage?.input)).toEqual([9, 1]);
+	});
+
 	test("a round edge and a Turn of one session carry that session's own facts", () => {
 		const surface = boundSurface([
 			{ id: "Main", kind: "main", sessionId: "sess-main" },
