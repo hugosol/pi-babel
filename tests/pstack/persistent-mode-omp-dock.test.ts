@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { startCaptureServer, type CaptureServerOptions, type CapturedRequest } from "../harness-dock/capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "../harness-dock/fixtures/extension-root/provider";
 import { resolveInstalledOmp } from "../harness-dock/installed-omp";
+import { writeBlockingAgent } from "../harness-dock/agent-config";
 import { createRunRoot } from "../harness-dock/run-root";
 import { ControlledSession, type RpcFrame } from "../harness-dock/session";
 import { customEntries, customMessages, spawnedSessionFiles } from "../harness-dock/session-log";
@@ -342,7 +343,7 @@ test("Pstack native mode / P20/P21: installed OMP resolves a hidden skill and it
       if (stage !== 0) return;
       return { toolCall: { name: "task", arguments: JSON.stringify({
         context: "Only read the supplied resources; do not make changes.",
-        tasks: [{ name: "PstackReader", task: `${childInput}: read ${uri}, then read worker.md relative to this known skill source: ${sourceDir}.`, solutionSpace: "Read only two supplied resources", isolated: true }],
+        tasks: [{ name: "PstackReader", agent: "dock-worker", task: `${childInput}: read ${uri}, then read worker.md relative to this known skill source: ${sourceDir}.`, solutionSpace: "Read only two supplied resources", isolated: true }],
       }) } };
     }
     if (previous) previous.requests.push(request);
@@ -358,7 +359,8 @@ test("Pstack native mode / P20/P21: installed OMP resolves a hidden skill and it
     sourceDir = join(spacedSkills, "poteto-mode");
     cpSync(join(suite, "generated", "skills", "poteto-mode"), sourceDir, { recursive: true });
     writeFileSync(join(dock.run.workDir, "worker.md"), decoy);
-    writeFileSync(join(dock.run.agentDir, "config.yml"), `skills:\n  customDirectories:\n    - ${JSON.stringify(spacedSkills)}\nasync:\n  enabled: false\ntask:\n  isolation:\n    enabled: true\n    apply: false\nisolation:\n  backend: rcopy\n`);
+    writeBlockingAgent(dock.run.agentDir);
+    writeFileSync(join(dock.run.agentDir, "config.yml"), `skills:\n  customDirectories:\n    - ${JSON.stringify(spacedSkills)}\ntask:\n  batch: true\n  isolation:\n    enabled: true\n    apply: false\nisolation:\n  backend: rcopy\n`);
     const session = await dock.open();
     expect(await session.prompt("/poteto-mode")).toMatchObject({ agentInvoked: false, status: "completed" });
     await turn(session, `${mainInput}: read ${uri}, then read worker.md relative to this known skill source: ${sourceDir}.`);
@@ -387,7 +389,9 @@ test("Pstack native mode / P20/P21: installed OMP resolves a hidden skill and it
       expect(skill).toContain(coreRule);
       expect(skill?.replace(/\\/g, "/")).toStartWith(`[Skill file: ${join(sourceDir, "SKILL.md").replace(/\\/g, "/")}]`);
       expect(worker).toContain(workerRule);
-      expect(worker?.replace(/\\/g, "/")).toStartWith(`[${join(sourceDir, "worker.md").replace(/\\/g, "/")}#`);
+      // OMP can return a plain Markdown body without a path header. Compare the
+      // source contents, not an incidental decoration of the read tool.
+      expect(worker?.replace(/\r\n/g, "\n")).toContain(readFileSync(join(sourceDir, "worker.md"), "utf8").replace(/\r\n/g, "\n").trim());
       expect(worker).not.toContain(decoy);
     }
     dock.snapshot("source-and-cwds", { sourceDir, parent: main.cwd, child: child.cwd, childJournal: reports[0] });

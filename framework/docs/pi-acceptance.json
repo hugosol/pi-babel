@@ -5,27 +5,55 @@
       "schemaVersion": 1,
       "harness": "pi",
       "scope": "workflow-chat",
-      "startedAt": "2026-12-08T15:03:07.297Z",
+      "startedAt": "2026-12-15T10:48:43.095Z",
       "cli": {
         "command": [
-          "node",
+          "D:/Users/hugos/AppData/Local/nvm/v22.19.0/node.exe",
           "D:\\nvm4w\\nodejs\\node_modules\\@earendil-works\\pi-coding-agent\\dist\\bundle\\cli.js"
         ],
         "path": "D:\\nvm4w\\nodejs\\node_modules\\@earendil-works\\pi-coding-agent\\dist\\bundle\\cli.js",
-        "source": "the shim D:\\nvm4w\\nodejs\\pi.cmd (run through node: a shell shim cannot be spawned without a shell)"
+        "source": "the shim D:/nvm4w/nodejs/pi.cmd (run through node: a shell shim cannot be spawned without a shell)"
       },
       "source": {
-        "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
-        "head": "e4d6e9b808f76e04aaa1ca45aebae7cf7d6bb536",
+        "repoRoot": "C:\\Users\\hugos\\AppData\\Local\\Temp\\hyper-ticket-4yyJsL",
+        "head": "1148813df66ed921ee5b646764d646adbc932078",
         "status": [
+          " M entrypoints/omp-auto/connect-bot.ts",
+          " M entrypoints/omp/connect-bot.ts",
+          " M entrypoints/pi-auto/connect-bot.ts",
+          " M entrypoints/pi/connect-bot.ts",
+          " M extensions/connect-bot/harnesses/omp-auto.ts",
+          " M extensions/connect-bot/harnesses/omp.ts",
+          " M extensions/connect-bot/harnesses/pi-auto.ts",
+          " M extensions/connect-bot/harnesses/pi.ts",
           " M extensions/durable-workflow/harnesses/native.ts",
-          " M extensions/durable-workflow/shared-logic/model.ts",
           " M extensions/durable-workflow/shared-logic/tools.ts",
-          " M tests/workflow-chat/native-workflow.test.ts"
+          " M framework/docs/integration-check.md",
+          " M scripts/integrations/check.ts",
+          " M tests/connect-bot/arm.test.ts",
+          " M tests/connect-bot/failure-budget.test.ts",
+          " M tests/connect-bot/off.test.ts",
+          " M tests/integrations/cli.test.ts",
+          "?? extensions/durable-workflow/shared-logic/chief.ts",
+          "?? extensions/durable-workflow/shared-logic/manager.ts",
+          "?? extensions/durable-workflow/shared-logic/node.ts"
         ],
-        "diffSha256": "2c9d17131c758a349e0c40ed389816de1f13f2b5a2bc50c18fd02dfa7974d266",
-        "untrackedFiles": [],
-        "sha256": "fdf852cf7892f15030b01eb28288df449c15b33d4a4d882f115fc71b6029566c"
+        "diffSha256": "99857870bf9e7c361f6edff6fc9ff2d9cf5c1d4189de883941ead7b2812fb374",
+        "untrackedFiles": [
+          {
+            "path": "extensions/durable-workflow/shared-logic/chief.ts",
+            "sha256": "ed61a6e825255247588b7b72b5a45d93a8c1487de98d3a8b2146883f3deff4d2"
+          },
+          {
+            "path": "extensions/durable-workflow/shared-logic/manager.ts",
+            "sha256": "97de4cc495be1dbbb6d77c684f611dcebe1f3ed2f13f3a93ca3f0a3a2c7ab5e7"
+          },
+          {
+            "path": "extensions/durable-workflow/shared-logic/node.ts",
+            "sha256": "0e6ad1ee731887d34096b2ffca7be8d385891761d80fccbd58eece25937d7ed2"
+          }
+        ],
+        "sha256": "d7092c36d7c9902b9b6fbe3095a426ce2e6882067924f735c336d36fd69c83ef"
       },
       "lockfiles": [
         {
@@ -41,8 +69,8 @@
           "bun": "1.4.4"
         },
         "cli": {
-          "execPath": "D:\\nvm4w\\nodejs\\node.exe",
-          "node": "24.18.0",
+          "execPath": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v22.19.0\\node.exe",
+          "node": "22.19.0",
           "bun": null
         },
         "artifact": {
@@ -53,30 +81,54 @@
         "platform": "win32",
         "arch": "x64"
       },
-      "reportedVersion": "1.8.0",
-      "version": "1.8.0",
+      "reportedVersion": "1.10.0",
+      "version": "1.10.0",
       "status": "passed",
       "checks": [
-        "Pi Suite only keeps collect visible exclusively as a direct native tool",
-        "Pi manager: native tools, first Prompt identity, strict parameters and original results",
-        "Pi node: native tools, first Prompt identity, strict parameters and original results",
-        "Pi collect owns a complete-body budget independent of ordinary requests",
-        "Pi tool AbortSignal releases transport, switch preserves auto startup, and shutdown releases active collect"
+        "Pi node: native tools, first Prompt identity, strict parameters and original results"
       ],
       "complete": true,
-      "finishedAt": "2026-12-08T15:03:18.102Z",
+      "finishedAt": "2026-12-15T10:48:51.259Z",
       "finishedSource": {
-        "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
-        "head": "e4d6e9b808f76e04aaa1ca45aebae7cf7d6bb536",
+        "repoRoot": "C:\\Users\\hugos\\AppData\\Local\\Temp\\hyper-ticket-4yyJsL",
+        "head": "1148813df66ed921ee5b646764d646adbc932078",
         "status": [
+          " M entrypoints/omp-auto/connect-bot.ts",
+          " M entrypoints/omp/connect-bot.ts",
+          " M entrypoints/pi-auto/connect-bot.ts",
+          " M entrypoints/pi/connect-bot.ts",
+          " M extensions/connect-bot/harnesses/omp-auto.ts",
+          " M extensions/connect-bot/harnesses/omp.ts",
+          " M extensions/connect-bot/harnesses/pi-auto.ts",
+          " M extensions/connect-bot/harnesses/pi.ts",
           " M extensions/durable-workflow/harnesses/native.ts",
-          " M extensions/durable-workflow/shared-logic/model.ts",
           " M extensions/durable-workflow/shared-logic/tools.ts",
-          " M tests/workflow-chat/native-workflow.test.ts"
+          " M framework/docs/integration-check.md",
+          " M scripts/integrations/check.ts",
+          " M tests/connect-bot/arm.test.ts",
+          " M tests/connect-bot/failure-budget.test.ts",
+          " M tests/connect-bot/off.test.ts",
+          " M tests/integrations/cli.test.ts",
+          "?? extensions/durable-workflow/shared-logic/chief.ts",
+          "?? extensions/durable-workflow/shared-logic/manager.ts",
+          "?? extensions/durable-workflow/shared-logic/node.ts"
         ],
-        "diffSha256": "2c9d17131c758a349e0c40ed389816de1f13f2b5a2bc50c18fd02dfa7974d266",
-        "untrackedFiles": [],
-        "sha256": "fdf852cf7892f15030b01eb28288df449c15b33d4a4d882f115fc71b6029566c"
+        "diffSha256": "99857870bf9e7c361f6edff6fc9ff2d9cf5c1d4189de883941ead7b2812fb374",
+        "untrackedFiles": [
+          {
+            "path": "extensions/durable-workflow/shared-logic/chief.ts",
+            "sha256": "ed61a6e825255247588b7b72b5a45d93a8c1487de98d3a8b2146883f3deff4d2"
+          },
+          {
+            "path": "extensions/durable-workflow/shared-logic/manager.ts",
+            "sha256": "97de4cc495be1dbbb6d77c684f611dcebe1f3ed2f13f3a93ca3f0a3a2c7ab5e7"
+          },
+          {
+            "path": "extensions/durable-workflow/shared-logic/node.ts",
+            "sha256": "0e6ad1ee731887d34096b2ffca7be8d385891761d80fccbd58eece25937d7ed2"
+          }
+        ],
+        "sha256": "d7092c36d7c9902b9b6fbe3095a426ce2e6882067924f735c336d36fd69c83ef"
       },
       "finishedLockfiles": [
         {
@@ -85,7 +137,7 @@
           "sha256": "aa937fd2eb4b18c1386ba72b77534458f20df8b88d099f215869b7ca81344602"
         }
       ],
-      "acceptedAt": "2026-12-08T15:03:18.102Z"
+      "acceptedAt": "2026-12-15T10:48:51.259Z"
     },
     "close-out": {
       "schemaVersion": 1,

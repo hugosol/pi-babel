@@ -3,7 +3,7 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import { writeAgentSettings, writeProviderOverride } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings, writeProviderOverride } from "./agent-config";
 import { REPO_ROOT } from "./baseline";
 import { type CapturedRequest, type CaptureStep, type CaptureServer, startCaptureServer } from "./capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV } from "./fixtures/extension-root/provider";
@@ -69,7 +69,7 @@ const GRANDCHILD_NAME = "dock-grandchild";
  */
 const NESTED_GRANDCHILD_ID = `${CHILD_NAME}.${GRANDCHILD_NAME}`;
 /** The agent definition every spawned session in this suite runs; the host's own name for that agent. */
-const SPAWN_AGENT = "task";
+const SPAWN_AGENT = "dock-worker";
 
 /** The prompts the view-switch case adds: one in the session it switched to, one after switching back. */
 const OTHER_PROMPT = "dock run: an exchange in the session the view moved to";
@@ -190,7 +190,8 @@ async function startRun(label: string, extra: readonly string[] = []): Promise<D
 	// Expose the fixed effort scripted by delegationStep. The task agent otherwise uses
 	// automatic effort judging, whose auxiliary requests are outside session Turns and
 	// cannot be answered by this endpoint's delegation/final-text conversation protocol.
-	writeAgentSettings(runRoot.agentDir, { "async.enabled": false, "task.enableEffort": true });
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 	const capture = startCaptureServer({
 		dir: runRoot.captureDir,
 		replyText: "dock ownership reply",
@@ -472,7 +473,7 @@ describe("a real delegating run accounts each actual session's own requests (P12
 			// The names are the host's own display facts: the main session was renamed through the host's
 			// command and keeps that name, while a subagent — which this host never gives a session name —
 			// is recorded by the handle its own spawn was allocated, the name its calling `task` really gave
-			// that work, rather than by the agent definition beside it (`task`, a category every spawned
+			// that work, rather than by the agent definition beside it (`dock-worker`, a category every spawned
 			// session in this suite runs) or by the registry identity an index uses.
 			expect(recordOf(document, mainId)?.name).toBe(MAIN_SESSION_NAME);
 			expect(recordOf(document, childId)?.name).toBe(CHILD_NAME);

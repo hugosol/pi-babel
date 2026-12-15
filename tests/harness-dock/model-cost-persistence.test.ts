@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { writeAgentSettings, writeProviderOverride } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings, writeProviderOverride } from "./agent-config";
 import { REPO_ROOT } from "./baseline";
 import { type CaptureServer, type CapturedRequest, type CaptureStep, startCaptureServer } from "./capture-server";
 
@@ -322,7 +322,7 @@ function delegationStep(name: string, assignment: string): CaptureStep {
 			name: "task",
 			arguments: JSON.stringify({
 				context: "dock persistence delegation context",
-				tasks: [{ name, agent: "task", task: assignment, solutionSpace: "one fixed answer, nothing open" }],
+				tasks: [{ name, agent: "dock-worker", task: assignment, solutionSpace: "one fixed answer, nothing open" }],
 			}),
 		},
 	};
@@ -1076,7 +1076,8 @@ describe("the production documents of one storage root, read back independently 
 		writeProviderOverride(runRoot.agentDir, DEEPSEEK_PROVIDER, { baseUrl: capture.baseUrl, apiKey: DOCK_CREDENTIAL });
 		// Blocking delegation is what this case needs: an RPC host otherwise runs each spawn as a
 		// background job, and the child's round would end after the parent's prompt returned.
-		writeAgentSettings(runRoot.agentDir, { "async.enabled": false });
+		writeBlockingAgent(runRoot.agentDir);
+		writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 		try {
 			const session = await ControlledSession.start({
 				harness,
