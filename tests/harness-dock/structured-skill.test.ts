@@ -3,7 +3,6 @@ import { cpSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlledSession, createRunRoot, readSessionLog, resolveInstalledOmp, startCaptureServer } from ".";
 import { REPO_ROOT } from "./baseline";
-import { awaitFixtureRelease } from "./fixture-release";
 import { DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { PiSession, piVersion, resolvePiCli } from "./pi-session";
 
@@ -48,7 +47,6 @@ function deployNode(base: string, host: string, endpoint: string) {
 for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(`AH03 installed %s consumes ${role} Skill as user input`, async host => {
 	const root = createRunRoot(`skill-${host}`);
 	const capture = startCaptureServer({ dir: root.captureDir, respond: () => ({ replyText: "DONE" }) });
-	const daemon = join(root.path, "daemon");
 	let session: PiSession | ControlledSession | undefined;
 	let panel: ReturnType<typeof nodePanel> | undefined;
 	try {
@@ -87,7 +85,6 @@ for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(
 		mkdirSync(home);
 		const env = {
 			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
-			OMP_DAEMON_DIR: daemon, OMP_DAEMON_IDLE_GRACE_MS: "0",
 			DOCK_INPUT_HOST: host, DOCK_SKILLS: JSON.stringify([...refusals.map(r => r.input), skill]), DOCK_INPUT_DIR: root.captureDir,
 			DOCK_CAPTURE_BASE_URL: capture.baseUrl,
 		};
@@ -145,7 +142,6 @@ for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(
 		} finally {
 			panel?.stop(true);
 			capture.stop();
-			if (host === "omp") await awaitFixtureRelease(root.path, root.workDir, daemon, performance.now() + 10_000);
 			root.dispose();
 		}
 	}

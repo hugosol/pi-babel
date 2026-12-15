@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlledSession, createRunRoot, readSessionLog, resolveInstalledOmp, startCaptureServer } from ".";
-import { awaitFixtureRelease } from "./fixture-release";
 import { DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { PiSession, piVersion, resolvePiCli } from "./pi-session";
 
@@ -46,7 +45,6 @@ async function exerciseInput(host: "pi" | "omp", mode: "default" | "steer") {
 		}
 		return { replyText: index === 2 ? "FIRST-WORK-COMPLETE" : "DONE" };
 	} });
-	const daemon = join(root.path, "daemon");
 	let session: PiSession | ControlledSession | undefined;
 	try {
 		const skill = join(root.agentDir, "skills", "dock-literal");
@@ -56,7 +54,6 @@ async function exerciseInput(host: "pi" | "omp", mode: "default" | "steer") {
 		mkdirSync(home);
 		const env = {
 			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
-			OMP_DAEMON_DIR: daemon, OMP_DAEMON_IDLE_GRACE_MS: "0",
 			DOCK_INPUT_HOST: host, DOCK_INPUT_MODE: mode, DOCK_INPUT_SAMPLES: JSON.stringify(samples), DOCK_INPUT_DIR: root.captureDir,
 			DOCK_CAPTURE_BASE_URL: capture.baseUrl,
 		};
@@ -129,7 +126,6 @@ async function exerciseInput(host: "pi" | "omp", mode: "default" | "steer") {
 			}
 		} finally {
 			capture.stop();
-			if (host === "omp") await awaitFixtureRelease(root.path, root.workDir, daemon, performance.now() + 10_000);
 			root.dispose();
 		}
 	}
