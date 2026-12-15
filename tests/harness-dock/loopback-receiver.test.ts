@@ -26,7 +26,7 @@ function deploy(base: string, host: string, endpoint: string) {
 
 // S3/S4/S6: start the production extension, not a probe which calls submit on its behalf.
 // Verify literal and expanded user input at the provider and revoke via the actual command.
-test.each(["pi", "omp"] as const)("AH04 AH11 AH12 installed %s accepts one-shot local input only while connected", async host => {
+test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-shot local input only while connected", async host => {
 	const root = createRunRoot("receiver-" + host);
 	const token = crypto.randomUUID();
 	const chatId = "receiver-chat";
