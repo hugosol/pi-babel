@@ -28,7 +28,7 @@ import type {
 } from "../interface/session";
 import type { DeclaredValueSeam, OwnerCapabilityHandle, OwnerReference } from "../interface/state";
 import type { SubagentIntegration } from "../interface/subagent";
-import type { ExtensionImplementation, InputReadinessHandle, InputSubmission, WorkingInputMode } from "../interface/details/implementation";
+import type { ExtensionImplementation, InputReadinessHandle, InputSubmission, SkillInvocation, WorkingInputMode } from "../interface/details/implementation";
 import type { ConfigurationViolation } from "../core/violations";
 
 /** A materialized tool bound to the implementation's one state and lifetime. */
@@ -64,6 +64,8 @@ export interface SessionDelivery {
 	readonly inputScope?: object;
 	/** Start delivery only. Only "submitted" means a native call was made. */
 	readonly submitText?: (text: string, mode: WorkingInputMode) => "submitted" | "session-changed" | "unavailable";
+	/** Resolve without dispatching. A reason refuses; the handoff runs only under the original admission. */
+	readonly prepareSkill?: (skill: SkillInvocation) => Promise<string | (() => boolean)>;
 	/** The semantic event: which way the session axis moved, and why. */
 	readonly event: SessionEvent;
 	/**
@@ -841,5 +843,6 @@ export interface InitializationHandle {
 export type BindingResult =
 	| { readonly bound: true; readonly definition: ExtensionDefinition; readonly initialization: InitializationHandle;
 		readonly inputReadiness: InputReadinessHandle;
-		submitText(sessionId: string, text: string, mode?: WorkingInputMode): Promise<InputSubmission> }
+		submitText(sessionId: string, text: string, mode?: WorkingInputMode): Promise<InputSubmission>;
+		submitSkill(sessionId: string, skill: SkillInvocation): Promise<InputSubmission> }
 	| { readonly bound: false; readonly failures: readonly BindingFailure[] };

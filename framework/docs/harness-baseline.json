@@ -57,7 +57,7 @@
     "revisionAtRecord": "73a76f6cf9091072c85d1fce3df6237b8330d716",
     "lockfile": {
       "path": "bun.lock",
-      "sha256": "c75a889d665664155d2e505259e11a0c9561fe1de0f1812e645cd049a885ecc5"
+      "sha256": "26014537ac9ac7a1c77ef4eb273389a26bacd7af646f470c2a723cc64ebc5285"
     }
   },
   "environment": {

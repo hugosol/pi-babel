@@ -32,6 +32,7 @@ import { markerTransport } from "./marker";
 import type { OmpExtensionApi, OmpSessionContext } from "./types";
 import { statePayloadsOf, type OmpStateEntry } from "../../session/session-manager";
 import { sessionFactsOf, startReasonOf } from "./session-facts";
+import { prepareOmpSkill } from "./skill";
 import { observeRounds } from "./round";
 import { observeTurns } from "./turn";
 
@@ -117,6 +118,7 @@ export function observeSessionEvents(
 		handler(defineAdapterDelivery("session", {
 			inputScope: ctx.sessionManager,
 			...(event.kind === "session_start" ? {
+				prepareSkill: skill => prepareOmpSkill(pi, ctx, session.sessionId, skill),
 				submitText(text, mode) {
 					if (ctx.sessionManager.getSessionId() !== session.sessionId) return "session-changed";
 					// OMP's explicit queue modes do not start idle work.

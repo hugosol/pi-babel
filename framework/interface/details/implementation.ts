@@ -115,6 +115,13 @@ export interface SessionRoleTools {
 	readonly changed: AbortSignal;
 }
 
+/** A named skill in the current session, never a path or a slash-command draft. */
+export interface SkillInvocation {
+	readonly name: string;
+	readonly args: string;
+	readonly instructions: string;
+}
+
 /** How a user message should be delivered if the session is already working. */
 export type WorkingInputMode = "followUp" | "steer";
 

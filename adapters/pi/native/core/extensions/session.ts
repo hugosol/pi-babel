@@ -13,6 +13,7 @@ import type {
 } from "../../../../../framework/interface/session";
 import type { OwnerReference } from "../../../../../framework/interface/state";
 import { defineAdapterDelivery } from "../../../../../framework/runtime/adapter-authoring";
+import { preparePiSkill } from "./skill";
 import type { HarnessPort } from "../../../../../framework/runtime/port";
 import { feedbackTransport, markerTransport, noticeTransport } from "./ui";
 import type { PiExtensionContext, PiSessionShutdownReason, PiSessionStartReason } from "./types";
@@ -48,6 +49,7 @@ export function observePiSession(context: PiPortContext, lifecycle: PiSessionLif
 			handler(defineAdapterDelivery("session", {
 				inputScope: ctx.sessionManager,
 				...(event.kind === "session_start" ? {
+					prepareSkill: skill => preparePiSkill(context.pi, ctx, session.sessionId, skill),
 					submitText(text, mode) {
 						if (ctx.sessionManager.getSessionId() !== session.sessionId) return "session-changed";
 						if (!context.pi.sendUserMessage) return "unavailable";
