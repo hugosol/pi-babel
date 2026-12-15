@@ -1,11 +1,13 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "../../harness-dock/baseline";
 import { createRunRoot, type RunRoot } from "../../harness-dock/run-root";
 import { admittedFixtureChat, setNativeRegistrationFile } from "./native-chat-fixture";
 
 export interface WorkflowBackendFixture {
 	readonly endpoint: string;
+	readonly receiveInput: import("node:http").RequestListener;
 	readonly root: RunRoot;
 	readonly output: string[];
 	chatId(nativeId: string): string;
@@ -24,6 +26,8 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	const binary = join(target, "debug/examples", process.platform === "win32" ? "safe_shutdown_shell.exe" : "safe_shutdown_shell");
 	const fixture = join(target, "debug", process.platform === "win32" ? "herdr-fixture.exe" : "herdr-fixture");
 	for (const file of [binary, fixture]) if (!existsSync(file)) throw new Error(`Real backend interop requires ${file}; set HERDR_BOT_REPO and build safe_shutdown_shell plus herdr-fixture in that checkout.`);
+	// Use the paired Herdr fixture's authenticated input peer, not terminal prompt emulation.
+	const { launchReceiver } = await import(pathToFileURL(join(source, "frontend/browser-tests/support/launchReceiver.ts")).href);
 	const root = createRunRoot("workflow-backend");
 	const cli = join(root.path, basename(fixture));
 	copyFileSync(fixture, cli);
@@ -93,7 +97,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 		}, body: JSON.stringify({ ...body, chatId }) });
 	}
 	return {
-		endpoint, root, output, agentResponse,
+		endpoint, root, output, agentResponse, receiveInput: launchReceiver(root.path),
 		chatId(nativeId: string) { return admission(nativeId).chatId; },
 		async agentPost(route: string, nativeId: string, body: Record<string, unknown> = {}) {
 			const response = await agentResponse(route, nativeId, body);

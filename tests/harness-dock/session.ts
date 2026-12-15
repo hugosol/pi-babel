@@ -74,9 +74,9 @@ function spawnSession(argv: readonly string[], env: Record<string, string>, cwd:
 	return Bun.spawn([...argv], { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
 }
 
-// Start the owned service before the RPC client so that asynchronous daemon
+// Start the owned service before the RPC or interactive client so that asynchronous daemon
 // startup cannot race idle observation or outlive the session that requested it.
-async function startSessionDaemon(options: SessionOptions, env: Record<string, string>) {
+export async function startSessionDaemon(options: Pick<SessionOptions, "harness" | "runRoot" | "env">, env: Record<string, string>) {
 	if (process.platform !== "win32" || options.env?.OMP_DAEMON_DIR !== undefined || !options.harness.packageRoot) return;
 	const client = Bun.resolveSync("@oh-my-pi/pi-coding-agent/daemon/client", options.harness.packageRoot);
 	const owner = Bun.spawn([process.execPath, join(import.meta.dir, "session-daemon.ts"), client, env.OMP_DAEMON_DIR], {
@@ -94,7 +94,10 @@ async function startSessionDaemon(options: SessionOptions, env: Record<string, s
 	} finally {
 		reader.releaseLock();
 	}
-	return owner;
+	return async () => {
+		owner.stdin.end();
+		if (await owner.exited !== 0) throw new Error("The isolated OMP daemon did not shut down cleanly");
+	};
 }
 
 type SessionChild = PipedSubprocess;
@@ -176,8 +179,7 @@ export class ControlledSession {
 		try {
 			child = spawnSession(argv, env, options.runRoot.workDir);
 		} catch (error) {
-			daemon?.stdin.end();
-			await daemon?.exited;
+			await daemon?.();
 			throw error;
 		}
 		const session = new ControlledSession(
@@ -339,10 +341,8 @@ export class ControlledSession {
 	}
 
 	async #releaseFixture(): Promise<void> {
-		const owner = this.#daemon;
-		if (!owner) return;
-		owner.stdin.end();
-		if (await owner.exited !== 0) throw new Error("The isolated OMP daemon did not shut down cleanly");
+		if (!this.#daemon) return;
+		await this.#daemon();
 		const { path, workDir } = this.#runRoot;
 		await awaitFixtureRelease(path, workDir, this.env.OMP_DAEMON_DIR, performance.now() + 10_000);
 	}

@@ -24,6 +24,9 @@ const peer = await daemonClient("startup-only");
 		await peer.request({ op: "shutdown" });
 		peer.close();
 		if (kernel.symbols.WaitForSingleObject(handle, 10_000) !== 0) throw new Error("OMP daemon did not exit");
+		if (process.env.PSTACK_SETUP_EVIDENCE_DIR) {
+			console.error(JSON.stringify({ daemon: peer.welcome.daemon.pid, directory, exitConfirmedByHandle: true }));
+		}
 	} finally {
 		if (handle) kernel.symbols.CloseHandle(handle);
 		kernel.close();
