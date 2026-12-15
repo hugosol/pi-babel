@@ -15,7 +15,7 @@ import { nativeRegistrationFile, setNativeRegistrationFile } from "../workflow-c
 // AFTER backend commit cannot prove absence or rollback. No internal mock is used.
 const body = { background: "Private summary requested; publishing forbidden.", execution: "Brief Bot / actual independent Chat",
 	result: "blocked", summary: "Draft exists; publication permission missing.", deliverables: ["C:/owned/draft.md"], pendingDecisions: ["Does the draft meet requirements?"] };
-for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distinguishes save failure notification failure and post-commit response loss`, async () => {
+for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend distinguishes save failure notification failure and post-commit response loss`, async () => {
 	const backend = await workflowBackend();
 	let dock: RoleContractDock | undefined;
 	let chief: { chatId: string; runId: string } | undefined;

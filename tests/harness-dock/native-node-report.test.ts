@@ -7,7 +7,7 @@ import { headlessTool } from "../workflow-chat/support/headless-tool";
 // P38: actual installed hosts expose free node reporting. Controlled provider/HTTP
 // are enabling evidence only, not native result-approval or real-model acceptance.
 for (const host of ["omp", "pi"] as const) {
-	test(`${host} native node report sends without a confirmation even with no UI`, async () => {
+	test(`AH14 ${host} native node report sends without a confirmation even with no UI`, async () => {
 		const sent: unknown[] = [];
 		const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 			if (new URL(request.url).pathname !== "/api/workflow/node/report") return Response.json({ error: "unexpected policy lookup" }, { status: 503 });
@@ -23,7 +23,7 @@ for (const host of ["omp", "pi"] as const) {
 
 	// Criterion 3: once the real peer has accepted the HTTP request, none of these local
 	// failures can prove it was not saved. Only the external peer response is controlled.
-	test(`${host} native report retains uncertainty after send without retry`, async () => {
+	test(`AH14 ${host} native report retains uncertainty after send without retry`, async () => {
 		let condition: "cancel" | "lost-response" | "invalid-json" | "invalid-receipt" = "cancel";
 		let accepted = Promise.withResolvers<void>();
 		let requests = 0;
