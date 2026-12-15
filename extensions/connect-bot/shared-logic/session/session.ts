@@ -42,6 +42,8 @@ export interface BotSession {
 	 * reads on the wire is what the extension holds and nothing is derived twice.
 	 */
 	state: AgentState;
+	/** Observed starts during this admission, independent of delivery receipts. */
+	roundSequence: number;
 	/**
 	 * The owner's outbound queue and the one flusher that drains it. Every background push — today
 	 * the heartbeat — leaves through it, and stopping the owner ends it.

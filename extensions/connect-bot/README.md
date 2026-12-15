@@ -222,13 +222,48 @@ included. Every event uses `POST /api/sessions/events`.
 
 | Event | Envelope |
 | --- | --- |
-| `register` | `{kind,sessionId,data:{agentType,cwd,pid,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
+| `register` | `{kind,sessionId,data:{agentType,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
 | `launch_identity`, `launch_ready`, `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
 | `heartbeat`, `state`, `unregister` | `{kind,chatId,data?}` |
 
 Only register and launch observations are unauthenticated bootstrap events. Other events carry
 `x-herdr-chat-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
 offline retained Chat. An invalid token ends local reporting without attempting to register.
+
+### Direct session input
+
+Each registration attempts to bind a new OS-assigned port on **127.0.0.1**. The optional
+`inputPort` is an integer (1–65535), never a URL. Absence means undeliverable, not offline.
+Registration refusal (including an ungrouped session), disconnection, revocation or transfer
+retires the listener. The panel must not persist a port or send to a previous admission.
+Both `state` and `heartbeat` carry `data: {value,roundSequence}`. This nonnegative integer starts
+at zero per registration and counts observed owner Round starts, not messages or receipts.
+
+After checking current authorization and selecting one online admission, send **one** direct
+`POST http://127.0.0.1:<inputPort>/input`, without redirects, proxy, Origin, bearer header or retry.
+Use `application/octet-stream`. The body (up to 8 MiB including framing) and HTTP 200 response
+are each a fresh random 12-byte nonce, AES-256-GCM ciphertext of UTF-8 JSON, and 16-byte tag,
+concatenated as raw bytes. Key: the 32 bytes of SHA-256 over UTF-8 of the current receipt's
+`token` (no Bearer prefix). Request AAD: UTF-8 of `connect-bot/input/v1`. Response AAD: UTF-8 of
+`connect-bot/result/v1` followed by the **request** nonce bytes. Neither a stale listener nor a
+plain HTTP success can authenticate the result. A new admission requires a fresh token.
+
+- Request: `{chatId:string,agentType:"pi"|"omp",sessionId:string,input,mode?:"followUp"|"steer"}`.
+  All three identities must match. Supply a literal string or a Skill object
+  `{name:string,args:string,instructions:string}`. Use empty strings for absent arguments or
+  instructions. The default is `followUp`; Skill steering is refused, never approximated.
+- Response: `{"status":"submitted"}` (native call initiated, not model completion),
+  `{"status":"rejected","reason":"..."}` (pre-call refusal) or `{"status":"unknown"}`. Treat
+  any unauthenticated, missing or malformed response as unknown. Never infer a result from activity.
+
+Interoperability example (test token `fixture-only`, fixed test nonces only; hex shows all wire bytes):
+
+```text
+{"chatId":"c","agentType":"pi","sessionId":"s","input":"hello"}
+000102030405060708090a0bae67f89bbd06cc305efb44f0808ca584206e5caab6161160cc0e36348772889cb38e3ead5f52aa641175735e1d5aab3f064e45148b9745aefb0b0fa4a48332ccb4beac8e5b9604f495bac5a25106bb
+{"status":"submitted"}
+0c0d0e0f1011121314151617f34d07c941eb6ad3cd034926372ced957d1f0f371e62c29be9c2cbd1f2a97092b9790069c217
+```
 
 ## Configuration
 

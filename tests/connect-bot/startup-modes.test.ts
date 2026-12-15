@@ -221,7 +221,7 @@ describe("the automatic entrypoint activates without a command (P3, P16, P33)", 
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "startup-auto",
 			kind: "register",
-			data: { cwd: "E:/work/auto", agentType: "omp", model: "deepseek", sessionName: "startup-auto", pid: process.pid, business: false, forkSources: [{ kind: "unknown", sessionId: "startup-auto", reason: "unreadable" }] },
+			data: { cwd: "E:/work/auto", agentType: "omp", model: "deepseek", sessionName: "startup-auto", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "startup-auto", reason: "unreadable" }] },
 		});
 
 		// The accepted receipt is what the operator hears, and only then does the area show the line.
@@ -246,7 +246,7 @@ describe("the automatic entrypoint activates without a command (P3, P16, P33)", 
 		expect(JSON.parse(requests[requests.length - 1]?.init.body ?? "")).toEqual({
 			chatId: "test-chat",
 			kind: "heartbeat",
-			data: { value: "idle" },
+			data: { value: "idle", roundSequence: 0 },
 		});
 	});
 });

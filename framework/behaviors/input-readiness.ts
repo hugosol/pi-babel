@@ -104,13 +104,13 @@ export class InputReadiness {
 		return this.isReady() ? this.#ready?.get(participant)?.systemContext : undefined;
 	}
 
-	async submit(participant: ReadinessParticipant, sessionId: string, input: string | SkillInvocation, mode: WorkingInputMode = "followUp"): Promise<InputSubmission> {
-		if (this.#facts.session.sessionId !== sessionId) {
+	async submit(participant: ReadinessParticipant, sessionId: string, input: string | SkillInvocation, mode: WorkingInputMode = "followUp", signal?: AbortSignal): Promise<InputSubmission> {
+		if (signal?.aborted || this.#facts.session.sessionId !== sessionId) {
 			return { status: "rejected", reason: SESSION_CHANGED };
 		}
 		const refusal = await this.admit();
 		if (refusal) return { status: "rejected", reason: refusal };
-		if (this.#closed || !this.#participants.has(participant) || !this.isReady()) {
+		if (signal?.aborted || this.#closed || !this.#participants.has(participant) || !this.isReady()) {
 			return { status: "rejected", reason: SESSION_CHANGED };
 		}
 		// Local dialogue can proceed before registration or when discovery found no role.
@@ -137,7 +137,7 @@ export class InputReadiness {
 			const admission = this.#ready;
 			const prepared = await participant.prepareSkill(input).catch(() => "Skill definition is unavailable.");
 			if (typeof prepared === "string") return { status: "rejected", reason: prepared };
-			if (this.#ready !== admission || !this.isReady()) return { status: "rejected", reason: SESSION_CHANGED };
+			if (signal?.aborted || this.#ready !== admission || !this.isReady()) return { status: "rejected", reason: SESSION_CHANGED };
 			return prepared() ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
 		} catch {
 			return { status: "unknown" };

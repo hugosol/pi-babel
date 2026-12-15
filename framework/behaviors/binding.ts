@@ -837,11 +837,11 @@ export function bindExtension(
 	return { bound: true, definition, initialization: {
 		wait: ownerKey => waitForInitialization(implementation, ownerKey),
 		retry: ownerKey => retryInitialization(definition.id, implementation, ownerKey, port.reportDiagnostic),
-	}, submitText: (sessionId, text, mode) => readyEntry
-		? readyEntry.readiness.submit(readyEntry.participant, sessionId, text, mode)
+	}, submitText: (sessionId, text, mode, signal) => readyEntry
+		? readyEntry.readiness.submit(readyEntry.participant, sessionId, text, mode, signal)
 		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
-	submitSkill: (sessionId, skill) => readyEntry
-		? readyEntry.readiness.submit(readyEntry.participant, sessionId, skill)
+	submitSkill: (sessionId, skill, signal) => readyEntry
+		? readyEntry.readiness.submit(readyEntry.participant, sessionId, skill, undefined, signal)
 		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
 	inputReadiness: {
 		retry: () => readyEntry?.readiness.retry(),
