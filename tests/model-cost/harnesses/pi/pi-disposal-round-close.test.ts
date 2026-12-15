@@ -20,6 +20,7 @@
  * than recomputed from the implementation.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
+import { withPiProviderParent } from "../../../framework/support/pi-session-files";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -402,7 +403,7 @@ async function startedSession(): Promise<PiSurface> {
 	const surface = assemblePiSurface();
 	surface.announceProvider(MAIN);
 	surface.sessionStarts(MAIN, "startup");
-	surface.sessionStarts(CHILD, "startup");
+	withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(CHILD, "startup"));
 	await surface.agentStarts(MAIN);
 	for (const session of [MAIN, CHILD]) {
 		const registration = registerProviderLiveness({ sessionId: session.sessionId, isActive: () => false });

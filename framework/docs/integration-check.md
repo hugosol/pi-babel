@@ -18,6 +18,8 @@
 
 原生专用的 [pi-suite](../../extensions/pi-suite/README.md) 不消费 framework adapter 契约，不能伪造空的 framework definition 来取得 COMPLETE。默认扫描将它单列为 `NATIVE ONLY`，JSON 的 `nativeExtensions` 记录其公开入口及独立真实宿主回归命令；不把它加入 framework `results`，也不宣称原生行为已通过。该分类清单位于 `scripts/integrations/check.ts`，只有相应公开入口存在时生效；未分类但缺少 canonical 声明的目录仍报错。显式 `--extension pi-suite` 返回调用错误并指向 `bun test tests/pi-suite`。
 
+`pi-durable` 只提供 Tool 和 Prompt 贡献，不实现交互式 `HarnessPort`。默认扫描将其单列为 `CONTRIBUTION ONLY`（JSON：`contributionAdapters`），不将它作为通用适配器与所有扩展配对。`durable-workflow` 的三个角色仍分别检查 framework 契约；真实 Durable 装配与消费运行 `bun test tests/workflow-chat/native-workflow.test.ts`。显式指定 `--adapter pi-durable` 会提示使用该命令。
+
 <a id="command-and-exit-codes"></a>
 ## 命令、选项与退出码
 
@@ -26,7 +28,7 @@
 ### `check:integrations`
 
 ```sh
-# 默认：分析 extensions/* 与 adapters/* 的所有组合
+# 默认：分析 framework 扩展与 HarnessPort 适配器的所有组合
 bun run check:integrations
 
 # 只列需求，不需要 adapter 或 discovery entry

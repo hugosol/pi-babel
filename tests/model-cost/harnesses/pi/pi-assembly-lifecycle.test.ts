@@ -27,6 +27,7 @@
  * specification's own literal or this file's own arithmetic on the usage it delivers.
  */
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { withPiProviderParent } from "../../../framework/support/pi-session-files";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -701,7 +702,7 @@ describe("a spawned session's own evaluation prepares the accounting and starts 
 		);
 		// This evaluation runs the spawned session only, exactly as the process the provider ran it in.
 		const childEvaluation = assemble({ root });
-		childEvaluation.surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => childEvaluation.surface.sessionStarts(CHILD, "startup"));
 		childEvaluation.surface.runStarts(CHILD);
 		childEvaluation.surface.turnSettles(CHILD);
 		childEvaluation.surface.runSettles(CHILD);
@@ -727,7 +728,7 @@ describe("a spawned session's own evaluation prepares the accounting and starts 
 
 	test("a settled request refreshes no reading this evaluation never obtained", async () => {
 		const childEvaluation = assemble();
-		childEvaluation.surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => childEvaluation.surface.sessionStarts(CHILD, "startup"));
 		await exchange(childEvaluation, CHILD);
 		// The refresh policy's own rule asks the account for a reading nothing holds; what keeps this
 		// evaluation from doing so is that it never began a root-side start of its own.
@@ -746,7 +747,7 @@ describe("one evaluation's sessions share the one instance and the one preparati
 		expect(evaluation.surface.queries.map(sent => sent.url).sort()).toEqual([ALLOWANCE_URL, BALANCE_URL].sort());
 		expect(evaluation.surface.timer.taken).toBe(1);
 
-		evaluation.surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => evaluation.surface.sessionStarts(CHILD, "startup"));
 		await exchange(evaluation, CHILD);
 		await published(evaluation,
 			() => recordOf(documentOf(evaluation), CHILD.sessionId) !== undefined,
@@ -801,7 +802,7 @@ describe("the owner's disposal releases every registration, and the spent instan
 		await evaluation.surface.agentStarts(MAIN);
 		// The spawned session's own life in this evaluation: it starts, works and ends, and the
 		// instance that owns the process keeps serving the session that initialized it.
-		evaluation.surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => evaluation.surface.sessionStarts(CHILD, "startup"));
 		evaluation.surface.sessionEnds(CHILD, "quit");
 		await exchange(evaluation, CHILD);
 		await published(evaluation,
@@ -826,7 +827,7 @@ describe("the owner's disposal releases every registration, and the spent instan
 describe("a session's own end closes the Round its context can no longer be read for (P49)", () => {
 	test("the child's exchange is still saved when the host spent its context before the late re-check", async () => {
 		const childEvaluation = assemble();
-		childEvaluation.surface.sessionStarts(CHILD, "startup");
+		withPiProviderParent(MAIN.sessionId, () => childEvaluation.surface.sessionStarts(CHILD, "startup"));
 		childEvaluation.surface.runStarts(CHILD);
 		childEvaluation.surface.turnSettles(CHILD);
 		// The host ends the session the moment the run settles — the in-process child of a delegation
