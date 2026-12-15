@@ -136,7 +136,7 @@ function trackRuntime(pid: number) {
 }
 
 // A later native hook stays pending: readiness invites an input attempt without waiting for bootstrap.
-test("AH16 installed OMP reports session ready while a later startup hook is pending", async () => {
+test("AH16 AH18 installed OMP reports session ready while a later startup hook is pending", async () => {
 	const root = createRunRoot("omp-session-ready");
 	const capture = startCaptureServer({ dir: root.captureDir });
 	const messages: PanelMessage[] = [];
@@ -150,12 +150,12 @@ test("AH16 installed OMP reports session ready while a later startup hook is pen
 	try {
 		const omp = await resolveInstalledOmp();
 		const connectBot = deployConnectBot(root, "omp", `http://127.0.0.1:${panel.port}`);
-		const launch = { launchId: "dock-omp-invocation", targetId: "dock-target-correlation" };
+		const launch = { launchId: "dock-omp-invocation" };
 		writeAgentSettings(root.agentDir, { "startup.setupWizard": false, "startup.checkUpdate": false, "composer.predictions": false });
 		const run = await startTerminal(root, omp, [
 			"-e", path.join(import.meta.dir, "fixtures/extension-root/provider.ts"), "-e", connectBot,
 			"--model", "dock-gateway/dock-model", "--offline", "--no-lsp", "--no-title",
-		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_LAUNCH_TARGET_ID: launch.targetId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
 		let confirmExit: (() => void) | undefined;
 		let exit: number;
 		try {
@@ -216,7 +216,7 @@ test("AH16 installed OMP reports session ready while a later startup hook is pen
 // S2/S3, P18. Observe early native OSC idle while a previous session_start handler is
 // still held; a later handler then opens an actual native modal after ready. Neither OSC
 // nor the existence of a ready record guarantees admissibility at the next instant.
-test("AH16 installed Pi reports input initialization on first launch and native resume, not permanent input availability", async () => {
+test("AH16 AH18 installed Pi reports input initialization on first launch and native resume, not permanent input availability", async () => {
 	const cli = resolvePiCli();
 	const version = await piVersion(cli);
 	const { root, capture, selector } = startPiRun(cli, "pi-session-ready", { provider: "readiness-dock", model: "local" });
@@ -238,12 +238,12 @@ test("AH16 installed Pi reports input initialization on first launch and native 
 		for (const phase of ["first", "resume"] as const) {
 			writeFileSync(path.join(root.captureDir, TRACE), "");
 			const mark = reports.length;
-			const launch = { launchId: `pi-${phase}`, targetId: "same-terminal" };
+			const launch = { launchId: `pi-${phase}` };
 			const run = await startTerminal(root, cli, [
 				...args, ...(native === undefined ? [] : ["--session", native.file]),
 			], {
 				PI_PROGRAM_STATUS: "1", DOCK_READY_PI_MODAL: phase === "first" ? "1" : "0",
-				HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_LAUNCH_TARGET_ID: launch.targetId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot,
+				HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot,
 			});
 			try {
 				if (phase === "first") {
@@ -293,7 +293,7 @@ test("AH16 installed Pi reports input initialization on first launch and native 
 	}
 }, 65_000);
 
-test("AH16 installed Pi releases managed admission before registering the replacement native runtime", async () => {
+test("AH16 AH18 installed Pi releases managed admission before registering the replacement native runtime", async () => {
 	const cli = resolvePiCli();
 	const version = await piVersion(cli);
 	const { root, capture, selector } = startPiRun(cli, "pi-launch-reports", { provider: "readiness-dock", model: "local", endpoint: {
@@ -323,12 +323,12 @@ test("AH16 installed Pi releases managed admission before registering the replac
 	} });
 	try {
 		const connectBot = deployConnectBot(root, "pi-auto", `http://127.0.0.1:${panel.port}`);
-		const launch = { launchId: "dock-pi-invocation", targetId: "dock-target-correlation" };
+		const launch = { launchId: "dock-pi-invocation" };
 		const ambientManual = path.join(root.path, "toolkit", "entrypoints", "pi", "connect-bot.ts");
 		const run = await startTerminal(root, cli, [
 			"-e", ambientManual, "-e", connectBot,
 			"--model", selector, "--no-mcp", "--no-approve", "--tui-mode", "regular",
-		], { HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_LAUNCH_TARGET_ID: launch.targetId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
 		try {
 			const identity = await run.until("production launch identity", () => messages.find(message => message.kind === "launch_identity"));
 			const ready = await run.until("production launch ready", () => messages.find(message => message.kind === "launch_ready"));
