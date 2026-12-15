@@ -25,7 +25,7 @@ async function until(session: PiSession | ControlledSession, label: string, cond
 }
 
 // P32/P33: ordinary text must survive actual command and skill lookup, not just a transport echo.
-test.each(["pi", "omp"] as const)("AH01 AH02 installed %s starts literal input when idle and follows up after ongoing work", host => exerciseInput(host, "default"), 45_000);
+test.each(["pi", "omp"] as const)("AH01 AH02 AH12 installed %s starts literal input when idle and follows up after ongoing work", host => exerciseInput(host, "default"), 45_000);
 
 // S4 / P34: a steer silently mapped to followUp would miss the very next tool
 // continuation and appear only after FIRST-WORK-COMPLETE, just like the control.
