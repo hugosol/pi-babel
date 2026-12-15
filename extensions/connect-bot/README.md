@@ -65,10 +65,12 @@ supply a socket path or authorize changing an existing binding. Managed Resume a
 enables connect-bot. Native conversation confirmation still requires the existing identity
 evidence; a host receipt is not a `launch_identity` or `launch_ready` event.
 
-- `launch_identity` identifies the first owner of this managed invocation.
+- `launch_identity` identifies the first main session of this managed invocation. A child
+  cannot claim it. Reopening the same history in another launch has its own lifecycle.
 - `launch_ready` adds the framework's `session_ready` observation for that same owner.
 - `launch_ended` withdraws the evidence when that owner transfers or ends. In-flight publications
-  are cancelled locally; a replacement owner cannot reuse the launch association. Withdrawal is
+  are cancelled locally; a replacement owner cannot reuse the launch association or inherit
+  pending input. A late shutdown from a previous owner cannot close the new admission. Withdrawal is
   best effort on process exit, so the receiver must also check live target/owner validity and
   reject late reports after withdrawal.
 

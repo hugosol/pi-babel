@@ -16,6 +16,7 @@ import { disarmLocally } from "./disarm";
 import { initialHealth, pushResultObserver } from "./failure-budget";
 import { listenForInput, type InputBinding } from "./input";
 import { startHeartbeat } from "./heartbeat";
+import type { LaunchReports } from "./launch-reports";
 import { Outbox, OutboxFlusher } from "./outbox";
 
 function registerData(facts: SessionFacts, business: boolean): Record<string, unknown> {
@@ -62,12 +63,10 @@ async function readSources(read: SessionCapability["forkSource"], sessionId: str
 	}
 }
 
-export type LaunchAdmission = { readonly launchId: string; readonly targetId: string };
-
 export interface ActivationDelivery {
 	readonly input: InputBinding;
 	readonly roleTools: () => SessionRoleTools | undefined;
-	readonly launch?: LaunchAdmission;
+	readonly launch?: LaunchReports;
 	readonly feedback: FeedbackTransport;
 	readonly capability: OwnerCapabilityHandle;
 	readonly canAcceptInput: CanAcceptInput;
@@ -76,6 +75,11 @@ export interface ActivationDelivery {
 
 // No receipt is owed if no write was sent or the backend definitely rejected admission.
 export type ReleaseResult = "accepted" | "unconfirmed" | "not-needed";
+
+export interface RegistrationTransfer {
+	readonly renew: boolean;
+	readonly release: Promise<ReleaseResult>;
+}
 
 interface Attempt {
 	readonly ownerKey: string;
@@ -133,15 +137,18 @@ export class PanelRegistrations {
 			return !waiting.aborted && !validWhile.aborted ? { validWhile, businessAdmission: true } : false;
 		} finally { waiting.removeEventListener("abort", stop); }
 	}
-	#launch: { readonly ownerKey: string; readonly admission: LaunchAdmission } | undefined;
+	#launch: LaunchReports | undefined;
 	#retiring: Promise<ReleaseResult> | undefined;
-	#transfer: { readonly renew: boolean; readonly release: Promise<ReleaseResult> } | undefined;
+	#transfer: RegistrationTransfer | undefined;
 
-	get transferring(): boolean { return this.#transfer !== undefined; }
-
-	ownerEntered(delivery: SessionEventDelivery): Promise<ReleaseResult> | undefined {
+	takeTransfer(): RegistrationTransfer | undefined {
 		const transfer = this.#transfer;
 		this.#transfer = undefined;
+		return transfer;
+	}
+
+	ownerEntered(delivery: SessionEventDelivery, transfer = this.takeTransfer()): Promise<ReleaseResult> | undefined {
+		if (transfer && this.#retiring !== transfer.release) this.#trackRelease(transfer.release);
 		if (transfer?.renew) return transfer.release;
 		// An explicit off may have started before the previous owner was retired.
 		if (transfer) this.#reportRelease(transfer.release, delivery.capability.feedback);
@@ -157,7 +164,7 @@ export class PanelRegistrations {
 			return;
 		}
 		this.#scopeWatch?.abort();
-		if (delivery.launch) this.#launch = { ownerKey, admission: delivery.launch };
+		if (delivery.launch) this.#launch = delivery.launch;
 		const stopped = new AbortController();
 		const { promise: finished, resolve } = Promise.withResolvers<ReleaseResult>();
 		const attempt: Attempt = { ownerKey, stopped, finished };
@@ -171,7 +178,7 @@ export class PanelRegistrations {
 	deactivate(delivery: CommandDelivery, ownerKey: string): void {
 		this.#setRequired(false);
 		const record = this.#activeRecord(ownerKey);
-		if (this.#launch?.ownerKey === ownerKey) this.#launch = undefined;
+		this.#launch = undefined;
 		const attempt = this.#stopAttempt(ownerKey);
 		disarmLocally(delivery.capability.state, record);
 		this.#record = undefined;
@@ -186,7 +193,7 @@ export class PanelRegistrations {
 		const renew = this.#input.required;
 		this.#setRequired(false);
 		const record = this.#activeRecord(ownerKey);
-		if (this.#launch?.ownerKey === ownerKey) this.#launch = undefined;
+		this.#launch = undefined;
 		const attempt = this.#stopAttempt(ownerKey);
 		stopLocalEffects(record);
 		this.#record = undefined;
@@ -256,14 +263,14 @@ export class PanelRegistrations {
 		const forkSources = await readSources(delivery.readSource, facts.sessionId, AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]));
 		if (signal.aborted) return "not-needed";
 		// Let all native start handlers join before choosing the immutable wire scope.
-		if (this.#launch?.ownerKey === ownerKey) await nextTask();
+		if (this.#launch) await nextTask();
 		const roleTools = delivery.roleTools();
 		if (signal.aborted || !roleTools) return "not-needed";
 		this.#watchScope(roleTools, attempt, delivery, facts, timers);
 		const business = roleTools.present;
 		const data = registerData(facts, business);
 		data.forkSources = forkSources;
-		const launch = this.#launch?.ownerKey === ownerKey ? this.#launch.admission : undefined;
+		const launch = this.#launch?.registration(ownerKey, facts.sessionId);
 		if (launch) data.launch = launch;
 		const receiver = listenForInput(signal);
 		const port = await receiver.port;

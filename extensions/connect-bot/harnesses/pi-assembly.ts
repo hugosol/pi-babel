@@ -8,7 +8,7 @@ import type { InputBinding } from "../shared-logic/panel/input";
 import { createConnectBotCommand, type ConnectBotActivation } from "../shared-logic/command/command";
 import type { ManagedTimers } from "../shared-logic/managed-timer";
 import type { InputReadinessHandle } from "../../../framework/interface";
-import { PanelRegistrations, type LaunchAdmission, type ReleaseResult } from "../shared-logic/panel/registration";
+import { PanelRegistrations, type RegistrationTransfer, type ReleaseResult } from "../shared-logic/panel/registration";
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
 import { EXTENSION_REPOSITORY_ROOT, connectBotStartupMode } from "./startup-modes";
@@ -56,12 +56,15 @@ function observeSessionContext(pi: PiExtensionApi) {
 // A replacement Pi binding inherits activation intent and the previous release barrier,
 // never authority for the new native session.
 const TRANSFER: unique symbol = Symbol.for("pi-pidgin.connect-bot.pi-transfer");
-const processScope = globalThis as typeof globalThis & { [TRANSFER]?: PanelRegistrations };
+type Transfers = Map<string | undefined, RegistrationTransfer>;
+const processScope = globalThis as typeof globalThis & { [TRANSFER]?: Transfers };
+const transfers = processScope[TRANSFER] ??= new Map();
 
 /** Both discovery modes share this assembly; only their startup policy differs. */
 export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: PiExtensionApi) => void {
 	return pi => {
-		const mode = connectBotStartupMode(entrypoint);
+		const launch = new LaunchReports();
+		const mode = connectBotStartupMode(entrypoint, launch.launchId);
 		if (mode === "skip") return;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
@@ -76,12 +79,10 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 			readonly registrations: PanelRegistrations;
 			readonly launch: LaunchReports;
 			readonly command: DirectedCommandImplementation;
-			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchAdmission, priorRelease?: Promise<ReleaseResult>) => void;
+			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchReports, priorRelease?: Promise<ReleaseResult>) => void;
 		}>({
 			create: context => {
-				const registrations = processScope[TRANSFER] ?? new PanelRegistrations();
-				delete processScope[TRANSFER];
-				const launch = new LaunchReports();
+				const registrations = new PanelRegistrations();
 				const command = createConnectBotCommand({
 					sessionFacts: () => sessionFactsOf(observed.current()),
 					readSource: context.session.forkSource,
@@ -111,12 +112,13 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 					session_start: (state, delivery) => {
 						const ctx = observed.current();
 						const facts = sessionFactsOf(ctx);
-						if (processScope[TRANSFER] === state.registrations) delete processScope[TRANSFER];
-						const priorRelease = state.registrations.ownerEntered(delivery);
+						const transfer = transfers.get(launch.launchId);
+						transfers.delete(launch.launchId);
+						const priorRelease = state.registrations.ownerEntered(delivery, transfer);
 						if (priorRelease) state.enable(delivery, undefined, priorRelease);
 						state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
 						if (mode === "managed") {
-							const admission = state.launch.takeAdmission();
+							const admission = state.launch.admission;
 							if (admission) state.enable(delivery, admission);
 						}
 					},
@@ -124,7 +126,8 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 					session_end: (state, delivery) => {
 						state.launch.ended(delivery);
 						state.registrations.ownerEnded(delivery);
-						if (state.registrations.transferring) processScope[TRANSFER] = state.registrations;
+						const transfer = state.registrations.takeTransfer();
+						if (transfer) transfers.set(launch.launchId, transfer);
 					},
 					round_start: (state, delivery) => state.registrations.roundEdge(delivery.owner, "round_start"),
 					round_end: (state, delivery) => state.registrations.roundEdge(delivery.owner, "round_end"),
@@ -143,7 +146,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 				},
 			},
 			startup: (state, delivery) => {
-				if (mode === "normal") state.enable(delivery, state.launch.takeAdmission());
+				if (mode === "normal") state.enable(delivery, state.launch.admission);
 			},
 
 		});
