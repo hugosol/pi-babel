@@ -572,6 +572,7 @@ export function bindExtension(
 					retry: () => retryInitialization(definition.id, implementation, owner.key, port.reportDiagnostic, true),
 					roleTools: tools.length > 0 && implementation.inputReadiness?.stage === "role",
 					...(session.submitText ? { submitText: session.submitText } : {}),
+					...(session.prepareSkill ? { prepareSkill: session.prepareSkill } : {}),
 					...(implementation.inputReadiness ? { check: implementation.inputReadiness } : {}),
 				});
 			}
@@ -837,7 +838,10 @@ export function bindExtension(
 		wait: ownerKey => waitForInitialization(implementation, ownerKey),
 		retry: ownerKey => retryInitialization(definition.id, implementation, ownerKey, port.reportDiagnostic),
 	}, submitText: (sessionId, text) => readyEntry
-		? readyEntry.readiness.submitText(readyEntry.participant, sessionId, text)
+		? readyEntry.readiness.submit(readyEntry.participant, sessionId, text)
+		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
+	submitSkill: (sessionId, skill) => readyEntry
+		? readyEntry.readiness.submit(readyEntry.participant, sessionId, skill)
 		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
 	inputReadiness: {
 		retry: () => readyEntry?.readiness.retry(),

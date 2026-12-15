@@ -1,6 +1,6 @@
 import { inputReadinessTimeoutMs } from "../core/initialization-config";
-import type { InputReadinessDelivery, InputReadinessResult, InputSubmission } from "../interface/details/implementation";
-import type { InitializationOutcome } from "../runtime/port";
+import type { InputReadinessDelivery, InputReadinessResult, InputSubmission, SkillInvocation } from "../interface/details/implementation";
+import type { InitializationOutcome, SessionDelivery } from "../runtime/port";
 
 type Stage = "initialization" | "admission" | "role";
 const stageLabel: Record<Stage, string> = {
@@ -14,7 +14,8 @@ export interface ReadinessParticipant {
 	readonly retry: () => Promise<InitializationOutcome>;
 	/** True only for a binding with registered tools and a role-stage check. */
 	readonly roleTools: boolean;
-	readonly submitText?: (text: string) => boolean;
+	readonly submitText?: SessionDelivery["submitText"];
+	readonly prepareSkill?: SessionDelivery["prepareSkill"];
 	readonly check?: {
 		readonly stage: Exclude<Stage, "initialization">;
 		readonly wait: (delivery: InputReadinessDelivery) => InputReadinessResult | Promise<InputReadinessResult>;
@@ -103,7 +104,7 @@ export class InputReadiness {
 		return this.isReady() ? this.#ready?.get(participant)?.systemContext : undefined;
 	}
 
-	async submitText(participant: ReadinessParticipant, sessionId: string, text: string): Promise<InputSubmission> {
+	async submit(participant: ReadinessParticipant, sessionId: string, input: string | SkillInvocation): Promise<InputSubmission> {
 		if (this.#facts.session.sessionId !== sessionId || !participant.submitText) {
 			return { status: "rejected", reason: SESSION_CHANGED };
 		}
@@ -125,8 +126,19 @@ export class InputReadiness {
 			if (!admitted) return { status: "rejected", reason: "Business admission is not ready." };
 			if (!hasContext) return { status: "rejected", reason: "Role context is not ready." };
 		}
+		let submitted: boolean;
 		try {
-			return participant.submitText(text) ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
+			if (typeof input === "string") {
+				submitted = participant.submitText(input);
+			} else {
+				if (!participant.prepareSkill) return { status: "rejected", reason: "Skill invocation is unavailable in this session." };
+				const admission = this.#ready;
+				const prepared = await participant.prepareSkill(input).catch(() => "Skill definition is unavailable.");
+				if (typeof prepared === "string") return { status: "rejected", reason: prepared };
+				if (this.#ready !== admission || !this.isReady()) return { status: "rejected", reason: SESSION_CHANGED };
+				submitted = prepared();
+			}
+			return submitted ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
 		} catch {
 			return { status: "unknown" };
 		}

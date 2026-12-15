@@ -152,9 +152,14 @@ test("AH01 proactive node text requires both a live business receipt and a confi
 		await connected;
 		expect(await host.submit("local before role assignment", ctx)).toBe(true);
 		expect(await sender.submitText(sessionId, "no role")).toMatchObject({ status: "rejected", reason: expect.stringContaining("Role context") });
+		// AH03: node Skill input must not bypass role admission or send instructions
+		// as ordinary text when this native surface cannot resolve authorized skills.
+		const skill = { name: "review", args: "node", instructions: "do not send separately" };
+		expect(await sender.submitSkill(sessionId, skill)).toMatchObject({ status: "rejected", reason: expect.stringContaining("Role context") });
 		expect(sent).toEqual([]);
 		associated = true;
 		host.run("connect-bot", "", ctx);
+		expect(await sender.submitSkill(sessionId, skill)).toMatchObject({ status: "rejected", reason: expect.stringContaining("unavailable") });
 		expect(await sender.submitText(sessionId, "authorized")).toEqual({ status: "submitted" });
 		expect(sent).toEqual(["authorized"]);
 		expect((await host.prepareModel(ctx)).join("\n")).toContain("exec-active");

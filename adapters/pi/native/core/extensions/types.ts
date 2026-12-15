@@ -283,6 +283,7 @@ export interface PiCommandRegistration {
 type PiInputResult = { readonly action: "handled" } | { readonly action: "transform"; readonly text: string };
 
 export interface PiExtensionApi {
+	getCommands?(): readonly { readonly name: string; readonly source: string; readonly sourceInfo: { readonly path: string } }[];
 	sendUserMessage?(text: string, options: { expandPromptTemplates: false; deliverAs: "followUp" }): void;
 	on(event: "session_start", handler: PiSessionEventHandler<PiSessionStartEvent>): () => void;
 	on(event: "model_select", handler: PiSessionEventHandler<PiModelSelectEvent>): () => void;

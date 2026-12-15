@@ -115,6 +115,13 @@ export interface SessionRoleTools {
 	readonly changed: AbortSignal;
 }
 
+/** A named skill in the current session, never a path or a slash-command draft. */
+export interface SkillInvocation {
+	readonly name: string;
+	readonly args: string;
+	readonly instructions: string;
+}
+
 /** Submission is a handoff, not a claim that the provider has consumed the input. */
 export type InputSubmission =
 	| { readonly status: "submitted" }
