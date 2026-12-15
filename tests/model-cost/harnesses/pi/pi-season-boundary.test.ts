@@ -362,9 +362,9 @@ describe("the pi UI waits once for the next season change on its own timer (P45)
 		const bound = fixture({ holiday: true });
 		bound.startSession();
 
-		// The start alone reads the calendar, whose windows are ahead of every ordinary instant: one wait
-		// is armed for the instant the midday window's endpoint passes.
-		expect(vi.getTimerCount()).toBe(1);
+		// Initialization has a separate deadline. The first draw still uses the ordinary
+		// calendar until the stored holiday period is available.
+		expect(leadsWith(bound.surface, PEAK_MARK)).toBe(true);
 
 		// The instance's own document then says this period is a holiday, and every instant of it is
 		// off-peak: the wait is reconsidered and dropped rather than left behind, and the period's own
@@ -397,6 +397,7 @@ describe("the wait belongs to the UI's lifetime, not to a session's (P45)", () =
 		await bound.initialize();
 		const child = bound.child as ControlledPiSurface;
 		child.sessionStarts(CHILD_HOST);
+		await child.runInitiates(CHILD_HOST);
 		const before = frames(bound.surface);
 
 		// The spawned session's binding is the same process's, and its context publishes no UI: it draws

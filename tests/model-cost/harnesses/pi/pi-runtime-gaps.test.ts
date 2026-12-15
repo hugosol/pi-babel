@@ -23,6 +23,7 @@
  * later activity is measured properly nor survives the period it was made in.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
+import { withPiProviderParent } from "../../../framework/support/pi-session-files";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -565,8 +566,8 @@ async function startedSurface(
 	// draws for the session whose start it saw last, so a case that reads what the widget itself wrote
 	// for the entry's own session states that the children have not started yet.
 	if (options.childSessions !== false) {
-		surface.sessionStarts(CHILD, "startup");
-		surface.sessionStarts(GRAND, "startup");
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(CHILD, "startup"));
+		withPiProviderParent(CHILD.sessionId, () => surface.sessionStarts(GRAND, "startup"));
 	}
 	return surface;
 }
@@ -808,6 +809,7 @@ describe("an old document is carried on rather than judged incomplete (P26)", ()
 
 		// An activity this instance measured adds its own 20 s to the figure the record carried, and the
 		// mark the record already named is still there afterwards.
+		withPiProviderParent(MAIN.sessionId, () => surface.sessionStarts(CHILD, "startup"));
 		clock.at = BASE;
 		surface.runStarts(CHILD);
 		clock.at = BASE + 20_000;
@@ -826,6 +828,8 @@ describe("an old document is carried on rather than judged incomplete (P26)", ()
 		expect(piRecord(updated, "pi-gap-legacy")?.runtimeMs).toBeUndefined();
 		expect(piRecord(updated, "pi-gap-legacy")?.runtimeGap).toBeUndefined();
 
+		// Return the displayed session to the root after observing the child.
+		surface.sessionStarts(MAIN, "resume");
 		// The frontend draws the same three facts on the rows it is handed, each with the field's own
 		// place: a figure, a measured zero, and the dash an unavailable reading is written as.
 		await surface.command("detail", MAIN);
