@@ -129,14 +129,14 @@ describe("arming reports the state the idle fact answers (E12, P33, story 74)", 
 		expect(JSON.parse(requests[1]?.init.body ?? "")).toEqual({
 			chatId: "test-chat",
 			kind: "state",
-			data: { value: "idle" },
+			data: { value: "idle", roundSequence: 0 },
 		});
 	});
 
 	test("an arm while the agent is working reports 工作中 rather than a 空闲 it never was", async () => {
 		const { requests } = await armed("state-busy", false);
 
-		expect(statePushes(requests)).toEqual([{ value: "working" }]);
+		expect(statePushes(requests)).toEqual([{ value: "working", roundSequence: 0 }]);
 	});
 
 	test("repeat connect does not republish the initial state", async () => {
@@ -144,7 +144,7 @@ describe("arming reports the state the idle fact answers (E12, P33, story 74)", 
 		double.run("connect-bot", "", ctx);
 		await settleAll();
 		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
-		expect(statePushes(requests)).toEqual([{ value: "idle" }]);
+		expect(statePushes(requests)).toEqual([{ value: "idle", roundSequence: 0 }]);
 	});
 });
 
@@ -154,29 +154,27 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 
 		double.startRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "working" });
+		expect(lastState(requests)).toEqual({ value: "working", roundSequence: 1 });
 
 		await double.settleRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "awaiting-input" });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1 });
 
 		// The whole trace: the arm's own report, then one report per real transition — and nothing
 		// repeated for the transitions that never happened between them.
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle" },
-			{ value: "working" },
-			{ value: "awaiting-input" },
+			{ value: "idle", roundSequence: 0 },
+			{ value: "working", roundSequence: 1 },
+			{ value: "awaiting-input", roundSequence: 1 },
 		]);
 	});
 
-	test("an edge that does not move the value reports nothing", async () => {
-		// Armed mid-stream: the value is already 工作中, so the round's own opening moves nothing —
-		// the de-bounce is the machine's, not the panel's, and it is what keeps a steady state quiet.
+	test("a start advances the sequence even while working; repeated ends are silent", async () => {
 		const steady = await armed("state-steady", false);
 		steady.double.startRun(steady.ctx);
 		await settleAll();
 
-		expect(statePushes(steady.requests)).toEqual([{ value: "working" }]);
+		expect(statePushes(steady.requests)).toEqual([{ value: "working", roundSequence: 0 }, { value: "working", roundSequence: 1 }]);
 		steady.double.shutdown(steady.ctx);
 
 		// And the same value arriving twice in a row is one report: the settle that follows a
@@ -188,9 +186,9 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		await settleAll();
 
 		expect(statePushes(again.requests)).toEqual([
-			{ value: "idle" },
-			{ value: "working" },
-			{ value: "awaiting-input" },
+			{ value: "idle", roundSequence: 0 },
+			{ value: "working", roundSequence: 1 },
+			{ value: "awaiting-input", roundSequence: 1 },
 		]);
 	});
 
@@ -203,12 +201,12 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		// turn or a queued drain is a pause inside the round, not the operator's turn to speak.
 		await double.settleRun(ctx, { willContinue: true });
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "working" });
+		expect(lastState(requests)).toEqual({ value: "working", roundSequence: 1 });
 
 		// The real settle, once nothing is left to continue, is the round's end.
 		await double.settleRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "awaiting-input" });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1 });
 	});
 
 	test("a settle that cannot establish quiescence leaves the value where it was", async () => {
@@ -223,8 +221,8 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		await settleAll();
 
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle" },
-			{ value: "working" },
+			{ value: "idle", roundSequence: 0 },
+			{ value: "working", roundSequence: 1 },
 		]);
 	});
 });
@@ -249,7 +247,7 @@ describe("the normalized quiescent settle used by terminal consumers (E12)", () 
 			await double.settleRun(ctx);
 			await settleAll();
 
-			expect(lastState(requests), label).toEqual({ value: "awaiting-input" });
+			expect(lastState(requests), label).toEqual({ value: "awaiting-input", roundSequence: 1 });
 		});
 	}
 
@@ -258,7 +256,7 @@ describe("the normalized quiescent settle used by terminal consumers (E12)", () 
 		double.startRun(ctx);
 		await double.settleRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "awaiting-input" });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1 });
 
 		// The subagent follows the armed session: its owner resolves to the very same owner key, so
 		// nothing but the framework's owner scope keeps its rounds from driving this record.
@@ -276,15 +274,34 @@ describe("the normalized quiescent settle used by terminal consumers (E12)", () 
 		await settleAll();
 
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle" },
-			{ value: "working" },
-			{ value: "awaiting-input" },
+			{ value: "idle", roundSequence: 0 },
+			{ value: "working", roundSequence: 1 },
+			{ value: "awaiting-input", roundSequence: 1 },
 		]);
 		expect(botSessions.get(ownerKey("state-main"))?.state).toBe("awaiting-input");
 	});
 });
 
 describe("the heartbeat carries the state and never moves it (E12, story 76)", () => {
+	test("P37 completed rounds advance the next heartbeat, repeated beats never advance the sequence", async () => {
+		const { double, requests, ctx } = await armed("sequence", false);
+		const beat = double.timers[0]!.callback;
+		beat();
+		for (let round = 0; round < 2; round++) {
+			double.startRun(ctx);
+			await double.settleRun(double.context({ sessionId: "sequence", cwd: "E:/work/state", idle: true }));
+		}
+		beat();
+		beat();
+		await settleAll();
+		expect(requests.map(envelopeOf).filter(event => event.kind === "heartbeat").map(event => event.data)).toEqual([
+			{ value: "working", roundSequence: 0 },
+			{ value: "awaiting-input", roundSequence: 2 },
+			{ value: "awaiting-input", roundSequence: 2 },
+		]);
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 2 });
+	});
+
 	test("a beat reports the value in force and adds no state report", async () => {
 		jest.useFakeTimers();
 		const { double, requests, ctx } = await armed("state-beat", true);
@@ -298,7 +315,7 @@ describe("the heartbeat carries the state and never moves it (E12, story 76)", (
 		expect(JSON.parse(first[0]?.init.body ?? "")).toEqual({
 			chatId: "test-chat",
 			kind: "heartbeat",
-			data: { value: "working" },
+			data: { value: "working", roundSequence: 1 },
 		});
 
 		// A standing-still session beats the same value again and migrates nothing: the beat repeats
@@ -307,8 +324,8 @@ describe("the heartbeat carries the state and never moves it (E12, story 76)", (
 		await settleAll();
 		expect(requests.filter(request => envelopeOf(request).kind === "heartbeat")).toHaveLength(2);
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle" },
-			{ value: "working" },
+			{ value: "idle", roundSequence: 0 },
+			{ value: "working", roundSequence: 1 },
 		]);
 		expect(botSessions.get(ownerKey("state-beat"))?.state).toBe("working");
 	});
@@ -330,6 +347,6 @@ describe("the tri-state lives in the extension's own record (P6)", () => {
 		// was persisted for it and why the tri-state survives with no declared cell behind it.
 		expect(botSessions.get(ownerKey("state-owner"))?.state).toBe("awaiting-input");
 		expect(double.appended).toEqual([]);
-		expect(statePushes(requests)).toEqual([{ value: "idle" }, { value: "working" }, { value: "awaiting-input" }]);
+		expect(statePushes(requests)).toEqual([{ value: "idle", roundSequence: 0 }, { value: "working", roundSequence: 1 }, { value: "awaiting-input", roundSequence: 1 }]);
 	});
 });

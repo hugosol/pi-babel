@@ -843,6 +843,6 @@ export interface InitializationHandle {
 export type BindingResult =
 	| { readonly bound: true; readonly definition: ExtensionDefinition; readonly initialization: InitializationHandle;
 		readonly inputReadiness: InputReadinessHandle;
-		submitText(sessionId: string, text: string, mode?: WorkingInputMode): Promise<InputSubmission>;
-		submitSkill(sessionId: string, skill: SkillInvocation): Promise<InputSubmission> }
+		submitText(sessionId: string, text: string, mode?: WorkingInputMode, signal?: AbortSignal): Promise<InputSubmission>;
+		submitSkill(sessionId: string, skill: SkillInvocation, signal?: AbortSignal): Promise<InputSubmission> }
 	| { readonly bound: false; readonly failures: readonly BindingFailure[] };

@@ -498,7 +498,10 @@ Chat or display name. The same input deadline covers initialization, admission a
 With role tools, the admission check must confirm `businessAdmission` with a live `validWhile` lease,
 and each applicable role check must supply its system context. Local dialogue without these grants
 does not authorize proactive business input. Closing readiness disables proactive submission until
-an explicit retry; a refused or expired message is never replayed.
+an explicit retry; a refused or expired message is never replayed. To bind a submission to a
+shorter-lived authorization, pass its `AbortSignal` as the fourth argument of `submitText`
+(after mode) or third of `submitSkill`. Revocation prevents a pending handoff, including after
+Skill preparation, but cannot retract an already initiated native call.
 
 Text is user content, including whitespace and leading slash commands. Idle input starts a turn;
 during work it uses native `followUp` by default. To intervene in current work, use

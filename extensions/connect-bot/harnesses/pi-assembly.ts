@@ -4,6 +4,7 @@ import { piAdapter, type PiExtensionApi, type PiExtensionContext } from "../../.
 import { defineImplementation } from "../../../framework/interface";
 import type { DirectedCommandImplementation } from "../../../framework/interface/command";
 import { CONNECT_BOT } from "../definition";
+import type { InputBinding } from "../shared-logic/panel/input";
 import { createConnectBotCommand, type ConnectBotActivation } from "../shared-logic/command/command";
 import type { ManagedTimers } from "../shared-logic/managed-timer";
 import type { InputReadinessHandle } from "../../../framework/interface";
@@ -64,6 +65,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 		if (mode === "skip") return;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
+		let input: InputBinding;
 		const managedTimers: ManagedTimers = {
 			every: (intervalMs, callback) => {
 				const timer = setInterval(callback, intervalMs).unref();
@@ -83,6 +85,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 				const command = createConnectBotCommand({
 					sessionFacts: () => sessionFactsOf(observed.current()),
 					readSource: context.session.forkSource,
+					input: () => input,
 					roleTools: sessionId => readiness?.roleTools(sessionId),
 					managedTimers: () => managedTimers,
 				}, registrations);
@@ -150,6 +153,9 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 			...(mode === "normal" ? { startupPolicy } : {}),
 			implementation,
 		})(observed.api);
-		if (binding.bound) readiness = binding.inputReadiness;
+		if (binding.bound) {
+			readiness = binding.inputReadiness;
+			input = binding;
+		}
 	};
 }

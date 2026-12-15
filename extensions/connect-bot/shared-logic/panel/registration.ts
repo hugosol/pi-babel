@@ -14,6 +14,7 @@ import { eventRejection, PanelRequestError, pushEvent, readRegisterOutcome } fro
 import { connectBotConfig } from "./config";
 import { disarmLocally } from "./disarm";
 import { initialHealth, pushResultObserver } from "./failure-budget";
+import { listenForInput, type InputBinding } from "./input";
 import { startHeartbeat } from "./heartbeat";
 import { Outbox, OutboxFlusher } from "./outbox";
 
@@ -64,6 +65,7 @@ async function readSources(read: SessionCapability["forkSource"], sessionId: str
 export type LaunchAdmission = { readonly launchId: string; readonly targetId: string };
 
 export interface ActivationDelivery {
+	readonly input: InputBinding;
 	readonly roleTools: () => SessionRoleTools | undefined;
 	readonly launch?: LaunchAdmission;
 	readonly feedback: FeedbackTransport;
@@ -263,12 +265,17 @@ export class PanelRegistrations {
 		data.forkSources = forkSources;
 		const launch = this.#launch?.ownerKey === ownerKey ? this.#launch.admission : undefined;
 		if (launch) data.launch = launch;
+		const receiver = listenForInput(signal);
+		const port = await receiver.port;
+		if (signal.aborted) return "not-needed";
+		if (port) data.inputPort = port;
 		// Do not abort this write on leave. A late successful receipt is needed for unregister.
 		const result = await pushEvent(endpoint, { sessionId: facts.sessionId, kind: "register", data }, requestTimeoutMs)
 			.catch(error => error instanceof PanelRequestError ? error : new PanelRequestError("transport"));
 		const outcome = result instanceof PanelRequestError ? undefined : result;
 		const receipt = outcome && readRegisterOutcome(outcome);
 		if (receipt === undefined) {
+			receiver.close();
 			const code = outcome && eventRejection(outcome);
 			if (outcome?.status === 409 && code === "session-occupied" && this.#input === intent) {
 				this.#duplicate = true;
@@ -292,19 +299,24 @@ export class PanelRegistrations {
 		}
 		const { chatId, token, ...feedback } = receipt;
 		const credentials = chatCredentials(chatId, token);
-		if (signal.aborted || roleTools.changed.aborted) return releaseRow(credentials);
+		if (signal.aborted || roleTools.changed.aborted) {
+			receiver.close();
+			return releaseRow(credentials);
+		}
 		this.#launch = undefined;
 
 		let acceptsInput: boolean | undefined;
 		try {
 			acceptsInput = delivery.canAcceptInput();
 		} catch (error) {
+			receiver.close();
 			await releaseRow(credentials);
 			throw error;
 		}
 		const state = acceptsInput === true ? "idle" : "working";
 		const authority = openChatConnection(roleTools.nativeScope, facts.sessionId, credentials,
 			business ? { business: true, roleReadiness: launch ? "required" : "discover" } : { business: false }, roleTools.changed);
+		if (port) receiver.admit(authority.connection, token, facts.agentType, delivery.input);
 		const admission = business ? new AdmissionHealth(authority.connection) : undefined;
 		this.#confirmed = admission;
 		authority.connection.signal.addEventListener("abort", () => {
@@ -313,7 +325,7 @@ export class PanelRegistrations {
 		}, { once: true });
 		const observeHealth = pushResultObserver(() => record);
 		const record: BotSession = {
-			ownerKey, sessionId: facts.sessionId, capability: delivery.capability, state,
+			ownerKey, sessionId: facts.sessionId, capability: delivery.capability, state, roundSequence: 0,
 			connection: authority.connection, closeConnection: authority.close,
 			health: initialHealth(), outbox: new OutboxFlusher(
 				new Outbox(),

@@ -28,6 +28,7 @@
 import { type OmpExtensionApi, type OmpSessionContext, ompAdapter } from "../../../adapters/omp";
 import { type DirectedCommandImplementation } from "../../../framework/interface/command";
 import { defineImplementation } from "../../../framework/interface";
+import type { InputBinding } from "../shared-logic/panel/input";
 import { createConnectBotCommand, type ConnectBotActivation } from "../shared-logic/command/command";
 import { CONNECT_BOT } from "../definition";
 import type { ManagedTimers } from "../shared-logic/managed-timer";
@@ -206,6 +207,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 		if (mode === "skip") return;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
+		let input: InputBinding;
 		const implementation = defineImplementation<{
 			readonly registrations: PanelRegistrations;
 			readonly launch: LaunchReports;
@@ -224,6 +226,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					{
 						sessionFacts: () => sessionFactsOf(observed.current()),
 						readSource: context.session.forkSource,
+						input: () => input,
 						roleTools: sessionId => readiness?.roleTools(sessionId),
 						managedTimers: () => managedTimersOf(observed.current()),
 					},
@@ -302,7 +305,10 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			...(mode === "normal" ? { startupPolicy } : {}),
 			implementation,
 		})(observed.api);
-		if (binding.bound) readiness = binding.inputReadiness;
+		if (binding.bound) {
+			readiness = binding.inputReadiness;
+			input = binding;
+		}
 	};
 
 	return bindConnectBot;

@@ -177,8 +177,8 @@ describe("an armed session beats on its one managed interval with the state it h
 
 		// One beat: the protocol's route, a fixed envelope, and the state this idle session holds.
 		expect(requests.slice(1).map(envelopeOf)).toEqual([
-			{ chatId: "test-chat", kind: "state", data: { value: "idle" } },
-			{ chatId: "test-chat", kind: "heartbeat", data: { value: "idle" } },
+			{ chatId: "test-chat", kind: "state", data: { value: "idle", roundSequence: 0 } },
+			{ chatId: "test-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
 		]);
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
@@ -206,7 +206,7 @@ describe("an armed session beats on its one managed interval with the state it h
 		// The beat carries the state the record holds — and the arm's own report said the same thing.
 		const beats = requests.filter(request => envelopeOf(request).kind === "heartbeat");
 		expect(beats).toHaveLength(1);
-		expect(envelopeOf(beats[0]!).data).toEqual({ value: "working" });
+		expect(envelopeOf(beats[0]!).data).toEqual({ value: "working", roundSequence: 0 });
 	});
 });
 
