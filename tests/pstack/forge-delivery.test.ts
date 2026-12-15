@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { startCaptureServer } from "../harness-dock/capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "../harness-dock/fixtures/extension-root/provider";
@@ -132,24 +132,25 @@ function makeGitStack(run: RunRoot, landUpperOnParent: boolean) {
     return result.stdout.trim();
   };
   git("init", "--initial-branch=main");
-  git("config", "user.name", "pstack forge test");
-  git("config", "user.email", "forge-test@example.invalid");
+  // Configure the owned repository in one write rather than launching
+  // a separate Git process per setting under the fixture deadline.
   const hooks = join(run.path, "no-hooks");
   mkdirSync(hooks);
-  git("config", "core.hooksPath", hooks);
-  git("config", "commit.gpgSign", "false");
+  appendFileSync(join(run.workDir, ".git", "config"), [
+    "[user]", "name = pstack forge test", "email = forge-test@example.invalid",
+    "[core]", `hooksPath = ${JSON.stringify(hooks)}`, "[commit]", "gpgSign = false",
+    '[remote "origin"]', 'url = https://github.com/isolated/demo.git', "",
+  ].join("\n"));
   git("commit", "--allow-empty", "-m", "trunk seed");
-  git("remote", "add", "origin", "https://github.com/isolated/demo.git");
   git("switch", "-c", "lower");
   writeFileSync(join(run.workDir, "lower.txt"), "accepted lower change\n");
   git("add", "lower.txt");
   git("commit", "-m", "lower change");
-  const lower = git("rev-parse", "HEAD");
   git("switch", "-c", "upper");
   writeFileSync(join(run.workDir, "upper.txt"), "separate upper change\n");
   git("add", "upper.txt");
   git("commit", "-m", "upper change");
-  const upper = git("rev-parse", "HEAD");
+  const [lower, upper] = git("rev-parse", "lower", "upper").split(/\r?\n/);
   git("switch", "main");
   git("merge", "--ff-only", "lower");
   if (landUpperOnParent) {
