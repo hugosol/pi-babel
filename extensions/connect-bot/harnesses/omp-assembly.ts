@@ -9,7 +9,8 @@
  * The native access the extension is allowed lives here and nowhere else — the session facts the
  * panel protocol needs (the real session id, the working directory, the model's display name and
  * the session's name, read from OMP's own extension context) and the managed timer the heartbeat
- * is scheduled on (`ctx.setInterval`, cancelled with `ctx.clearTimer`).
+ * is scheduled on (`ctx.setInterval`, cancelled with `ctx.clearTimer`). Managed Resume also
+ * restores the selected directory before reporting the initial session.
  *
  * The facts are why this assembly observes a registration and a session start: the framework's
  * port hands an injected command implementation harness-neutral facts only, and the owner key it
@@ -25,7 +26,7 @@
  * that relative path belongs to — its own module location does, so the root it derives is supplied
  * to the adapter as a plain directory string.
  */
-import { type OmpExtensionApi, type OmpSessionContext, ompAdapter, prepareResumeDirectory } from "../../../adapters/omp";
+import { type OmpExtensionApi, type OmpSessionContext, ompAdapter } from "../../../adapters/omp";
 import { type DirectedCommandImplementation } from "../../../framework/interface/command";
 import { defineImplementation } from "../../../framework/interface";
 import type { InputBinding } from "../shared-logic/panel/input";
@@ -209,7 +210,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 		if (mode === "skip") return;
 		const directory = mode === "managed" && process.argv.includes("--resume")
 			? process.argv.find(arg => arg.startsWith("--cwd="))?.slice(6) : undefined;
-		const prepared = directory ? prepareResumeDirectory(pi, directory) : undefined;
+		let directoryReady = !directory;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
 		let input: InputBinding;
@@ -246,7 +247,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					enable: (delivery, admission, priorRelease) => {
 						const ctx = observed.current();
 						command.enable(delivery, {
-							sessionFacts: sessionFactsOf(ctx, !!admission && !!prepared),
+							sessionFacts: sessionFactsOf(ctx, !!admission && !!directory),
 							managedTimers: managedTimersOf(ctx),
 							canAcceptInput: () => ctx.isIdle?.(),
 							launch: admission,
@@ -261,8 +262,8 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					events: {
 						session_start: (state, delivery) => {
 							const ctx = observed.current();
-							if (prepared && !prepared()) return;
-							const facts = sessionFactsOf(ctx, !!prepared);
+							if (!directoryReady) return;
+							const facts = sessionFactsOf(ctx, !!directory);
 							const priorRelease = state.registrations.ownerEntered(delivery);
 							if (priorRelease) state.enable(delivery, undefined, priorRelease);
 							state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
@@ -305,6 +306,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			// repository this assembly's own module lives in, so the extension's declared
 			// `extensions/connect-bot/config.yaml` is read wherever the process was started.
 			configBaseDir: EXTENSION_REPOSITORY_ROOT,
+			...(directory ? { resumeDirectory: { cwd: directory, ready() { directoryReady = true; } } } : {}),
 			// The policy document this mode's entrypoint selected. The framework reads only this
 			// extension's block and applies its choice at the process's first owner session start.
 			...(mode === "normal" ? { startupPolicy } : {}),

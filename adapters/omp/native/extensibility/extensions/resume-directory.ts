@@ -13,9 +13,8 @@ interface LocalSession {
 	refreshSkillsAndCommands(): Promise<void>;
 }
 
-export function prepareResumeDirectory(pi: OmpExtensionApi, directory: string): () => boolean {
+export function prepareResumeDirectory(pi: OmpExtensionApi, directory: string, ready: () => void): void {
 	let started = false;
-	let prepared = false;
 	pi.on("session_start", async (_event, ctx) => {
 		if (started || ctx.agent.kind !== "main" || ctx.mode !== "tui") return;
 		started = true;
@@ -31,7 +30,6 @@ export function prepareResumeDirectory(pi: OmpExtensionApi, directory: string): 
 			await session.refreshProjectScope();
 			await session.refreshSkillsAndCommands();
 		}
-		prepared = true;
+		ready();
 	});
-	return () => prepared;
 }
