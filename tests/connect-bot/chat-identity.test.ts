@@ -307,6 +307,23 @@ function piRuntime() {
 	return surface;
 }
 
+// A recovered Pi context can retain the native file header's cwd even when
+// the launcher selected another directory for the new process.
+test("AH31 managed Pi reports the process cwd, not the resumed session header", async () => {
+	const observations = panel();
+	const native = { sessionId: "pi-other-directory", idle: true, pending: false };
+	const host = bindLaunch("pi-auto", "resumed-cwd", piRuntime);
+	try {
+		await host.sessionStarts(native, "startup");
+		await Promise.all([observations.firstState, observations.launchReady]);
+		for (const kind of ["launch_identity", "launch_ready", "register"]) {
+			expect(observations.events.filter(e => e.kind === kind)).toMatchObject([
+				{ sessionId: native.sessionId, data: { agentType: "pi", pid: process.pid, cwd: process.cwd() } },
+			]);
+		}
+	} finally { await host.sessionShutsDown(native, "quit"); }
+});
+
 // S3: Pi replaces its binding on /new. If the handoff is process-global rather than
 // launch-scoped, a second launch will consume the transfer and register without proof.
 test("AH16 Pi keeps an interrupted transfer with its launch when the same native history reopens", async () => {
