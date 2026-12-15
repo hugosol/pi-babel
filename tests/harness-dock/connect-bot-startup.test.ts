@@ -15,7 +15,7 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Server } from "bun";
-import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { REPO_ROOT } from "./baseline";
 import { type CaptureServer, startCaptureServer } from "./capture-server";
@@ -148,7 +148,9 @@ class PanelDouble {
 function materializeDeployment(label: string, endpoint: string): string {
 	const root = path.join(DEPLOYMENT_ROOT, label);
 	mkdirSync(root, { recursive: true });
-	for (const source of DEPLOYED_TREES) cpSync(path.join(REPO_ROOT, source), path.join(root, source), { recursive: true });
+	for (const source of DEPLOYED_TREES) cpSync(path.join(REPO_ROOT, source), path.join(root, source), {
+		recursive: true, filter: file => path.basename(file) !== ".runtime",
+	});
 	writeFileSync(
 		path.join(root, "extensions", "connect-bot", "config.yaml"),
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\n`,
@@ -305,6 +307,10 @@ async function waitUntil(condition: () => Promise<boolean>, timeoutMs = 30_000):
 		await promise;
 	}
 }
+
+afterAll(() => {
+	rmSync(DEPLOYMENT_ROOT, { recursive: true, force: true });
+});
 
 describe("the automatic entrypoint activates on the real host without a command (P3, P16, P17, P33)", () => {
 	test("a held ordinary register delays the marker but not the first local turn", async () => {
