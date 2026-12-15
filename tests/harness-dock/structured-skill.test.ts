@@ -44,7 +44,7 @@ function deployNode(base: string, host: string, endpoint: string) {
 
 // S4 / P35: a receipt or a correct transcript chip cannot establish the model's role.
 // Distinguish the selected skill from a same-named resource outside this session.
-for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(`AH03 ${role === "Task" ? "AH13 " : ""}installed %s consumes ${role} Skill as user input`, async host => {
+for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(`AH03 ${role === "Task" ? "AH13" : "AH14"} installed %s consumes ${role} Skill as user input`, async host => {
 	const root = createRunRoot(`skill-${host}`);
 	const capture = startCaptureServer({ dir: root.captureDir, respond: () => ({ replyText: "DONE" }) });
 	let session: PiSession | ControlledSession | undefined;
