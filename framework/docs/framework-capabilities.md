@@ -492,6 +492,19 @@ returns a native handled result and publishes local feedback. The barrier covers
 submissions crossing `input`, including compaction triggered by that input, not internal continuations
 or arbitrary extension traffic.
 
+**Proactive plain text.** A successful Pi or OMP binding exposes
+`await binding.submitText(sessionId, text)`. Use the current owner session's native ID, not its
+Chat or display name. The same input deadline covers initialization, admission and role checks.
+With role tools, the admission check must confirm `businessAdmission` with a live `validWhile` lease,
+and each applicable role check must supply its system context. Local dialogue without these grants
+does not authorize proactive business input. Closing readiness disables proactive submission until
+an explicit retry; a refused or expired message is never replayed.
+
+Text is user content, including whitespace and leading slash commands. Idle input starts a turn;
+during work it uses native `followUp`. The `user_input` observation is not a sending interface.
+A `submitted` status means the native call was initiated, not that a model consumed it. A
+`rejected` result includes the pre-call refusal reason; `unknown` does not establish non-delivery.
+
 **Startup activation is an intent, and it is not awaited.** An implementation that declares `startup`
 receives one `StartupDelivery` at the process's first owner session start, and only when the selected
 startup policy's effective target is enabling. It is the same authority a command delivery carries for

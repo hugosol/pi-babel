@@ -1,5 +1,5 @@
 import { inputReadinessTimeoutMs } from "../core/initialization-config";
-import type { InputReadinessDelivery, InputReadinessResult } from "../interface/details/implementation";
+import type { InputReadinessDelivery, InputReadinessResult, InputSubmission } from "../interface/details/implementation";
 import type { InitializationOutcome } from "../runtime/port";
 
 type Stage = "initialization" | "admission" | "role";
@@ -14,6 +14,7 @@ export interface ReadinessParticipant {
 	readonly retry: () => Promise<InitializationOutcome>;
 	/** True only for a binding with registered tools and a role-stage check. */
 	readonly roleTools: boolean;
+	readonly submitText?: (text: string) => boolean;
 	readonly check?: {
 		readonly stage: Exclude<Stage, "initialization">;
 		readonly wait: (delivery: InputReadinessDelivery) => InputReadinessResult | Promise<InputReadinessResult>;
@@ -102,6 +103,35 @@ export class InputReadiness {
 		return this.isReady() ? this.#ready?.get(participant)?.systemContext : undefined;
 	}
 
+	async submitText(participant: ReadinessParticipant, sessionId: string, text: string): Promise<InputSubmission> {
+		if (this.#facts.session.sessionId !== sessionId || !participant.submitText) {
+			return { status: "rejected", reason: SESSION_CHANGED };
+		}
+		const refusal = await this.admit();
+		if (refusal) return { status: "rejected", reason: refusal };
+		if (this.#closed || !this.#participants.has(participant) || !this.isReady()) {
+			return { status: "rejected", reason: SESSION_CHANGED };
+		}
+		// Local dialogue can proceed before registration or when discovery found no role.
+		// A role-bearing extension must not use that decision to initiate a business turn.
+		if (this.#roleTools.present) {
+			let admitted = false;
+			let hasContext = true;
+			for (const member of this.#participants) {
+				const result = this.#ready?.get(member);
+				if (member.check?.stage === "admission" && result?.businessAdmission && result.validWhile) admitted = true;
+				if (member.roleTools && !result?.systemContext) hasContext = false;
+			}
+			if (!admitted) return { status: "rejected", reason: "Business admission is not ready." };
+			if (!hasContext) return { status: "rejected", reason: "Role context is not ready." };
+		}
+		try {
+			return participant.submitText(text) ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
+		} catch {
+			return { status: "unknown" };
+		}
+	}
+
 	admit(): string | undefined | Promise<string | undefined> {
 		if (this.isReady()) return undefined;
 		if (this.#failure) return this.#failure;
@@ -137,6 +167,10 @@ export class InputReadiness {
 			return false;
 		};
 		void (async () => {
+			// A session_start handler can submit synchronously. Let its binding install
+			// the initialization record before reading it, inside the same deadline.
+			await Promise.resolve();
+			if (!withinBudget()) return;
 			const initializations = await Promise.all(Array.from(this.#participants, participant => participant.initialize()));
 			if (!withinBudget()) return;
 			if (initializations.some(outcome => outcome.status !== "ready")) {

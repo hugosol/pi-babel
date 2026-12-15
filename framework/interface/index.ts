@@ -57,6 +57,7 @@ export type {
 	InputReadinessDeclaration,
 	InputReadinessDelivery,
 	InputReadinessHandle,
+	InputSubmission,
 	SessionRoleTools,
 	InputReadinessResult,
 	StartupDelivery,

@@ -347,6 +347,78 @@ test.each(["initialization", "admission", "role"] as const)("session-identity-fo
 	}
 });
 
+// S4: an extension can initiate text at entry, before its own initializer has begun.
+// Treating the missing initialization outcome as a failed one would lose this input.
+test("AH01 text requested at session start waits for this entry's initialization", async () => {
+	const host = readinessHost();
+	const initialized = Promise.withResolvers<void>();
+	const submitted = Promise.withResolvers<string>();
+	const binding = host.bind("entry-sender", undefined, () => initialized.promise, sessionId => {
+		if (!binding.bound) throw new Error("Entry sender did not bind");
+		void binding.submitText(sessionId, "opening").then(result => submitted.resolve(result.status));
+	});
+	try {
+		await host.start();
+		await settledTasks();
+		expect(host.sent).toEqual([]);
+		initialized.resolve();
+		expect(await submitted.promise).toBe("submitted");
+		expect(host.sent).toEqual(["opening"]);
+	} finally {
+		initialized.resolve();
+		await host.end();
+	}
+});
+
+// S4 / P28: a fresh deadline per phase would admit the expired text after recovery.
+// Observe the public native send boundary, not the input event it might later publish.
+test.each(["initialization", "admission", "role"] as const)("AH01 proactive text expires during %s within one 15s budget and never replays", async phase => {
+	vi.useFakeTimers();
+	const host = readinessHost();
+	const initialized = Promise.withResolvers<void>();
+	const admitted = Promise.withResolvers<boolean>();
+	const role = Promise.withResolvers<boolean>();
+	const checkingAdmission = Promise.withResolvers<void>();
+	const checkingRole = Promise.withResolvers<void>();
+	const binding = host.bind("sender");
+	if (!binding.bound) throw new Error("Sender did not bind");
+	host.bind("admission", { stage: "admission", wait: () => {
+		checkingAdmission.resolve();
+		return admitted.promise;
+	} }, () => initialized.promise);
+	host.bind("role", { stage: "role", wait: () => { checkingRole.resolve(); return role.promise; } });
+	try {
+		await host.start();
+		const expired = binding.submitText("readiness-a", "expired");
+		vi.advanceTimersByTime(5_000);
+		if (phase !== "initialization") {
+			initialized.resolve();
+			await checkingAdmission.promise;
+		}
+		vi.advanceTimersByTime(5_000);
+		if (phase === "role") {
+			admitted.resolve(true);
+			await checkingRole.promise;
+		}
+		vi.advanceTimersByTime(4_999);
+		expect(host.sent).toEqual([]);
+		vi.advanceTimersByTime(1);
+		expect(await expired).toMatchObject({ status: "rejected", reason: expect.stringContaining("timed out") });
+		initialized.resolve();
+		admitted.resolve(true);
+		role.resolve(true);
+		binding.inputReadiness.retry();
+		expect(await binding.submitText("readiness-a", "fresh")).toEqual({ status: "submitted" });
+		expect(host.sent).toEqual(["fresh"]);
+	} finally {
+		initialized.resolve();
+		admitted.resolve(true);
+		role.resolve(true);
+		await host.end();
+		vi.useRealTimers();
+	}
+});
+
 function settledTasks(): Promise<void> {
 	const { promise, resolve } = Promise.withResolvers<void>();
 	setImmediate(resolve);
@@ -356,15 +428,19 @@ function settledTasks(): Promise<void> {
 function readinessHost() {
 	const handlers = new Map<string, ((event: Record<string, unknown>, ctx: OmpSessionContext) => unknown)[]>();
 	let sessionId = "readiness-a";
+	const sent: string[] = [];
 	const notices: string[] = [];
 	const ctx: OmpSessionContext = {
 		agent: { kind: "main", id: "Main" },
 		sessionManager: { getSessionId: () => sessionId, getBranch: () => [] },
 		hasUI: true,
 		ui: { notify: text => { notices.push(text); }, setWidget() {} },
+		isIdle: () => true,
+		hasPendingMessages: () => false,
 	};
 	const api: OmpExtensionApi = {
 		setLabel() {}, registerTool() {}, registerCommand() {}, appendEntry() {},
+		async sendUserMessage(text) { sent.push(text); },
 		on(event: string, handler: never) {
 			const list = handlers.get(event) ?? [];
 			list.push(handler);
@@ -378,11 +454,12 @@ function readinessHost() {
 		}
 	};
 	return {
-		notices,
-		bind(id: string, readiness?: InputReadinessDeclaration<object>, initialize?: () => Promise<void>) {
+		notices, sent,
+		bind(id: string, readiness?: InputReadinessDeclaration<object>, initialize?: () => Promise<void>, enter?: (sessionId: string) => void) {
 			return frameworkOmp.ompAdapter(defineExtension({ id, displayName: id }), {
 				implementation: defineImplementation({ create: () => ({}),
 					...(readiness ? { inputReadiness: readiness } : {}), ...(initialize ? { initialize } : {}),
+					subscriptions: enter ? [{ scope: "owner", events: { session_start: (_, delivery) => enter(delivery.session.sessionId) } }] : [],
 				}),
 			})(api);
 		},

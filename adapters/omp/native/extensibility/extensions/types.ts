@@ -298,6 +298,7 @@ type OmpInputResult = { readonly text?: string; readonly handled?: boolean };
  * factory. Only the used members are named; the loader passes the full API.
  */
 export interface OmpExtensionApi {
+	sendUserMessage?(text: string, options: { attribution: "user"; deliverAs?: "followUp" }): Promise<void>;
 	/** The native command table distinguishes local extension commands from model-bearing skills. */
 	getCommands?(): readonly { readonly name: string; readonly source: "extension" | "prompt" | "skill" }[];
 	/** Sets the display label for this extension. */

@@ -47,6 +47,14 @@ export function observePiSession(context: PiPortContext, lifecycle: PiSessionLif
 			const feedback = feedbackTransport(ctx);
 			handler(defineAdapterDelivery("session", {
 				inputScope: ctx.sessionManager,
+				...(event.kind === "session_start" && context.pi.sendUserMessage ? {
+					submitText(text: string) {
+						if (ctx.sessionManager.getSessionId() !== session.sessionId) return false;
+						// Pi uses deliverAs only if streaming, even if a run starts during preflight.
+						context.pi.sendUserMessage!(text, { expandPromptTemplates: false, deliverAs: "followUp" });
+						return true;
+					},
+				} : {}),
 				event, session, owner,
 				...(processStart === undefined ? {} : { processStart }),
 				statePayloads: event.kind === "session_ready" ? [] : piStatePayloadsOf(ctx, context.stateEntryType),

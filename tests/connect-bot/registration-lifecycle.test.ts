@@ -84,9 +84,10 @@ function markerShown(double: OmpDouble): boolean {
 }
 
 let roleFixture = 0;
-function nodeRole(host: OmpDouble) {
+function nodeRole(host: OmpDouble, associated = () => false) {
 	const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
 		if (request.method !== "POST" || new URL(request.url).pathname !== "/api/workflow/node/context") return new Response(null, { status: 404 });
+		if (associated()) return Response.json({ runId: "run-active", nodeId: "node-active", executionId: "exec-active" });
 		return Response.json({ code: "node-unassociated" }, { status: 403 });
 	} });
 	const root = mkdtempSync(join(tmpdir(), "connect-bot-role-"));
@@ -130,6 +131,39 @@ test("session-identity-fork-groups P32 waits for the current panel credential to
 });
 
 // Seam: the native input and slash-command callbacks of the actual panel assembly.
+// S3/S4: a cached local-chat decision is not a business admission or a role grant.
+test("AH01 proactive node text requires both a live business receipt and a confirmed role", async () => {
+	const host = bound(async (_url, init = {}) => panelAnswer(200,
+		envelopeOf({ init }).kind === "register" ? registered() : { outcome: "accepted" }));
+	const sent: string[] = [];
+	host.api.sendUserMessage = async text => { sent.push(text); };
+	let associated = false;
+	const closeRole = nodeRole(host, () => associated);
+	const sender = ompAdapter(defineExtension({ id: "text-sender", displayName: "Text sender" }))(host.api);
+	if (!sender.bound) throw new Error("Sender did not bind");
+	const sessionId = "node-text";
+	const ctx = host.context({ sessionId, cwd: "E:/work/registration" });
+	host.startSession(ctx);
+	try {
+		expect(await host.submit("local before registration", ctx)).toBe(true);
+		expect(await sender.submitText(sessionId, "no admission")).toMatchObject({ status: "rejected", reason: expect.stringContaining("admission") });
+		const connected = host.nextNotification();
+		host.run("connect-bot", "", ctx);
+		await connected;
+		expect(await host.submit("local before role assignment", ctx)).toBe(true);
+		expect(await sender.submitText(sessionId, "no role")).toMatchObject({ status: "rejected", reason: expect.stringContaining("Role context") });
+		expect(sent).toEqual([]);
+		associated = true;
+		host.run("connect-bot", "", ctx);
+		expect(await sender.submitText(sessionId, "authorized")).toEqual({ status: "submitted" });
+		expect(sent).toEqual(["authorized"]);
+		expect((await host.prepareModel(ctx)).join("\n")).toContain("exec-active");
+	} finally {
+		host.shutdown(ctx);
+		closeRole();
+	}
+});
+
 // A refused register may not silently turn a managed input into ordinary conversation;
 // retry and off must reach their commands even while a subsequent registration is held.
 test("session-identity-fork-groups P40/P41/P43 panel commands bypass a pending admission without replay", async () => {
