@@ -20,12 +20,14 @@ type ConnectBotPiContext = PiExtensionContext & {
 	readonly model?: { readonly name?: string };
 };
 
-function sessionFactsOf(ctx: ConnectBotPiContext): SessionFacts {
+function sessionFactsOf(ctx: ConnectBotPiContext, managed = false): SessionFacts {
 	return {
 		agentType: "pi",
 		sessionId: ctx.sessionManager.getSessionId(),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
-		cwd: ctx.cwd,
+		// Pi may keep the saved session header's cwd in ctx after Resume.
+		// Managed proof must describe the process that the launcher owns.
+		cwd: managed ? process.cwd() : ctx.cwd,
 		model: ctx.model?.name,
 		sessionName: ctx.sessionManager.getSessionName(),
 	};
@@ -97,7 +99,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 					enable: (delivery, admission, priorRelease) => {
 						const ctx = observed.current();
 						command.enable(delivery, {
-							sessionFacts: sessionFactsOf(ctx),
+							sessionFacts: sessionFactsOf(ctx, admission !== undefined),
 							managedTimers,
 							canAcceptInput: () => ctx.isIdle() && !ctx.hasPendingMessages(),
 							launch: admission,
@@ -111,7 +113,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 				events: {
 					session_start: (state, delivery) => {
 						const ctx = observed.current();
-						const facts = sessionFactsOf(ctx);
+						const facts = sessionFactsOf(ctx, mode === "managed");
 						const transfer = transfers.get(launch.launchId);
 						transfers.delete(launch.launchId);
 						const priorRelease = state.registrations.ownerEntered(delivery, transfer);

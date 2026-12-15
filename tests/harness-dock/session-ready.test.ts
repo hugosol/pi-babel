@@ -76,7 +76,7 @@ async function startTerminal(root: RunRoot, cli: InstalledOmp | PiCli, args: rea
 		await stopDaemon?.();
 		throw error;
 	}
-	function observations(): Array<{ kind: string; session?: string; file?: string; pid: number; parentPid: number }> {
+	function observations(): Array<{ kind: string; session?: string; file?: string; cwd: string; sessionCwd?: string; pid: number; parentPid: number }> {
 		if (!existsSync(trace)) return [];
 		return readFileSync(trace, "utf8").split(/\r?\n/).slice(0, -1).map(line => JSON.parse(line));
 	}
@@ -134,6 +134,51 @@ function trackRuntime(pid: number) {
 		}
 	};
 }
+
+test("AH31 installed OMP keeps a selected cwd despite a live different header", async () => {
+	const root = createRunRoot("omp-resume-cwd");
+	const messages: PanelMessage[] = [];
+	const panel = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+		const event = await request.json() as PanelMessage;
+		messages.push(event);
+		return Response.json(event.kind === "register"
+			? { outcome: "registered", chatId: "omp-resume", token: crypto.randomUUID(), onlineCount: 1, historySaved: true }
+			: { outcome: "accepted" });
+	} });
+	try {
+		const omp = await resolveInstalledOmp();
+		const connectBot = deployConnectBot(root, "omp", panel.url.origin);
+		writeAgentSettings(root.agentDir, { "startup.setupWizard": false, "startup.checkUpdate": false, "composer.predictions": false });
+		const cwd = path.join(root.path, "old project");
+		mkdirSync(cwd);
+		const id = crypto.randomUUID();
+		const file = path.join(root.sessionDir, `${id}.jsonl`);
+		writeFileSync(file, JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd }) + "\n");
+		writeFileSync(path.join(root.captureDir, RELEASE), "release");
+		const run = await startTerminal(root, omp, [
+			"-e", connectBot, "--offline", "--no-lsp", "--no-title", `--cwd=${root.workDir}`, "--resume", file,
+		], { HERDR_BOT_LAUNCH_ID: "omp-cwd", HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
+		let confirmExit: (() => void) | undefined;
+		try {
+			const native = await run.until("resumed native session", () => run.observations().find(e => e.kind === "native-start-held"));
+			if (native.pid !== run.pid && process.platform === "win32") confirmExit = trackRuntime(native.pid);
+			expect(native).toMatchObject({ session: id, file, cwd: root.workDir, sessionCwd: root.workDir });
+			for (const kind of ["launch_identity", "launch_ready", "register"]) {
+				const message = await run.until(kind, () => messages.find(m => m.kind === kind));
+				expect(message).toMatchObject({ sessionId: id, data: { pid: native.pid, cwd: root.workDir, sessionFile: file } });
+			}
+		} finally {
+			const exit = await run.close().finally(confirmExit);
+			console.log(`OMP ${omp.version}: isolated resume process exited ${exit}`);
+			expect(exit).toBe(0);
+		}
+		expect(readSessionLog(root.sessionDir, file).entries.find(e => e.type === "session")).toMatchObject({ id, cwd });
+	} finally {
+		await panel.stop(true);
+		await awaitFixtureRelease(root.path, root.workDir, path.join(root.path, "daemon"), performance.now() + 10_000);
+		root.dispose();
+	}
+}, 42_000);
 
 // A later native hook stays pending: readiness invites an input attempt without waiting for bootstrap.
 test("AH16 AH18 AH30 installed OMP reports session ready while a later startup hook is pending", async () => {
@@ -216,7 +261,7 @@ test("AH16 AH18 AH30 installed OMP reports session ready while a later startup h
 // S2/S3, P18. Observe early native OSC idle while a previous session_start handler is
 // still held; a later handler then opens an actual native modal after ready. Neither OSC
 // nor the existence of a ready record guarantees admissibility at the next instant.
-test("AH16 AH18 AH30 installed Pi reports input initialization on first launch and native resume, not permanent input availability", async () => {
+test("AH16 AH18 AH30 AH31 installed Pi reports input initialization on first launch and native resume, not permanent input availability", async () => {
 	const cli = resolvePiCli();
 	const version = await piVersion(cli);
 	const { root, capture, selector } = startPiRun(cli, "pi-session-ready", { provider: "readiness-dock", model: "local" });

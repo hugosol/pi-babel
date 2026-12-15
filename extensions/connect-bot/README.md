@@ -57,6 +57,12 @@ persisted yet. `launchId` is only a correlation value, not proof of ownership. T
 must independently bind it to the live target in the selected host instance and validate the
 publishing process (`pid`, a number). Each event carries the same tuple; HTTP arrivals may reorder.
 
+For managed Resume, `cwd` is the new process directory, not necessarily the directory recorded
+in the native file. Pi can retain the recorded directory in its extension context. If OMP
+adopts that directory despite an explicit `--cwd`, the paired adapter restores the selected
+runtime directory before reporting readiness. It does not move the session or rewrite its
+header. If preparation fails, the session cannot claim managed admission.
+
 The App launcher's host binding is separate from these native observations. The launcher can read
 core's existing `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` inside its newly created terminal and
 publish that source through its own invocation-bound receipt. The panel must match the actual

@@ -41,6 +41,7 @@ export type {
 	OmpSdkSurface,
 	OmpSessionContext,
 } from "./native/extensibility/extensions/types";
+export { prepareResumeDirectory } from "./native/extensibility/extensions/resume-directory";
 export type { OmpUiContext } from "./native/extensibility/extensions/ui";
 export type { OmpAgentRef, OmpAgentRegistry } from "./native/registry/agent-registry";
 export type { OmpSessionEntry } from "./native/session/session-manager";
