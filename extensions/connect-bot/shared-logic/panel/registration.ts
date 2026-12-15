@@ -128,7 +128,7 @@ export class PanelRegistrations {
 			const { lease, acknowledged } = confirmed;
 			if (!(await Promise.race([acknowledged.promise, interrupted.promise]))) return false;
 			const validWhile = AbortSignal.any([validity, confirmed.connection.signal, lease.signal]);
-			return !waiting.aborted && !validWhile.aborted ? { validWhile } : false;
+			return !waiting.aborted && !validWhile.aborted ? { validWhile, businessAdmission: true } : false;
 		} finally { waiting.removeEventListener("abort", stop); }
 	}
 	#launch: { readonly ownerKey: string; readonly admission: LaunchAdmission } | undefined;

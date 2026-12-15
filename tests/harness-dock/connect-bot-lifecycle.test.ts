@@ -24,6 +24,7 @@ import { type CaptureServer, type CaptureServerOptions, type CapturedRequest, st
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { type RunRoot, createRunRoot } from "./run-root";
 import { ControlledSession, type RpcFrame } from "./session";
+import { awaitFixtureRelease } from "./fixture-release";
 
 
 let harness: InstalledOmp;
@@ -180,7 +181,9 @@ class PanelDouble {
 function materializeDeployment(label: string, endpoint: string): string {
 	const root = path.join(DEPLOYMENT_ROOT, label);
 	mkdirSync(root, { recursive: true });
-	for (const source of DEPLOYED_TREES) cpSync(path.join(REPO_ROOT, source), path.join(root, source), { recursive: true });
+	for (const source of DEPLOYED_TREES) cpSync(path.join(REPO_ROOT, source), path.join(root, source), {
+		recursive: true, filter: file => path.basename(file) !== ".runtime",
+	});
 	writeFileSync(
 		path.join(root, "extensions", "connect-bot", "config.yaml"),
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\n`,
@@ -215,13 +218,13 @@ function entrypoint(run: DockRun, mode: "auto" | "manual", extension: "connect-b
 }
 
 /** Starts one session over the run's own directories with the stated extension files. */
-function openSession(run: DockRun, extensions: readonly string[]): Promise<ControlledSession> {
+function openSession(run: DockRun, extensions: readonly string[], env: Record<string, string> = {}): Promise<ControlledSession> {
 	return ControlledSession.start({
 		harness,
 		runRoot: run.runRoot,
 		extensions: [PROVIDER_FIXTURE, ...extensions],
 		model: DOCK_MODEL_SELECTOR,
-		env: { [DOCK_CAPTURE_BASE_URL_ENV]: run.capture.baseUrl },
+		env: { ...env, [DOCK_CAPTURE_BASE_URL_ENV]: run.capture.baseUrl },
 	});
 }
 
@@ -397,11 +400,17 @@ describe("connect-bot's pending startup attempt does not disturb another consume
 	}, 300_000);
 });
 
-test("real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
+test("AH01 real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
 	const run = createRun("ordinary-panel-stopped");
+	const home = path.join(run.runRoot.path, "home");
+	const daemon = path.join(run.runRoot.path, "daemon");
+	mkdirSync(home);
 	let session: ControlledSession | undefined;
 	try {
-		session = await openSession(run, [entrypoint(run, "auto", "connect-bot")]);
+		session = await openSession(run, [entrypoint(run, "auto", "connect-bot")], {
+			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
+			OMP_DAEMON_DIR: daemon, OMP_DAEMON_IDLE_GRACE_MS: "0",
+		});
 		expect(await areaReaches(session, [CONNECT_BOT_LINE])).toBe(true);
 		expect((await session.prompt("ordinary before panel shutdown")).status).toBe("completed");
 		const file = await sessionFileOf(session);
@@ -418,9 +427,10 @@ test("real OMP ordinary dialogue continues in the same session after the panel s
 		expect(run.capture.requests()[before]?.raw).toContain("ordinary after the panel failure settled");
 		expect(await sessionFileOf(session)).toBe(file);
 		expect(notices(session).some(message => message.includes("Input refused:"))).toBe(false);
-		expect((await session.stop()).exitCode).toBe(0);
+		expect(await session.stop()).toMatchObject({ exitCode: 0, timedOut: false });
 	} finally {
 		await stopSession(session);
+		await awaitFixtureRelease(run.runRoot.path, run.runRoot.workDir, daemon, performance.now() + 10_000);
 		disposeRun(run);
 	}
 }, 30_000);

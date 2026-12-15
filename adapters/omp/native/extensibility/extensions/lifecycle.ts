@@ -116,6 +116,17 @@ export function observeSessionEvents(
 		}
 		handler(defineAdapterDelivery("session", {
 			inputScope: ctx.sessionManager,
+			...(event.kind === "session_start" && pi.sendUserMessage ? {
+				submitText(text: string) {
+					if (ctx.sessionManager.getSessionId() !== session.sessionId) return false;
+					// OMP's explicit followUp is a queue operation even when idle.
+					if (!ctx.isIdle) return false;
+					const idle = ctx.isIdle() && !ctx.hasPendingMessages?.();
+					void pi.sendUserMessage!(text, idle ? { attribution: "user" } : { attribution: "user", deliverAs: "followUp" }).catch(() =>
+						context.reportBindingDiagnostic("Native user input failed after submission"));
+					return true;
+				},
+			} : {}),
 			event,
 			// One start delivery is the session's own beginning in this process, and it is the one
 			// whose readings are the session's startup facts; every other delivery reports none —

@@ -28,7 +28,7 @@ import type {
 } from "../interface/session";
 import type { DeclaredValueSeam, OwnerCapabilityHandle, OwnerReference } from "../interface/state";
 import type { SubagentIntegration } from "../interface/subagent";
-import type { ExtensionImplementation, InputReadinessHandle } from "../interface/details/implementation";
+import type { ExtensionImplementation, InputReadinessHandle, InputSubmission } from "../interface/details/implementation";
 import type { ConfigurationViolation } from "../core/violations";
 
 /** A materialized tool bound to the implementation's one state and lifetime. */
@@ -62,6 +62,8 @@ export interface NoticeTransport {
 export interface SessionDelivery {
 	/** The native manager shared by this entry's bindings; not a session identifier or authority. */
 	readonly inputScope?: object;
+	/** Start delivery only. False means no native call was made. */
+	readonly submitText?: (text: string) => boolean;
 	/** The semantic event: which way the session axis moved, and why. */
 	readonly event: SessionEvent;
 	/**
@@ -838,5 +840,6 @@ export interface InitializationHandle {
 /** An unbound extension contributes nothing; the harness keeps running. */
 export type BindingResult =
 	| { readonly bound: true; readonly definition: ExtensionDefinition; readonly initialization: InitializationHandle;
-		readonly inputReadiness: InputReadinessHandle }
+		readonly inputReadiness: InputReadinessHandle;
+		submitText(sessionId: string, text: string): Promise<InputSubmission> }
 	| { readonly bound: false; readonly failures: readonly BindingFailure[] };
