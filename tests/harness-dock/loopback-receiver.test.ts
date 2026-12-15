@@ -26,7 +26,7 @@ function deploy(base: string, host: string, endpoint: string) {
 
 // S3/S4/S6: start the production extension, not a probe which calls submit on its behalf.
 // Verify literal and expanded user input at the provider and revoke via the actual command.
-test.each(["pi", "omp"] as const)("AH04 AH11 installed %s accepts one-shot local input only while connected", async host => {
+test.each(["pi", "omp"] as const)("AH04 AH11 AH12 installed %s accepts one-shot local input only while connected", async host => {
 	const root = createRunRoot("receiver-" + host);
 	const token = crypto.randomUUID();
 	const chatId = "receiver-chat";
@@ -46,7 +46,16 @@ test.each(["pi", "omp"] as const)("AH04 AH11 installed %s accepts one-shot local
 		return Response.json({ outcome: "accepted" });
 	} });
 	const reply = Promise.withResolvers<void>();
-	const capture = startCaptureServer({ dir: root.captureDir, respond: async () => { await reply.promise; return { replyText: "DONE" }; } });
+	const resumeTool = Promise.withResolvers<void>();
+	writeFileSync(join(root.workDir, "steer.txt"), "AH12-TOOL-RESULT");
+	const capture = startCaptureServer({ dir: root.captureDir, respond: async ({ index }) => {
+		await reply.promise;
+		if (index === 3) {
+			await resumeTool.promise;
+			return { toolCall: { name: "read", arguments: JSON.stringify({ path: "steer.txt" }) } };
+		}
+		return { replyText: "DONE" };
+	} });
 	let session: PiSession | ControlledSession | undefined;
 	try {
 		const skill = { name: "dock-review", args: "--review AH04", instructions: "AH04-EXTRA" };
@@ -96,6 +105,19 @@ test.each(["pi", "omp"] as const)("AH04 AH11 installed %s accepts one-shot local
 		for (const marker of ["AH04-SKILL-BODY", skill.args, skill.instructions]) {
 			expect(messages.filter(m => JSON.stringify(m.content).includes(marker)).map(m => m.role)).toEqual(["user"]);
 		}
+		// S3 -> S4: an accidental followUp would miss the next tool continuation.
+		expect(await send("AH12 start work")).toEqual({ status: "submitted" });
+		await until("held third round", () => capture.requests().length === 3);
+		const steer = "AH12 intervene";
+		expect(await deliver(data.inputPort, token, { ...target, input: steer, mode: "steer" })).toEqual({ status: "submitted" });
+		expect(capture.requests()).toHaveLength(3);
+		resumeTool.resolve();
+		await until("steered round completion", () => settled(3));
+		expect(capture.requests()).toHaveLength(4);
+		const continuation = capture.requests()[3]!;
+		expect(continuation.raw).toContain("AH12-TOOL-RESULT");
+		const next = continuation.json as { messages: { role: string; content: unknown }[] };
+		expect(next.messages.filter(m => JSON.stringify(m.content).includes(steer)).map(m => m.role)).toEqual(["user"]);
 		expect(capture.requests().some(r => r.raw.includes(token))).toBe(false);
 		expect(JSON.stringify(readSessionLog(root.sessionDir).entries).includes(token)).toBe(false);
 		if (session instanceof PiSession) await session.request({ type: "prompt", message: "/connect-bot off" });
@@ -103,9 +125,10 @@ test.each(["pi", "omp"] as const)("AH04 AH11 installed %s accepts one-shot local
 		await until("authenticated release", () => released);
 		const stale = await sealInput(token, { ...target, input: "STALE" });
 		await expect(stale.post(data.inputPort)).rejects.toThrow();
-		console.log(`AH04 ${host}: missing Skill refused, literal and user Skill consumed, rounds 1/2, listener revoked`);
+		console.log(`AH04 ${host}: missing Skill refused, literal and user Skill consumed, rounds 1/2, AH12 steer consumed before tool continuation, listener revoked`);
 	} finally {
 		reply.resolve();
+		resumeTool.resolve();
 		try {
 			if (session) {
 				const exit = await session.stop();

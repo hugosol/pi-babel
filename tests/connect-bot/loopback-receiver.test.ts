@@ -26,9 +26,11 @@ function fixture(setup?: (host: ReturnType<typeof ompDouble>) => void) {
 	host.startSession(ctx);
 	let token = "";
 	let revoked = false;
+	let transferred: (() => void) | undefined;
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const event = envelopeOf({ init });
 		events.push(event);
+		if (event.kind === "state") transferred?.();
 		if (revoked && event.kind === "heartbeat") {
 			return { ok: true, response: Response.json({ code: "invalid-chat-credentials" }, { status: 403 }) };
 		}
@@ -40,7 +42,17 @@ function fixture(setup?: (host: ReturnType<typeof ompDouble>) => void) {
 		host.run("connect-bot", args, ctx);
 		await notice;
 	}
-	return { host, ctx, events, calls, pending, command, revoke() { revoked = true; host.timers[0]!.callback(); }, async connect(secret: string) {
+	return { host, ctx, events, calls, pending, command, async transfer(sessionId: string, secret: string) {
+		token = secret;
+		const reported = Promise.withResolvers<void>();
+		transferred = reported.resolve;
+		host.switchSession(host.context({ sessionId, cwd: process.cwd(), idle: false }), "new");
+		await reported.promise;
+		const registration = events.filter(e => e.kind === "register").pop()!;
+		expect(registration.sessionId).toBe(sessionId);
+		const data = registration.data as { inputPort: number };
+		return data.inputPort;
+	}, revoke() { revoked = true; host.timers[0]!.callback(); }, async connect(secret: string) {
 		token = secret;
 		await command("");
 		const registrations = events.filter(e => e.kind === "register");
@@ -85,6 +97,57 @@ test("AH04 binds each one-shot request to its admission, exact target and explic
 		expect(await valid.result(await valid.post(port))).toMatchObject({ status: "rejected" });
 		expect(peer.calls).toEqual([{ text: "intervene", options: { attribution: "user", deliverAs: "steer" } }]);
 	} finally { peer.pending.resolve(); }
+});
+
+// P29: hold a real authenticated POST inside readiness. A later OK from the old
+// session must not submit it, even when the same native ID is current again.
+test.each(["switch", "A-B-A", "shutdown", "revoke"] as const)("AH12 %s while waiting invalidates old input but admits a fresh request", async boundary => {
+	const checking = Promise.withResolvers<void>();
+	const ready = Promise.withResolvers<boolean>();
+	const peer = fixture(host => {
+		const gate = defineImplementation({
+			create: () => ({}),
+			inputReadiness: { stage: "role", wait: () => { checking.resolve(); return ready.promise; } },
+		});
+		const definition = defineExtension({ id: "delivery-check", displayName: "Delivery check" });
+		expect(ompAdapter(definition, { implementation: gate })(host.api).bound).toBe(true);
+	});
+	let current = peer;
+	let sessionId = target.sessionId;
+	let port = await peer.connect("previous");
+	const stale = await sealInput("previous", { ...target, input: "old" });
+	const old = stale.post(port).then(stale.result, () => undefined);
+	try {
+		await checking.promise;
+		expect(peer.calls).toEqual([]);
+		if (boundary === "shutdown") {
+			peer.host.shutdown(peer.ctx);
+			current = fixture();
+			port = await current.connect("fresh");
+		} else if (boundary === "revoke") {
+			const notice = peer.host.nextNotification();
+			peer.revoke();
+			await notice;
+			port = await peer.connect("fresh");
+		} else {
+			for (const id of boundary === "switch" ? ["other"] : ["other", target.sessionId]) {
+				sessionId = id;
+				port = await peer.transfer(id, "fresh-" + id);
+			}
+		}
+		ready.resolve(true);
+		const result = await old;
+		if (result) expect(result.status).toBe("rejected");
+		expect((await stale.post(port)).status).toBe(403);
+		const token = boundary === "switch" || boundary === "A-B-A" ? "fresh-" + sessionId : "fresh";
+		expect(await deliver(port, token, { ...target, sessionId, input: "new" })).toEqual({ status: "submitted" });
+		if (current !== peer) expect(peer.calls).toEqual([]);
+		expect(current.calls).toEqual([{ text: "new", options: { attribution: "user", deliverAs: "followUp" } }]);
+	} finally {
+		ready.resolve(true);
+		peer.pending.resolve();
+		current.pending.resolve();
+	}
 });
 
 // A panel revocation can occur without /off, while an ordinary session is still
