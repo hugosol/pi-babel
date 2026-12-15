@@ -7,7 +7,8 @@ import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "../harness-dock/
 import { VIEWED_CAPTURE_BASE_URL_ENV } from "../harness-dock/fixtures/viewed-session/provider";
 import { resolveInstalledOmp } from "../harness-dock/installed-omp";
 import { createRunRoot } from "../harness-dock/run-root";
-import { ControlledSession } from "../harness-dock/session";
+import { buildSessionEnv } from "../harness-dock/env";
+import { ControlledSession, startSessionDaemon } from "../harness-dock/session";
 import { copyPstackPackage, runPstack } from "./setup-fixture";
 
 const suite = resolve(import.meta.dir, "../../pstack-suite");
@@ -103,7 +104,12 @@ test("pstack setup updates fresh native role resolution without affecting unrela
   const env = { HOME: run.agentDir, USERPROFILE: run.agentDir, OMP_DAEMON_DIR: daemonDir, [VIEWED_CAPTURE_BASE_URL_ENV]: capture.baseUrl };
   const processes: ControlledSession[] = [];
   const commands: unknown[] = [];
+  let stopDaemon: Awaited<ReturnType<typeof startSessionDaemon>>;
   try {
+    // All clients, including the standalone models command, use one owned service.
+    stopDaemon = await startSessionDaemon({ harness, runRoot: run }, buildSessionEnv(process.env, {
+      agentDir: run.agentDir, extra: { ...env, OMP_DAEMON_TCP: undefined, OMP_DAEMON_IDLE_GRACE_MS: "3000" },
+    }));
     const root = copyPstackPackage(cwd);
     const generated = join(root, "generated");
     const settings = join(root, "models.local.json");
@@ -163,8 +169,9 @@ test("pstack setup updates fresh native role resolution without affecting unrela
       expect(await session.stop()).toMatchObject({ exitCode: 0, timedOut: false });
     }
 
-    await checkControl("unrelated-baseline-native-task");
     const setup = await start(alpha, true);
+    // Releasing the unrelated client must not take the active setup session with it.
+    await checkControl("unrelated-baseline-native-task");
     expect(await setup.prompt("/skill:setup-pstack Propose explicit bindings without saving.")).toMatchObject({ status: "completed" });
     const setupRequests = capture.requests();
     expect(setupRequests[setupRequests.length - 1]?.raw).toContain("Do not save or generate anything without explicit confirmation.");
@@ -235,6 +242,7 @@ test("pstack setup updates fresh native role resolution without affecting unrela
       }
     } finally {
       capture.stop();
+      await stopDaemon?.();
       await awaitFixtureRelease(run.path, cwd, daemonDir, deadline);
       run.dispose();
     }
