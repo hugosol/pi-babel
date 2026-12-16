@@ -30,7 +30,9 @@ import type { SessionRoleTools, StartupDelivery } from "../../../../framework/in
 import { publishFeedback } from "../feedback";
 import { commandGate } from "./guard";
 import type { ManagedTimers } from "../managed-timer";
-import type { LaunchAdmission, PanelRegistrations, ReleaseResult } from "../panel/registration";
+import type { InputBinding } from "../panel/input";
+import type { LaunchReports } from "../panel/launch-reports";
+import type { PanelRegistrations, ReleaseResult } from "../panel/registration";
 import type { SessionFacts } from "../session/session";
 
 /** What this command needs from the harness assembly that assembled it. */
@@ -44,6 +46,7 @@ export interface ConnectBotHarness {
 	 */
 	readonly sessionFacts: () => SessionFacts;
 	readonly readSource: SessionCapability["forkSource"];
+	readonly input: () => InputBinding;
 	readonly roleTools: (sessionId: string) => SessionRoleTools | undefined;
 	/**
 	 * The managed timer surface of this invocation, as the harness provides it.
@@ -66,7 +69,7 @@ export interface ConnectBotActivationSession {
 	readonly sessionFacts: SessionFacts;
 	readonly managedTimers: ManagedTimers;
 	readonly canAcceptInput: CanAcceptInput;
-	readonly launch?: LaunchAdmission | undefined;
+	readonly launch?: LaunchReports | undefined;
 	readonly priorRelease?: Promise<ReleaseResult>;
 }
 
@@ -139,7 +142,7 @@ export function createConnectBotCommand(
 		const gate = admit(delivery);
 		if (!gate.allowed) return;
 		registrations.activate(
-			{ feedback: delivery.feedback, capability: delivery.capability, canAcceptInput: session.canAcceptInput, readSource: harness.readSource, roleTools: () => harness.roleTools(session.sessionFacts.sessionId), ...(session.launch ? { launch: session.launch } : {}) },
+			{ input: harness.input(), feedback: delivery.feedback, capability: delivery.capability, canAcceptInput: session.canAcceptInput, readSource: harness.readSource, roleTools: () => harness.roleTools(session.sessionFacts.sessionId), ...(session.launch ? { launch: session.launch } : {}) },
 			gate.ownerKey,
 			session.sessionFacts,
 			session.managedTimers,

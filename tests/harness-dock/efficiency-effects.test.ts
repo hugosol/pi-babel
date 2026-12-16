@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import * as path from "node:path";
 import { MODEL_COST_WIDGET_KEY } from "../../extensions/model-cost/harnesses/omp/widget";
 import type { HostEffect } from "./support/effect-instrument";
-import { writeAgentSettings, writeProviderOverride } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings, writeProviderOverride } from "./agent-config";
 import { REPO_ROOT } from "./baseline";
 import { type CaptureServer, type CaptureStep, type CapturedRequest, startCaptureServer } from "./capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV } from "./fixtures/extension-root/provider";
@@ -108,7 +108,7 @@ function delegatingStep(request: CapturedRequest): CaptureStep | undefined {
 				name: "task",
 				arguments: JSON.stringify({
 					context: "dock effect delegation",
-					tasks: [{ name: "dock-effect-child", agent: "task", task: CHILD_ASSIGNMENT, solutionSpace: "one fixed answer, nothing open" }],
+					tasks: [{ name: "dock-effect-child", agent: "dock-worker", task: CHILD_ASSIGNMENT, solutionSpace: "one fixed answer, nothing open" }],
 				}),
 			},
 		};
@@ -168,7 +168,8 @@ async function startRun(label: string, respond?: (request: CapturedRequest) => C
 	const home = isolateHome(runRoot);
 	// A run that delegates needs the host's own blocking delegation: an RPC host otherwise runs each
 	// spawn as a background job, and a case that prompts once has no second prompt to observe it with.
-	if (respond !== undefined) writeAgentSettings(runRoot.agentDir, { "async.enabled": false });
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 	const capture = startCaptureServer({
 		dir: runRoot.captureDir,
 		replyText: "dock effect reply",
@@ -185,6 +186,9 @@ async function startRun(label: string, respond?: (request: CapturedRequest) => C
 			harness,
 			runRoot,
 			extensions: [MODEL_COST_ENTRYPOINT],
+			// The controlled endpoint supplies all provider traffic. Do not let the
+			// native Codex updater write its own version cache during idle sampling.
+			extraArgs: ["--offline"],
 			model: MODEL_SELECTOR,
 			env: {
 				[DOCK_CAPTURE_BASE_URL_ENV]: capture.baseUrl,

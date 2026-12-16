@@ -1,13 +1,14 @@
-import { dlopen, ptr } from "bun:ffi";
+import { awaitFixtureRelease } from "../harness-dock/fixture-release";
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { startCaptureServer } from "../harness-dock/capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "../harness-dock/fixtures/extension-root/provider";
 import { VIEWED_CAPTURE_BASE_URL_ENV } from "../harness-dock/fixtures/viewed-session/provider";
 import { resolveInstalledOmp } from "../harness-dock/installed-omp";
 import { createRunRoot } from "../harness-dock/run-root";
-import { ControlledSession } from "../harness-dock/session";
+import { buildSessionEnv } from "../harness-dock/env";
+import { ControlledSession, startSessionDaemon } from "../harness-dock/session";
 import { copyPstackPackage, runPstack } from "./setup-fixture";
 
 const suite = resolve(import.meta.dir, "../../pstack-suite");
@@ -62,60 +63,6 @@ interface Completion {
 
 const ROLE_LIFECYCLE_TIMEOUT_MS = 180_000;
 
-async function awaitFixtureRelease(root: string, cwd: string, daemonDir: string, deadline: number): Promise<void> {
-  if (process.platform !== "win32") return;
-  const kernel = dlopen("kernel32.dll", {
-    CreateFileW: { args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"], returns: "u64" },
-    CloseHandle: { args: ["u64"], returns: "bool" },
-    GetLastError: { args: [], returns: "u32" },
-  });
-  const DELETE_ACCESS = 0x10000;
-  const SHARE_READ_WRITE_DELETE = 7;
-  const OPEN_EXISTING = 3;
-  const OPEN_DIRECTORY = 0x02000000;
-  const INVALID_HANDLE = 0xffff_ffff_ffff_ffffn;
-  const FILE_NOT_FOUND = 2;
-  const PATH_NOT_FOUND = 3;
-  const SHARING_VIOLATION = 32;
-  try {
-    // A detached OMP daemon can outlive the RPC clients. Its SQLite handle
-    // and inherited cwd are independent: a successful cwd probe says nothing
-    // about the database's delete sharing. Observe both before the single rm.
-    const database = join(daemonDir, "daemon.db");
-    const blocked: string[] = [];
-    async function awaitDeleteSharing(target: string, isDirectory: boolean, optional: boolean) {
-      const path = Buffer.from(`${target}\0`, "utf16le");
-      for (;;) {
-        const handle = kernel.symbols.CreateFileW(ptr(path), DELETE_ACCESS, SHARE_READ_WRITE_DELETE, null, OPEN_EXISTING, isDirectory ? OPEN_DIRECTORY : 0, null);
-        if (handle !== INVALID_HANDLE) {
-          if (!kernel.symbols.CloseHandle(handle)) throw new Error(`Could not close the delete-sharing probe handle for ${target}`);
-          break;
-        }
-        const error = kernel.symbols.GetLastError();
-        if (optional && (error === FILE_NOT_FOUND || error === PATH_NOT_FOUND)) break;
-        const remaining = deadline - performance.now();
-        if (error !== SHARING_VIOLATION || remaining <= 0) {
-          throw new Error(`OMP fixture path did not release delete sharing: ${target} (Windows error ${error})`);
-        }
-        if (blocked[blocked.length - 1] !== target) blocked.push(target);
-        // Windows exposes no notification for delete-sharing release on a path.
-        await Bun.sleep(Math.min(25, remaining));
-      }
-    }
-    for (const target of [database, `${database}-wal`, `${database}-shm`]) {
-      await awaitDeleteSharing(target, false, true);
-    }
-    await awaitDeleteSharing(cwd, true, false);
-    await awaitDeleteSharing(root, true, false);
-    for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-      await awaitDeleteSharing(join(entry.parentPath, entry.name), entry.isDirectory(), true);
-    }
-    if (blocked.length) console.log(JSON.stringify({ fixtureDeleteSharingReleased: blocked }));
-  } finally {
-    kernel.close();
-  }
-}
-
 // S1/S3 / P26–P28, P31–P32. A mismatched model, stale output, or a reviewer with
 // write built-ins is observable only after native task dispatch. The local
 // provider scripts a task and a child tool call; OMP performs both operations.
@@ -140,11 +87,11 @@ test("pstack setup updates fresh native role resolution without affecting unrela
       if (!last || last.role !== "user") return undefined;
       const text = JSON.stringify(last.content);
       for (const [prompt, { agent, assignment, tool, args }] of taskCases) {
-        if (text.includes(assignment)) {
+        if (text.includes(assignment) && !text.includes("<system-notice>")) {
           return tool ? { toolCall: { name: tool, arguments: JSON.stringify(args) } } : { replyText: assignment + " COMPLETE" };
         }
         const userText = Array.isArray(last.content) ? last.content[last.content.length - 1]?.text : last.content;
-        if (userText === prompt) {
+        if (typeof userText === "string" && userText.endsWith(prompt)) {
           return { toolCall: { name: "task", arguments: JSON.stringify({
             context: "Verify this explicit role dispatch.",
             tasks: [{ name: "Proof", agent, task: assignment, solutionSpace: "One explicit tool effect." }],
@@ -157,13 +104,18 @@ test("pstack setup updates fresh native role resolution without affecting unrela
   const env = { HOME: run.agentDir, USERPROFILE: run.agentDir, OMP_DAEMON_DIR: daemonDir, [VIEWED_CAPTURE_BASE_URL_ENV]: capture.baseUrl };
   const processes: ControlledSession[] = [];
   const commands: unknown[] = [];
+  let stopDaemon: Awaited<ReturnType<typeof startSessionDaemon>>;
   try {
+    // All clients, including the standalone models command, use one owned service.
+    stopDaemon = await startSessionDaemon({ harness, runRoot: run }, buildSessionEnv(process.env, {
+      agentDir: run.agentDir, extra: { ...env, OMP_DAEMON_TCP: undefined, OMP_DAEMON_IDLE_GRACE_MS: "3000" },
+    }));
     const root = copyPstackPackage(cwd);
     const generated = join(root, "generated");
     const settings = join(root, "models.local.json");
     const roleIndex = join(generated, "roles.local.json");
     const global = join(run.agentDir, "config.yml");
-    const globalBytes = `modelRoles:\n  default: ${alpha}\nasync:\n  enabled: false\n`;
+    const globalBytes = `modelRoles:\n  default: ${alpha}\ntask:\n  batch: true\n`;
     writeFileSync(global, globalBytes);
     mkdirSync(join(run.agentDir, "agents"));
     const controlPersona = join(run.agentDir, "agents", "other-suite-role.md");
@@ -190,16 +142,23 @@ test("pstack setup updates fresh native role resolution without affecting unrela
     }
     async function dispatch(session: ControlledSession, assignment: string, agent: string, tool?: string, args?: object) {
       const offset = capture.requests().length;
+      const before = session.frames().length;
       const prompt = `Dispatch explicit native task number ${taskCases.size + 1}.`;
       taskCases.set(prompt, { agent, assignment, tool, args });
       expect(await session.prompt(prompt)).toMatchObject({ agentInvoked: true, status: "completed" });
+      const result = session.frames().slice(before).find(frame => frame.type === "tool_execution_end" && frame.toolName === "task");
+      expect(result).toMatchObject({ isError: false });
+      // OMP runs non-blocking personas as background jobs. The parent
+      // prompt finishing does not mean that the worker has produced output.
+      await session.awaitFrame(frame => {
+        const message = frame.message;
+        return frame.type === "message_end" && message !== null && typeof message === "object" &&
+          "customType" in message && message.customType === "async-result" && session.frames().indexOf(frame) >= before;
+      }, "native task result");
       const turn = capture.requests().slice(offset);
       const children = turn.filter(({ json }) => (json as Completion).tools?.length &&
-        (json as Completion).messages.some(message => message.role === "user" && JSON.stringify(message.content).includes(assignment)));
+        JSON.stringify((json as Completion).messages.find(message => message.role === "user")?.content ?? "").includes(assignment));
       expect(children).toHaveLength(tool ? 2 : 1);
-      const taskResults = session.frames().filter(frame => frame.type === "tool_execution_end" && frame.toolName === "task");
-      const result = taskResults[taskResults.length - 1];
-      expect(result).toMatchObject({ isError: false });
       return { request: children[0]!.json as Completion, raw: children[0]!.raw, continuation: children[1]?.raw };
     }
     async function checkControl(assignment: string) {
@@ -210,8 +169,9 @@ test("pstack setup updates fresh native role resolution without affecting unrela
       expect(await session.stop()).toMatchObject({ exitCode: 0, timedOut: false });
     }
 
-    await checkControl("unrelated-baseline-native-task");
     const setup = await start(alpha, true);
+    // Releasing the unrelated client must not take the active setup session with it.
+    await checkControl("unrelated-baseline-native-task");
     expect(await setup.prompt("/skill:setup-pstack Propose explicit bindings without saving.")).toMatchObject({ status: "completed" });
     const setupRequests = capture.requests();
     expect(setupRequests[setupRequests.length - 1]?.raw).toContain("Do not save or generate anything without explicit confirmation.");
@@ -282,6 +242,7 @@ test("pstack setup updates fresh native role resolution without affecting unrela
       }
     } finally {
       capture.stop();
+      await stopDaemon?.();
       await awaitFixtureRelease(run.path, cwd, daemonDir, deadline);
       run.dispose();
     }

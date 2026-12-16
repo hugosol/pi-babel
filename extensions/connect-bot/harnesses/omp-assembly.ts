@@ -9,7 +9,8 @@
  * The native access the extension is allowed lives here and nowhere else — the session facts the
  * panel protocol needs (the real session id, the working directory, the model's display name and
  * the session's name, read from OMP's own extension context) and the managed timer the heartbeat
- * is scheduled on (`ctx.setInterval`, cancelled with `ctx.clearTimer`).
+ * is scheduled on (`ctx.setInterval`, cancelled with `ctx.clearTimer`). Managed Resume also
+ * restores the selected directory before reporting the initial session.
  *
  * The facts are why this assembly observes a registration and a session start: the framework's
  * port hands an injected command implementation harness-neutral facts only, and the owner key it
@@ -28,11 +29,12 @@
 import { type OmpExtensionApi, type OmpSessionContext, ompAdapter } from "../../../adapters/omp";
 import { type DirectedCommandImplementation } from "../../../framework/interface/command";
 import { defineImplementation } from "../../../framework/interface";
+import type { InputBinding } from "../shared-logic/panel/input";
 import { createConnectBotCommand, type ConnectBotActivation } from "../shared-logic/command/command";
 import { CONNECT_BOT } from "../definition";
 import type { ManagedTimers } from "../shared-logic/managed-timer";
 import type { InputReadinessHandle } from "../../../framework/interface";
-import { PanelRegistrations, type LaunchAdmission, type ReleaseResult } from "../shared-logic/panel/registration";
+import { PanelRegistrations, type ReleaseResult } from "../shared-logic/panel/registration";
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
 import { EXTENSION_REPOSITORY_ROOT, connectBotStartupMode } from "./startup-modes";
@@ -88,12 +90,13 @@ function managedTimersOf(ctx: ConnectBotSessionContext): ManagedTimers {
 }
 
 /** The facts one invocation's context reports, as the plain data shared logic consumes. */
-function sessionFactsOf(ctx: ConnectBotSessionContext): SessionFacts {
+function sessionFactsOf(ctx: ConnectBotSessionContext, resumed = false): SessionFacts {
 	return {
 		agentType: "omp",
 		sessionId: ctx.sessionManager.getSessionId(),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
-		cwd: ctx.cwd,
+		// The session_start context was captured before directory preparation.
+		cwd: resumed ? process.cwd() : ctx.cwd,
 		model: ctx.model?.name,
 		sessionName: ctx.sessionManager.getSessionName?.(),
 	};
@@ -202,15 +205,20 @@ function observeSessionContext(pi: OmpExtensionApi): {
  */
 export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: OmpExtensionApi) => void {
 	const bindConnectBot = (pi: OmpExtensionApi): void => {
-		const mode = connectBotStartupMode(entrypoint);
+		const launch = new LaunchReports();
+		const mode = connectBotStartupMode(entrypoint, launch.launchId);
 		if (mode === "skip") return;
+		const directory = mode === "managed" && process.argv.includes("--resume")
+			? process.argv.find(arg => arg.startsWith("--cwd="))?.slice(6) : undefined;
+		let directoryReady = !directory;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
+		let input: InputBinding;
 		const implementation = defineImplementation<{
 			readonly registrations: PanelRegistrations;
 			readonly launch: LaunchReports;
 			readonly command: DirectedCommandImplementation;
-			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchAdmission, priorRelease?: Promise<ReleaseResult>) => void;
+			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchReports, priorRelease?: Promise<ReleaseResult>) => void;
 		}>({
 			// The extension's own half: the business state is the panel registration lifecycle and the
 			// command implementation built around it. One registration lifecycle per binding, so the
@@ -219,11 +227,11 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			// has no effect of its own, so a refused binding leaves no resource of the extension's behind.
 			create: context => {
 				const registrations = new PanelRegistrations();
-				const launch = new LaunchReports();
 				const command = createConnectBotCommand(
 					{
 						sessionFacts: () => sessionFactsOf(observed.current()),
 						readSource: context.session.forkSource,
+						input: () => input,
 						roleTools: sessionId => readiness?.roleTools(sessionId),
 						managedTimers: () => managedTimersOf(observed.current()),
 					},
@@ -239,7 +247,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					enable: (delivery, admission, priorRelease) => {
 						const ctx = observed.current();
 						command.enable(delivery, {
-							sessionFacts: sessionFactsOf(ctx),
+							sessionFacts: sessionFactsOf(ctx, !!admission && !!directory),
 							managedTimers: managedTimersOf(ctx),
 							canAcceptInput: () => ctx.isIdle?.(),
 							launch: admission,
@@ -254,12 +262,13 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 					events: {
 						session_start: (state, delivery) => {
 							const ctx = observed.current();
-							const facts = sessionFactsOf(ctx);
+							if (!directoryReady) return;
+							const facts = sessionFactsOf(ctx, !!directory);
 							const priorRelease = state.registrations.ownerEntered(delivery);
 							if (priorRelease) state.enable(delivery, undefined, priorRelease);
 							state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
 							if (mode === "managed") {
-								const admission = state.launch.takeAdmission();
+								const admission = state.launch.admission;
 								if (admission) state.enable(delivery, admission);
 							}
 						},
@@ -289,7 +298,7 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			// start, when this mode's policy states an enabling effective choice. It hands the
 			// intent to the same activation the command runs.
 			startup: (state, delivery) => {
-				if (mode === "normal") state.enable(delivery, state.launch.takeAdmission());
+				if (mode === "normal") state.enable(delivery, state.launch.admission);
 			},
 		});
 		const binding = ompAdapter(CONNECT_BOT, {
@@ -297,12 +306,16 @@ export function connectBotOmp(startupPolicy: string, entrypoint?: string): (pi: 
 			// repository this assembly's own module lives in, so the extension's declared
 			// `extensions/connect-bot/config.yaml` is read wherever the process was started.
 			configBaseDir: EXTENSION_REPOSITORY_ROOT,
+			...(directory ? { resumeDirectory: { cwd: directory, ready() { directoryReady = true; } } } : {}),
 			// The policy document this mode's entrypoint selected. The framework reads only this
 			// extension's block and applies its choice at the process's first owner session start.
 			...(mode === "normal" ? { startupPolicy } : {}),
 			implementation,
 		})(observed.api);
-		if (binding.bound) readiness = binding.inputReadiness;
+		if (binding.bound) {
+			readiness = binding.inputReadiness;
+			input = binding;
+		}
 	};
 
 	return bindConnectBot;

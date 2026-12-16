@@ -243,10 +243,10 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 		// the protocol answers it, with each beat carrying the state the session holds.
 		expect(panel.requests.map(request => request.kind)).toEqual(kindsOf(report));
 		expect(envelopesOf(report).slice(1)).toEqual([
-			{ chatId: "budget-chat", kind: "state", data: { value: "idle" } },
-			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle" } },
-			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle" } },
-			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle" } },
+			{ chatId: "budget-chat", kind: "state", data: { value: "idle", roundSequence: 0 } },
+			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
 			{ chatId: "budget-chat", kind: "unregister" },
 		]);
 		expect(ofKind(report, "register")[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, chatId: "budget-chat", historySaved: true });
@@ -420,15 +420,15 @@ describe("the protocol the actual herdr-bot panel receives is the frozen one (P2
 					sessionId: "budget-interop",
 					kind: "register",
 					data: {
-						cwd: "E:/work/interop", agentType: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false,
+						cwd: "E:/work/interop", agentType: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false, inputPort: expect.any(Number),
 						forkSources: [{ kind: "root", sessionId: "budget-interop" }],
 					},
 				},
-				{ chatId, kind: "state", data: { value: "idle" } },
-				{ chatId, kind: "heartbeat", data: { value: "idle" } },
-				{ chatId, kind: "heartbeat", data: { value: "idle" } },
-				{ chatId, kind: "state", data: { value: "working" } },
-				{ chatId, kind: "state", data: { value: "awaiting-input" } },
+				{ chatId, kind: "state", data: { value: "idle", roundSequence: 0 } },
+				{ chatId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+				{ chatId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+				{ chatId, kind: "state", data: { value: "working", roundSequence: 1 } },
+				{ chatId, kind: "state", data: { value: "awaiting-input", roundSequence: 1 } },
 				{ chatId, kind: "unregister" },
 			]);
 

@@ -4,10 +4,11 @@ import { piAdapter, type PiExtensionApi, type PiExtensionContext } from "../../.
 import { defineImplementation } from "../../../framework/interface";
 import type { DirectedCommandImplementation } from "../../../framework/interface/command";
 import { CONNECT_BOT } from "../definition";
+import type { InputBinding } from "../shared-logic/panel/input";
 import { createConnectBotCommand, type ConnectBotActivation } from "../shared-logic/command/command";
 import type { ManagedTimers } from "../shared-logic/managed-timer";
 import type { InputReadinessHandle } from "../../../framework/interface";
-import { PanelRegistrations, type LaunchAdmission, type ReleaseResult } from "../shared-logic/panel/registration";
+import { PanelRegistrations, type RegistrationTransfer, type ReleaseResult } from "../shared-logic/panel/registration";
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
 import { EXTENSION_REPOSITORY_ROOT, connectBotStartupMode } from "./startup-modes";
@@ -19,12 +20,14 @@ type ConnectBotPiContext = PiExtensionContext & {
 	readonly model?: { readonly name?: string };
 };
 
-function sessionFactsOf(ctx: ConnectBotPiContext): SessionFacts {
+function sessionFactsOf(ctx: ConnectBotPiContext, managed = false): SessionFacts {
 	return {
 		agentType: "pi",
 		sessionId: ctx.sessionManager.getSessionId(),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
-		cwd: ctx.cwd,
+		// Pi may keep the saved session header's cwd in ctx after Resume.
+		// Managed proof must describe the process that the launcher owns.
+		cwd: managed ? process.cwd() : ctx.cwd,
 		model: ctx.model?.name,
 		sessionName: ctx.sessionManager.getSessionName(),
 	};
@@ -55,15 +58,19 @@ function observeSessionContext(pi: PiExtensionApi) {
 // A replacement Pi binding inherits activation intent and the previous release barrier,
 // never authority for the new native session.
 const TRANSFER: unique symbol = Symbol.for("pi-pidgin.connect-bot.pi-transfer");
-const processScope = globalThis as typeof globalThis & { [TRANSFER]?: PanelRegistrations };
+type Transfers = Map<string | undefined, RegistrationTransfer>;
+const processScope = globalThis as typeof globalThis & { [TRANSFER]?: Transfers };
+const transfers = processScope[TRANSFER] ??= new Map();
 
 /** Both discovery modes share this assembly; only their startup policy differs. */
 export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: PiExtensionApi) => void {
 	return pi => {
-		const mode = connectBotStartupMode(entrypoint);
+		const launch = new LaunchReports();
+		const mode = connectBotStartupMode(entrypoint, launch.launchId);
 		if (mode === "skip") return;
 		const observed = observeSessionContext(pi);
 		let readiness: InputReadinessHandle | undefined;
+		let input: InputBinding;
 		const managedTimers: ManagedTimers = {
 			every: (intervalMs, callback) => {
 				const timer = setInterval(callback, intervalMs).unref();
@@ -74,15 +81,14 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 			readonly registrations: PanelRegistrations;
 			readonly launch: LaunchReports;
 			readonly command: DirectedCommandImplementation;
-			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchAdmission, priorRelease?: Promise<ReleaseResult>) => void;
+			readonly enable: (delivery: ConnectBotActivation, admission?: LaunchReports, priorRelease?: Promise<ReleaseResult>) => void;
 		}>({
 			create: context => {
-				const registrations = processScope[TRANSFER] ?? new PanelRegistrations();
-				delete processScope[TRANSFER];
-				const launch = new LaunchReports();
+				const registrations = new PanelRegistrations();
 				const command = createConnectBotCommand({
 					sessionFacts: () => sessionFactsOf(observed.current()),
 					readSource: context.session.forkSource,
+					input: () => input,
 					roleTools: sessionId => readiness?.roleTools(sessionId),
 					managedTimers: () => managedTimers,
 				}, registrations);
@@ -93,7 +99,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 					enable: (delivery, admission, priorRelease) => {
 						const ctx = observed.current();
 						command.enable(delivery, {
-							sessionFacts: sessionFactsOf(ctx),
+							sessionFacts: sessionFactsOf(ctx, admission !== undefined),
 							managedTimers,
 							canAcceptInput: () => ctx.isIdle() && !ctx.hasPendingMessages(),
 							launch: admission,
@@ -107,13 +113,14 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 				events: {
 					session_start: (state, delivery) => {
 						const ctx = observed.current();
-						const facts = sessionFactsOf(ctx);
-						if (processScope[TRANSFER] === state.registrations) delete processScope[TRANSFER];
-						const priorRelease = state.registrations.ownerEntered(delivery);
+						const facts = sessionFactsOf(ctx, mode === "managed");
+						const transfer = transfers.get(launch.launchId);
+						transfers.delete(launch.launchId);
+						const priorRelease = state.registrations.ownerEntered(delivery, transfer);
 						if (priorRelease) state.enable(delivery, undefined, priorRelease);
 						state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
 						if (mode === "managed") {
-							const admission = state.launch.takeAdmission();
+							const admission = state.launch.admission;
 							if (admission) state.enable(delivery, admission);
 						}
 					},
@@ -121,7 +128,8 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 					session_end: (state, delivery) => {
 						state.launch.ended(delivery);
 						state.registrations.ownerEnded(delivery);
-						if (state.registrations.transferring) processScope[TRANSFER] = state.registrations;
+						const transfer = state.registrations.takeTransfer();
+						if (transfer) transfers.set(launch.launchId, transfer);
 					},
 					round_start: (state, delivery) => state.registrations.roundEdge(delivery.owner, "round_start"),
 					round_end: (state, delivery) => state.registrations.roundEdge(delivery.owner, "round_end"),
@@ -140,7 +148,7 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 				},
 			},
 			startup: (state, delivery) => {
-				if (mode === "normal") state.enable(delivery, state.launch.takeAdmission());
+				if (mode === "normal") state.enable(delivery, state.launch.admission);
 			},
 
 		});
@@ -150,6 +158,9 @@ export function connectBotPi(startupPolicy: string, entrypoint?: string): (pi: P
 			...(mode === "normal" ? { startupPolicy } : {}),
 			implementation,
 		})(observed.api);
-		if (binding.bound) readiness = binding.inputReadiness;
+		if (binding.bound) {
+			readiness = binding.inputReadiness;
+			input = binding;
+		}
 	};
 }

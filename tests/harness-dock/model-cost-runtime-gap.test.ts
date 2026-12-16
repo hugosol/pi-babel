@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { writeAgentSettings, writeProviderOverride } from "./agent-config";
+import { writeBlockingAgent, writeAgentSettings, writeProviderOverride } from "./agent-config";
 import { REPO_ROOT } from "./baseline";
 import { type CaptureServer, type CaptureStep, type CapturedRequest, startCaptureServer } from "./capture-server";
 import { DOCK_CAPTURE_BASE_URL_ENV } from "./fixtures/extension-root/provider";
@@ -116,7 +116,7 @@ function delegationStep(name: string, assignment: string): CaptureStep {
 			name: "task",
 			arguments: JSON.stringify({
 				context: "dock runtime gap delegation context",
-				tasks: [{ name, agent: "task", task: assignment, solutionSpace: "one fixed answer, nothing open" }],
+				tasks: [{ name, agent: "dock-worker", task: assignment, solutionSpace: "one fixed answer, nothing open" }],
 			}),
 		},
 	};
@@ -224,7 +224,8 @@ async function startRun(
 	writeProviderOverride(runRoot.agentDir, DEEPSEEK_PROVIDER, { baseUrl: capture.baseUrl, apiKey: DOCK_CREDENTIAL });
 	// A blocking delegation is what this case needs: the child's own Round then runs in this process
 	// beside its parent's, which is what a real host measures and what the process's death interrupts.
-	writeAgentSettings(runRoot.agentDir, { "async.enabled": false });
+	writeBlockingAgent(runRoot.agentDir);
+	writeAgentSettings(runRoot.agentDir, { "task.batch": true, "task.maxRecursionDepth": 2, "task.enableEffort": true });
 	const session = await ControlledSession.start({
 		harness,
 		runRoot,

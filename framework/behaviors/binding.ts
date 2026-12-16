@@ -563,7 +563,7 @@ export function bindExtension(
 			// binding: see `session-events.ts` for the order and the isolation. What it returns is
 			// this start's effective startup intent, when it was the process's startup moment.
 			const nativeScope = nativeSessionScope(session.inputScope ?? port);
-			if (checksReadiness && session.event.kind === "session_start" && session.owner.kind === "owner" && session.owner.key !== readyOwnerKey) {
+			if ((checksReadiness || session.submitText) && session.event.kind === "session_start" && session.owner.kind === "owner" && session.owner.key !== readyOwnerKey) {
 				readyEntry?.leave();
 				const owner = session.owner;
 				readyOwnerKey = owner.key;
@@ -571,6 +571,8 @@ export function bindExtension(
 					initialize: () => waitForInitialization(implementation, owner.key),
 					retry: () => retryInitialization(definition.id, implementation, owner.key, port.reportDiagnostic, true),
 					roleTools: tools.length > 0 && implementation.inputReadiness?.stage === "role",
+					...(session.submitText ? { submitText: session.submitText } : {}),
+					...(session.prepareSkill ? { prepareSkill: session.prepareSkill } : {}),
 					...(implementation.inputReadiness ? { check: implementation.inputReadiness } : {}),
 				});
 			}
@@ -835,7 +837,13 @@ export function bindExtension(
 	return { bound: true, definition, initialization: {
 		wait: ownerKey => waitForInitialization(implementation, ownerKey),
 		retry: ownerKey => retryInitialization(definition.id, implementation, ownerKey, port.reportDiagnostic),
-	}, inputReadiness: {
+	}, submitText: (sessionId, text, mode, signal) => readyEntry
+		? readyEntry.readiness.submit(readyEntry.participant, sessionId, text, mode, signal)
+		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
+	submitSkill: (sessionId, skill, signal) => readyEntry
+		? readyEntry.readiness.submit(readyEntry.participant, sessionId, skill, undefined, signal)
+		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
+	inputReadiness: {
 		retry: () => readyEntry?.readiness.retry(),
 		close: () => readyEntry?.readiness.close(),
 		roleTools: sessionId => readyEntry?.readiness.roleTools(sessionId),

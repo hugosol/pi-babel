@@ -180,7 +180,9 @@ class PanelDouble {
 function materializeDeployment(label: string, endpoint: string): string {
 	const root = path.join(DEPLOYMENT_ROOT, label);
 	mkdirSync(root, { recursive: true });
-	for (const source of DEPLOYED_TREES) cpSync(path.join(REPO_ROOT, source), path.join(root, source), { recursive: true });
+	for (const source of DEPLOYED_TREES) cpSync(path.join(REPO_ROOT, source), path.join(root, source), {
+		recursive: true, filter: file => path.basename(file) !== ".runtime",
+	});
 	writeFileSync(
 		path.join(root, "extensions", "connect-bot", "config.yaml"),
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\n`,
@@ -215,13 +217,13 @@ function entrypoint(run: DockRun, mode: "auto" | "manual", extension: "connect-b
 }
 
 /** Starts one session over the run's own directories with the stated extension files. */
-function openSession(run: DockRun, extensions: readonly string[]): Promise<ControlledSession> {
+function openSession(run: DockRun, extensions: readonly string[], env: Record<string, string> = {}): Promise<ControlledSession> {
 	return ControlledSession.start({
 		harness,
 		runRoot: run.runRoot,
 		extensions: [PROVIDER_FIXTURE, ...extensions],
 		model: DOCK_MODEL_SELECTOR,
-		env: { [DOCK_CAPTURE_BASE_URL_ENV]: run.capture.baseUrl },
+		env: { ...env, [DOCK_CAPTURE_BASE_URL_ENV]: run.capture.baseUrl },
 	});
 }
 
@@ -397,11 +399,15 @@ describe("connect-bot's pending startup attempt does not disturb another consume
 	}, 300_000);
 });
 
-test("real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
+test("AH01 AH36 real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
 	const run = createRun("ordinary-panel-stopped");
+	const home = path.join(run.runRoot.path, "home");
+	mkdirSync(home);
 	let session: ControlledSession | undefined;
 	try {
-		session = await openSession(run, [entrypoint(run, "auto", "connect-bot")]);
+		session = await openSession(run, [entrypoint(run, "auto", "connect-bot")], {
+			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
+		});
 		expect(await areaReaches(session, [CONNECT_BOT_LINE])).toBe(true);
 		expect((await session.prompt("ordinary before panel shutdown")).status).toBe("completed");
 		const file = await sessionFileOf(session);
@@ -418,7 +424,7 @@ test("real OMP ordinary dialogue continues in the same session after the panel s
 		expect(run.capture.requests()[before]?.raw).toContain("ordinary after the panel failure settled");
 		expect(await sessionFileOf(session)).toBe(file);
 		expect(notices(session).some(message => message.includes("Input refused:"))).toBe(false);
-		expect((await session.stop()).exitCode).toBe(0);
+		expect(await session.stop()).toMatchObject({ exitCode: 0, timedOut: false });
 	} finally {
 		await stopSession(session);
 		disposeRun(run);
@@ -426,7 +432,7 @@ test("real OMP ordinary dialogue continues in the same session after the panel s
 }, 30_000);
 
 describe("navigation and an owner boundary never apply the startup again (P21, P25)", () => {
-	test("new, branch, and switch release the previous admission and register each native identity", async () => {
+	test("AH34 new, branch, and switch release the previous admission and register each native identity", async () => {
 		const run = createRun("connect-bot-navigation");
 		let session: ControlledSession | undefined;
 		try {

@@ -1,11 +1,13 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "../../harness-dock/baseline";
 import { createRunRoot, type RunRoot } from "../../harness-dock/run-root";
 import { admittedFixtureChat, setNativeRegistrationFile } from "./native-chat-fixture";
 
 export interface WorkflowBackendFixture {
 	readonly endpoint: string;
+	readonly receiveInput: import("node:http").RequestListener;
 	readonly root: RunRoot;
 	readonly output: string[];
 	chatId(nativeId: string): string;
@@ -24,6 +26,8 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	const binary = join(target, "debug/examples", process.platform === "win32" ? "safe_shutdown_shell.exe" : "safe_shutdown_shell");
 	const fixture = join(target, "debug", process.platform === "win32" ? "herdr-fixture.exe" : "herdr-fixture");
 	for (const file of [binary, fixture]) if (!existsSync(file)) throw new Error(`Real backend interop requires ${file}; set HERDR_BOT_REPO and build safe_shutdown_shell plus herdr-fixture in that checkout.`);
+	// Use the paired Herdr fixture's authenticated input peer, not terminal prompt emulation.
+	const { launchReceiver } = await import(pathToFileURL(join(source, "frontend/browser-tests/support/launchReceiver.ts")).href);
 	const root = createRunRoot("workflow-backend");
 	const cli = join(root.path, basename(fixture));
 	copyFileSync(fixture, cli);
@@ -34,7 +38,18 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	writeFileSync(join(root.path, "options.toml"), catalog.replace(/^entrypoint = .*$/gm, `entrypoint = '${join(REPO_ROOT, "entrypoints/omp-auto/node-chat.ts")}'`));
 	const tomlPath = (value: string) => JSON.stringify(value.replace(/\\/g, "/"));
 	const config = join(root.path, "herdr-bot.toml");
+	const node = Bun.which("node");
+	if (!node) throw new Error("Node.js is required for the isolated chief");
+	const peer = join(root.path, "pi-durable/dist/cli.mjs");
+	mkdirSync(join(root.path, "pi-durable/dist"), { recursive: true });
+	copyFileSync(join(import.meta.dir, "refusing-chief.mjs"), peer);
+	writeFileSync(join(root.path, "auth.json"), "{}");
 	writeFileSync(config, [
+		`core.roots.project = ${tomlPath(root.path)}`,
+		`core.chat.pi-durable.node = ${tomlPath(node)}`,
+		`core.chat.pi-durable.auth_file = ${tomlPath(join(root.path, "auth.json"))}`,
+		`core.chat.pi-durable.data_directory = ${tomlPath(join(root.path, "durable"))}`,
+		`core.chat.pi-durable.native_workflow = { module = ${tomlPath(peer)} }`,
 		"[core.server]", 'listen_addr = "127.0.0.1:0"',
 		"[core.herdr]", `workspace_name = '${basename(root.path)}'`, `executable = ${tomlPath(cli)}`,
 		"[tasks]", `metadata_file = ${tomlPath(join(root.path, "options.toml"))}`, `storage_file = ${tomlPath(join(root.path, "tasks.json"))}`,
@@ -82,7 +97,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 		}, body: JSON.stringify({ ...body, chatId }) });
 	}
 	return {
-		endpoint, root, output, agentResponse,
+		endpoint, root, output, agentResponse, receiveInput: launchReceiver(root.path),
 		chatId(nativeId: string) { return admission(nativeId).chatId; },
 		async agentPost(route: string, nativeId: string, body: Record<string, unknown> = {}) {
 			const response = await agentResponse(route, nativeId, body);

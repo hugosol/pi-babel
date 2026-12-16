@@ -17,6 +17,7 @@ import type { ExtensionAssembly } from "../../framework/interface/details/implem
 import type { ExtensionDefinition } from "../../framework/interface/details/definition";
 import type { BindingResult } from "../../framework/runtime/port";
 import type { OmpExtensionApi } from "./native/extensibility/extensions/types";
+import { prepareResumeDirectory } from "./native/extensibility/extensions/resume-directory";
 import { createOmpPort } from "./port";
 import { createProviderFacts } from "./native/config/model-registry";
 
@@ -80,9 +81,15 @@ export type OmpExtensionFactory = (pi: OmpExtensionApi) => BindingResult;
  * host's, so their plain queries are created once per assembly and each binding reports the
  * contexts its own deliveries came from.
  */
-export function ompAdapter(definition: ExtensionDefinition, options: ExtensionAssembly = {}): OmpExtensionFactory {
+export function ompAdapter(
+	definition: ExtensionDefinition,
+	options: ExtensionAssembly & { readonly resumeDirectory?: { readonly cwd: string; ready(): void } } = {},
+): OmpExtensionFactory {
 	const binding = createAssemblyBinding(definition, options, "in-process");
 	const providerFacts = createProviderFacts();
-	return (pi: OmpExtensionApi): BindingResult =>
-		binding.bind(createOmpPort(pi, definition, { providerFacts }));
+	return (pi: OmpExtensionApi): BindingResult => {
+		const resume = options.resumeDirectory;
+		if (resume) prepareResumeDirectory(pi, resume.cwd, resume.ready);
+		return binding.bind(createOmpPort(pi, definition, { providerFacts }));
+	};
 }

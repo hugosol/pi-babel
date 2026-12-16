@@ -132,7 +132,7 @@ describe("native Pi registration facts", () => {
 			expect(envelopeOf(requests[0]!)).toEqual({
 				sessionId: "pi-native-registration",
 				kind: "register",
-				data: { cwd: "E:/work/pi-native", agentType: "pi", sessionName: "omp", model: "omp", pid: process.pid, business: false, forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
+				data: { cwd: "E:/work/pi-native", agentType: "pi", sessionName: "omp", model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
 			});
 		} finally {
 			await command.handler("off", ctx);
@@ -166,12 +166,13 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "arm-1",
 			kind: "register",
-			data: { cwd: "E:/work/alpha", agentType: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
+			data: { cwd: "E:/work/alpha", agentType: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
 		});
 
 		// The receipt's online count is what the operator is told, and the area shows the marker.
 		expect(double.notifications).toEqual(["已接入 herdr-bot 面板（当前 3 个在线会话）"]);
 		expect(double.widgets).toEqual([
+			{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT },
 			{ key: MARKER_AREA_KEY, lines: [MARKER_TEXT], placement: MARKER_AREA_PLACEMENT },
 		]);
 		// This session has no persistence: the declared value lives in the owner cell alone.
@@ -192,7 +193,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 
 		const envelope = JSON.parse(requests[0]?.init.body ?? "") as Record<string, unknown>;
 		expect(Object.keys(envelope).sort()).toEqual(["data", "kind", "sessionId"]);
-		expect(envelope.data).toEqual({ cwd: "E:/work/empty", agentType: "omp", pid: process.pid, business: false, forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
+		expect(envelope.data).toEqual({ cwd: "E:/work/empty", agentType: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
 	});
 });
 
@@ -313,7 +314,7 @@ describe("a session that never armed does nothing at all (E5)", () => {
 
 		expect(requests).toEqual([]);
 		expect(double.appended).toEqual([]);
-		expect(double.widgets).toEqual([]);
+		expect(double.widgets).toEqual([{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT }]);
 		expect(double.notifications).toEqual([]);
 		expect(botSessions.get(ownerKey("never-armed-off"))).toBeUndefined();
 	});
@@ -350,8 +351,10 @@ describe("running connect while connected keeps the current admission", () => {
 		double.run("connect-bot", "", ctx);
 		expect(double.notifications).toEqual(["已接入 herdr-bot 面板（当前 3 个在线会话）"]);
 		// No write of the repeat ever takes the marker line out of the area.
-		expect(double.widgets.length).toBeGreaterThanOrEqual(1);
-		expect(double.widgets.every(write => write.lines?.join("") === MARKER_TEXT)).toBe(true);
+		expect(double.widgets).toEqual([
+			{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT },
+			{ key: MARKER_AREA_KEY, lines: [MARKER_TEXT], placement: MARKER_AREA_PLACEMENT },
+		]);
 		// `enabled` lives in memory: a repeat writes no session entry, and it starts no second
 		// timer — the one heartbeat the first arm scheduled is the one the repeat keeps.
 		expect(double.appended).toEqual([]);
@@ -380,7 +383,7 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 		expect(attempts.length).toBe(1);
 		expect(double.notifications).toEqual([ARM_FAILED]);
 		// Nothing was armed: no marker, no session entry, no record for the owner.
-		expect(double.widgets).toEqual([]);
+		expect(double.widgets).toEqual([{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT }]);
 		expect(double.appended).toEqual([]);
 		expect(botSessions.get(ownerKey(sessionId))).toBeUndefined();
 

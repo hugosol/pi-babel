@@ -3,25 +3,29 @@ import { createServer } from "node:http";
 import type { Socket } from "node:net";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { watch } from "node:fs";
+import { once } from "node:events";
 import { workflowBackend } from "../workflow-chat/support/backend";
 import { roleContractDock, type RoleContractDock } from "../workflow-chat/support/role-contract-dock";
 import { nativeRegistrationFile, setNativeRegistrationFile } from "../workflow-chat/support/native-chat-fixture";
 
 // S2/S3: installed native tools, actual backend/storage, controlled external
-// Herdr and provider. P22 oracle: storage failure has no report/notification;
+// Herdr, refusing durable chief and provider. P22 oracle: storage failure has no report/notification;
 // definite notification failure preserves the saved fact; losing the response
 // AFTER backend commit cannot prove absence or rollback. No internal mock is used.
 const body = { background: "Private summary requested; publishing forbidden.", execution: "Brief Bot / actual independent Chat",
 	result: "blocked", summary: "Draft exists; publication permission missing.", deliverables: ["C:/owned/draft.md"], pendingDecisions: ["Does the draft meet requirements?"] };
-for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distinguishes save failure notification failure and post-commit response loss`, async () => {
+for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend distinguishes save failure notification failure and post-commit response loss`, async () => {
 	const backend = await workflowBackend();
 	let dock: RoleContractDock | undefined;
+	let chief: { chatId: string; runId: string } | undefined;
 	let pending: Promise<void> | undefined;
 	const sockets = new Set<Socket>();
 	let drop = false;
 	const wire: unknown[] = [];
 	const proxy = createServer(async (request, response) => {
 		try {
+			if (request.url === "/input") return await backend.receiveInput(request, response);
 			if (request.method !== "POST" || request.url !== "/api/chief/reports") { response.writeHead(404).end(); return; }
 			const chunks: Buffer[] = [];
 			for await (const chunk of request) chunks.push(Buffer.from(chunk));
@@ -47,8 +51,8 @@ for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distin
 		const nativeId = data.sessionId;
 		await backend.post("/api/zones", { id: "owned", path: dock.root.workDir });
 		const tasks: Record<string, string> = {};
-		for (const [name, taskType, agent] of [["chief", "chief", "omp"], ["sender", "normal", host]]) {
-			const result = await backend.post("/api/tasks", { name, taskType, agent, chatName: "{chat.no}", model: "default", prompt: "" });
+		for (const [name, taskType, agent] of [["chief", "chief", "pi-durable"], ["sender", "normal", host]]) {
+			const result = await backend.post("/api/tasks", { name, taskType, agent, chatName: "{chat.no}", ...(agent === "pi-durable" ? { model: "gpt-6.2-sol", thinking: "high" } : { model: "default" }), prompt: "" });
 			tasks[name!] = result.tasks.find((task: { name: string }) => task.name === name).id;
 		}
 		async function terminal(id: string) {
@@ -61,20 +65,30 @@ for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distin
 			}
 			throw new Error("Owned Chat did not finish startup");
 		}
-		backend.behavior("fault-chief", dock.root.workDir);
-		const preview = await backend.post("/api/chats/preview", { zone: "owned", taskId: tasks.chief });
-		await terminal((await backend.post("/api/chats", { zone: "owned", taskId: tasks.chief, chatNo: preview.chatNo })).id);
-		const chief = JSON.parse(readFileSync(join(backend.root.path, "started.jsonl"), "utf8").trim().split("\n")[0]!);
-		chief.agent = "omp"; chief.agent_session = { source: "herdr:omp", agent: "omp", kind: "id", value: "fault-chief" };
+		chief = await backend.post("/api/chats/orchestrate", { zoneId: "owned", taskId: tasks.chief, purpose: "chief" });
 		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender }));
 		const nativeFile = join(backend.root.path, "native-sender.jsonl");
 		writeFileSync(nativeFile, JSON.stringify({ type: "session", version: 3, id: nativeId, cwd: dock.root.workDir }) + "\n");
-		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir }));
-		const delegated = await backend.agentPost("/api/chief/delegations/preview", "fault-chief", { botId: "sender", zoneId: "owned", input: "Summarize only", materials: [] });
-		await terminal((await backend.agentPost("/api/chief/delegations", "fault-chief", { previewId: delegated.previewId })).id);
-		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ agents: [chief], fail_prompt: true }));
+		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir, input_port: address.port }));
+		const operation = { type: "nativeLaunchTask", delegationId: "chief:1", args: { botId: "sender", zoneId: "owned", input: "Summarize only", materials: [] } };
+		await backend.post(`/api/chats/orchestrate/${chief!.chatId}/input`, { runId: chief!.runId, requestId: "delegate", text: JSON.stringify(operation) });
+		const receipt = join(dock.root.workDir, "operation.json");
+		const updates = watch(dock.root.workDir);
+		const signal = AbortSignal.timeout(20_000);
+		try {
+			while (!existsSync(receipt)) await once(updates, "change", { signal });
+		} finally {
+			updates.close();
+		}
+		const launched = JSON.parse(readFileSync(receipt, "utf8"));
+		expect(launched).toMatchObject({ ok: true, value: { stage: "starting" } });
+		expect((await terminal(launched.value.id)).inputSubmitted).toBe(true);
+		const inputs = readFileSync(join(backend.root.path, "calls.jsonl"), "utf8").trim().split("\n")
+			.map(line => JSON.parse(line)).filter(call => call.kind === "connect_input");
+		expect(inputs).toMatchObject([{ agentType: host, sessionId: nativeId, chatId: backend.chatId(nativeId), input: expect.stringContaining("Summarize only") }]);
 		const reports = () => fetch(backend.endpoint + "/api/chief/reports").then(r => r.json());
-		const calls = () => readFileSync(join(backend.root.path, "calls.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line)).filter(call => call.kind === "agent_prompt");
+		const notifications = join(dock.root.workDir, "notifications.jsonl");
+		const calls = () => existsSync(notifications) ? readFileSync(notifications, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
 		async function approved() {
 			pending = dock!.call({ body });
 			const dialog = await dock!.confirmation();
@@ -95,23 +109,27 @@ for (const host of ["omp", "pi"] as const) test(`${host} P22 real backend distin
 		const saved = await approved();
 		expect(saved).toMatchObject({ details: { body: { saved: true, notification: { status: "failed" }, guidance: expect.stringContaining("不代表可靠接收") } } });
 		const first = (await reports()).reports;
-		expect(first).toHaveLength(1); expect(first[0].body).toEqual({ ...body, outputs: [] });
+		expect(first).toHaveLength(1); expect(calls()).toEqual([first[0].id]); expect(first[0].body).toEqual({ ...body, outputs: [] });
 		drop = true;
 		const uncertain = await approved();
 		expect(uncertain).toMatchObject({ isError: true, details: { body: { guidance: expect.stringContaining("不表示回滚或未生效") } } });
 		const after = (await reports()).reports;
 		expect(after).toHaveLength(2); expect(after[0]).toEqual(first[0]); expect(after[1].body).toEqual({ ...body, outputs: [] });
-		const observed = wire.length, notifications = calls().length;
+		const observed = wire.length;
+		expect(calls()).toEqual(after.map((report: { id: string }) => report.id));
 		// Actual configured confirmation budget, no model/business retry by the driver.
 		await Bun.sleep(2100);
-		expect(wire).toHaveLength(observed); expect(calls()).toHaveLength(notifications); expect((await reports()).reports).toEqual(after);
+		expect(wire).toHaveLength(observed); expect(calls()).toHaveLength(2); expect((await reports()).reports).toEqual(after);
 		console.log(JSON.stringify({ host, body, failed, saved, uncertain, wire, reports: after, confirmationMs: 2000, observationMs: 2100 }));
 	} finally {
 		setNativeRegistrationFile(proxyEndpoint, undefined);
 		const evidence = process.env.CHIEF_REPORTS_EVIDENCE_DIR;
 		if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(join(evidence, `P22-${host}.json`), JSON.stringify({ host, wire, nativeRequests: dock?.capture.requests(),
 			backendCalls: existsSync(join(backend.root.path, "calls.jsonl")) ? readFileSync(join(backend.root.path, "calls.jsonl"), "utf8") : null }, null, 2)); }
-		try { if (pending) { await dock?.cancel(); await pending; } }
+		try {
+			if (pending) { await dock?.cancel(); await pending; }
+			if (chief) await backend.post(`/api/chats/orchestrate/${chief.chatId}/release`, { runId: chief.runId });
+		}
 		finally { try { await dock?.close(); } finally {
 			for (const socket of sockets) socket.destroy();
 			const closed = Promise.withResolvers<void>(); proxy.close(error => error ? closed.reject(error) : closed.resolve());

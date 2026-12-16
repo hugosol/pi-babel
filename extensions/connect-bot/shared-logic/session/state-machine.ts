@@ -9,12 +9,8 @@
  * any edge: it is the fact a session is armed with, asked once of `canAcceptInput()` by the arm
  * path, so an armed session moves only between 工作中 and 等待用户输入.
  *
- * Only a *real* move is reported. The value the owner's record already holds is compared before
- * anything is enqueued, so a repeated edge, an edge whose value was already reached, and the
- * settle that follows an already-reported end are all silent — the de-bounce that makes the panel
- * see exactly one `state` per transition. It is also what makes a push the panel never answered
- * cost nothing: the next heartbeat carries the value in force, and the value in force is the one
- * this module wrote into the record.
+ * Every observed start advances the sequence, even when the initial reading was working.
+ * Repeated ends remain silent. Heartbeats carry both facts if a state push was lost.
  *
  * A report leaves through the owner's own outbound queue and never around it, so a `state` keeps
  * its order against the heartbeats beside it. An owner with no record — a session that never
@@ -40,7 +36,7 @@ export type RoundEdge = "round_start" | "round_end";
  * when it moved); this member only carries it to the panel.
  */
 export function reportState(session: BotSession, value: AgentState): void {
-	session.outbox.enqueue({ chatId: session.connection.chatId, kind: "state", data: { value } });
+	session.outbox.enqueue({ chatId: session.connection.chatId, kind: "state", data: { value, roundSequence: session.roundSequence } });
 }
 
 /**
@@ -57,7 +53,8 @@ export function applyRoundEdge(session: BotSession | undefined, owner: OwnerRefe
 	// Taking up input is 工作中; reaching quiescence is 等待用户输入 whatever ended the round —
 	// an ordinary answer, an error or an abort all leave the agent waiting for the operator.
 	const value: AgentState = edge === "round_start" ? "working" : "awaiting-input";
-	if (value === session.state) return;
+	if (edge === "round_start") session.roundSequence++;
+	else if (value === session.state) return;
 	session.state = value;
 	reportState(session, value);
 }

@@ -5,8 +5,8 @@ import { piAdapter, type PiExtensionApi } from "../../../../adapters/pi";
 import { defineExtension, defineImplementation } from "../../../../framework/interface";
 import type { SessionEventDelivery } from "../../../../framework/interface/session";
 
-function record(kind: string, session?: string, file?: string): void {
-	appendFileSync(process.env.DOCK_READY_TRACE!, `${JSON.stringify({ kind, session, file })}\n`);
+function record(kind: string, session?: string, file?: string, sessionCwd?: string): void {
+	appendFileSync(process.env.DOCK_READY_TRACE!, `${JSON.stringify({ kind, session, file, cwd: process.cwd(), sessionCwd, pid: process.pid, parentPid: process.ppid })}\n`);
 }
 
 const definition = defineExtension({ id: "dock-session-ready", displayName: "Dock session ready" });
@@ -25,8 +25,8 @@ export default function probe(api: OmpExtensionApi | PiExtensionApi): void {
 			handler: async args => { record("native-command-input", args); },
 		});
 		omp.on("session_start", async (_event, ctx) => {
-			const native = ctx.sessionManager as typeof ctx.sessionManager & { getSessionFile(): string | undefined };
-			record("native-start-held", native.getSessionId(), native.getSessionFile());
+			const native = ctx.sessionManager as typeof ctx.sessionManager & { getSessionFile(): string | undefined; getCwd(): string };
+			record("native-start-held", native.getSessionId(), native.getSessionFile(), native.getCwd());
 			const release = process.env.DOCK_READY_RELEASE!;
 			const deadline = Date.now() + 12_000;
 			while (!existsSync(release)) {

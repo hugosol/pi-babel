@@ -32,6 +32,7 @@ import { markerTransport } from "./marker";
 import type { OmpExtensionApi, OmpSessionContext } from "./types";
 import { statePayloadsOf, type OmpStateEntry } from "../../session/session-manager";
 import { sessionFactsOf, startReasonOf } from "./session-facts";
+import { prepareOmpSkill } from "./skill";
 import { observeRounds } from "./round";
 import { observeTurns } from "./turn";
 
@@ -116,6 +117,18 @@ export function observeSessionEvents(
 		}
 		handler(defineAdapterDelivery("session", {
 			inputScope: ctx.sessionManager,
+			...(event.kind === "session_start" ? {
+				prepareSkill: skill => prepareOmpSkill(pi, ctx, session.sessionId, skill),
+				submitText(text, mode) {
+					if (ctx.sessionManager.getSessionId() !== session.sessionId) return "session-changed";
+					// OMP's explicit queue modes do not start idle work.
+					if (!pi.sendUserMessage || !ctx.isIdle) return "unavailable";
+					const idle = ctx.isIdle() && !ctx.hasPendingMessages?.();
+					void pi.sendUserMessage(text, idle ? { attribution: "user" } : { attribution: "user", deliverAs: mode }).catch(() =>
+						context.reportBindingDiagnostic("Native user input failed after submission"));
+					return "submitted";
+				},
+			} : {}),
 			event,
 			// One start delivery is the session's own beginning in this process, and it is the one
 			// whose readings are the session's startup facts; every other delivery reports none —
@@ -221,18 +234,15 @@ export function observeSessionEvents(
 		startOf(startReasonOf(event), ctx);
 	});
 	pi.on("session_shutdown", (_event, ctx) => {
+		// A child or a late shutdown from the previous owner cannot cancel this
+		// owner's pending readiness or retire its live input binding.
+		const owner = context.owner(ctx);
+		if (owner.kind !== "owner" || owner.key !== activeOwnerKey) return;
 		clearTimeout(readyTimer);
 		readyTimer = undefined;
-		// Only a session this binding started can end: the owner that is ending is the one this
-		// binding serves, whatever the shutting-down session resolves now.
-		const endedOwnerKey = activeOwnerKey;
-		if (endedOwnerKey === undefined) return;
-		const endedSession = ctx.sessionManager.getSessionId() === activeSession?.sessionId
-			? sessionFactsOf(pi, ctx)
-			: activeSession;
 		activeOwnerKey = undefined;
 		activeSession = undefined;
-		deliver({ kind: "session_end", reason: "disposed" }, { kind: "owner", key: endedOwnerKey }, ctx, endedSession);
+		deliver({ kind: "session_end", reason: "disposed" }, owner, ctx);
 	});
 }
 

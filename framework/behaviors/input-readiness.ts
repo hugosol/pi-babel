@@ -1,6 +1,6 @@
 import { inputReadinessTimeoutMs } from "../core/initialization-config";
-import type { InputReadinessDelivery, InputReadinessResult } from "../interface/details/implementation";
-import type { InitializationOutcome } from "../runtime/port";
+import type { InputReadinessDelivery, InputReadinessResult, InputSubmission, SkillInvocation, WorkingInputMode } from "../interface/details/implementation";
+import type { InitializationOutcome, SessionDelivery } from "../runtime/port";
 
 type Stage = "initialization" | "admission" | "role";
 const stageLabel: Record<Stage, string> = {
@@ -14,6 +14,8 @@ export interface ReadinessParticipant {
 	readonly retry: () => Promise<InitializationOutcome>;
 	/** True only for a binding with registered tools and a role-stage check. */
 	readonly roleTools: boolean;
+	readonly submitText?: SessionDelivery["submitText"];
+	readonly prepareSkill?: SessionDelivery["prepareSkill"];
 	readonly check?: {
 		readonly stage: Exclude<Stage, "initialization">;
 		readonly wait: (delivery: InputReadinessDelivery) => InputReadinessResult | Promise<InputReadinessResult>;
@@ -102,6 +104,49 @@ export class InputReadiness {
 		return this.isReady() ? this.#ready?.get(participant)?.systemContext : undefined;
 	}
 
+	async submit(participant: ReadinessParticipant, sessionId: string, input: string | SkillInvocation, mode: WorkingInputMode = "followUp", signal?: AbortSignal): Promise<InputSubmission> {
+		if (signal?.aborted || this.#facts.session.sessionId !== sessionId) {
+			return { status: "rejected", reason: SESSION_CHANGED };
+		}
+		const refusal = await this.admit();
+		if (refusal) return { status: "rejected", reason: refusal };
+		if (signal?.aborted || this.#closed || !this.#participants.has(participant) || !this.isReady()) {
+			return { status: "rejected", reason: SESSION_CHANGED };
+		}
+		// Local dialogue can proceed before registration or when discovery found no role.
+		// A role-bearing extension must not use that decision to initiate a business turn.
+		if (this.#roleTools.present) {
+			let admitted = false;
+			let hasContext = true;
+			for (const member of this.#participants) {
+				const result = this.#ready?.get(member);
+				if (member.check?.stage === "admission" && result?.businessAdmission && result.validWhile) admitted = true;
+				if (member.roleTools && !result?.systemContext) hasContext = false;
+			}
+			if (!admitted) return { status: "rejected", reason: "Business admission is not ready." };
+			if (!hasContext) return { status: "rejected", reason: "Role context is not ready." };
+		}
+		try {
+			if (typeof input !== "string") {
+				if (!participant.prepareSkill) return { status: "rejected", reason: "Skill invocation is unavailable in this session." };
+				const admission = this.#ready;
+				const { name, args, instructions } = input;
+				const tail = args && instructions ? args + "\n\n" + instructions : args || instructions;
+				input = tail ? `/skill:${name} ${tail}` : `/skill:${name}`;
+				const prepared = await participant.prepareSkill(input).catch(() => "Skill definition is unavailable.");
+				if (typeof prepared === "string") return { status: "rejected", reason: prepared };
+				if (signal?.aborted || this.#ready !== admission || !this.isReady()) return { status: "rejected", reason: SESSION_CHANGED };
+				if (prepared) return prepared() ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
+			}
+			const result = participant.submitText?.(input, mode);
+			if (result === "submitted") return { status: "submitted" };
+			if (result === "session-changed") return { status: "rejected", reason: SESSION_CHANGED };
+			return { status: "rejected", reason: `Native ${mode} input is unavailable for this session.` };
+		} catch {
+			return { status: "unknown" };
+		}
+	}
+
 	admit(): string | undefined | Promise<string | undefined> {
 		if (this.isReady()) return undefined;
 		if (this.#failure) return this.#failure;
@@ -137,6 +182,10 @@ export class InputReadiness {
 			return false;
 		};
 		void (async () => {
+			// A session_start handler can submit synchronously. Let its binding install
+			// the initialization record before reading it, inside the same deadline.
+			await Promise.resolve();
+			if (!withinBudget()) return;
 			const initializations = await Promise.all(Array.from(this.#participants, participant => participant.initialize()));
 			if (!withinBudget()) return;
 			if (initializations.some(outcome => outcome.status !== "ready")) {

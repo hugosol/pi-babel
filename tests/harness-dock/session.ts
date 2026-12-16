@@ -1,4 +1,4 @@
-import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
+import type { InstalledOmp } from "./installed-omp";
 /**
  * Controlled session: drive the isolated harness in RPC mode with an
  * explicit-only extension set, a temporary agent state directory and a temporary
@@ -11,7 +11,9 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
  * the tail of the RPC frame stream.
  */
 import type { PipedSubprocess } from "bun";
+import { join } from "node:path";
 import { buildSessionEnv } from "./env";
+import { awaitFixtureRelease } from "./fixture-release";
 import type { RunRoot } from "./run-root";
 import { listSessionFiles, readSessionLog, type SessionLog } from "./session-log";
 
@@ -22,7 +24,7 @@ export interface RpcFrame {
 
 export interface SessionOptions {
 	/** Isolated harness to execute (see baseline.). */
-	readonly harness: Pick<InstalledOmp, "path" | "argvPrefix">;
+	readonly harness: Pick<InstalledOmp, "path" | "argvPrefix"> & Partial<Pick<InstalledOmp, "packageRoot">>;
 	readonly runRoot: RunRoot;
 	/** Explicit extension paths (`-e`), each a module file or a discovery directory. */
 	readonly extensions: readonly string[];
@@ -72,6 +74,32 @@ function spawnSession(argv: readonly string[], env: Record<string, string>, cwd:
 	return Bun.spawn([...argv], { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
 }
 
+// Start the owned service before the RPC or interactive client so that asynchronous daemon
+// startup cannot race idle observation or outlive the session that requested it.
+export async function startSessionDaemon(options: Pick<SessionOptions, "harness" | "runRoot" | "env">, env: Record<string, string>) {
+	if (process.platform !== "win32" || options.env?.OMP_DAEMON_DIR !== undefined || !options.harness.packageRoot) return;
+	const client = Bun.resolveSync("@oh-my-pi/pi-coding-agent/daemon/client", options.harness.packageRoot);
+	const owner = Bun.spawn([process.execPath, join(import.meta.dir, "session-daemon.ts"), client, env.OMP_DAEMON_DIR], {
+		cwd: options.runRoot.workDir, stdin: "pipe", stdout: "pipe", stderr: "inherit",
+		env: { ...env, BUN_OPTIONS: undefined, PI_PIDGIN_EFFECT_DUMP: undefined },
+	});
+	const reader = owner.stdout.getReader();
+	try {
+		const { value } = await reader.read();
+		if (value?.[0] !== 1) throw new Error("OMP daemon owner exited before the private service was ready");
+	} catch (error) {
+		owner.stdin.end();
+		await owner.exited;
+		throw error;
+	} finally {
+		reader.releaseLock();
+	}
+	return async () => {
+		owner.stdin.end();
+		if (await owner.exited !== 0) throw new Error("The isolated OMP daemon did not shut down cleanly");
+	};
+}
+
 type SessionChild = PipedSubprocess;
 
 const DEFAULT_READY_TIMEOUT_MS = 90_000;
@@ -84,6 +112,7 @@ export class ControlledSession {
 	readonly env: Record<string, string>;
 
 	readonly #child: SessionChild;
+	#daemon?: Awaited<ReturnType<typeof startSessionDaemon>>;
 	readonly #runRoot: RunRoot;
 	readonly #readyTimeoutMs: number;
 	readonly #promptTimeoutMs: number;
@@ -136,11 +165,23 @@ export class ControlledSession {
 			options.runRoot.workDir,
 			...(options.extraArgs ?? []),
 		];
-		const env = buildSessionEnv(process.env, { agentDir, extra: options.env });
+		const env = buildSessionEnv(process.env, { agentDir, extra: {
+			OMP_DAEMON_DIR: join(options.runRoot.path, "daemon"),
+			OMP_DAEMON_IDLE_GRACE_MS: "3000",
+			OMP_DAEMON_TCP: undefined,
+			...options.env,
+		} });
 		// Short-lived real-host sessions favour lower memory use over a large GC heap.
 		// BUN_OPTIONS is Bun's supported runtime configuration and preserves the CLI argv contract.
 		env.BUN_OPTIONS = `${env.BUN_OPTIONS ?? ""} --smol`.trim();
-		const child = spawnSession(argv, env, options.runRoot.workDir);
+		const daemon = await startSessionDaemon(options, env);
+		let child: SessionChild;
+		try {
+			child = spawnSession(argv, env, options.runRoot.workDir);
+		} catch (error) {
+			await daemon?.();
+			throw error;
+		}
 		const session = new ControlledSession(
 			child,
 			argv,
@@ -149,6 +190,7 @@ export class ControlledSession {
 			options.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS,
 			options.promptTimeoutMs ?? DEFAULT_PROMPT_TIMEOUT_MS,
 		);
+		session.#daemon = daemon;
 		try {
 			await session.#awaitReady();
 			return session;
@@ -168,6 +210,7 @@ export class ControlledSession {
 			await child.exited;
 			await Promise.allSettled([...session.#pipeReaders].map(reader => reader.cancel()));
 			await Promise.allSettled([session.#stdoutPump, session.#stderrPump]);
+			await session.#releaseFixture();
 			throw error;
 		}
 	}
@@ -293,7 +336,15 @@ export class ControlledSession {
 		for (const waiter of this.#waiters.splice(0)) {
 			waiter.cancel(new DockSessionError("harness stopped before the awaited frame", this.diagnostics()));
 		}
+		await this.#releaseFixture();
 		return this.#exit;
+	}
+
+	async #releaseFixture(): Promise<void> {
+		if (!this.#daemon) return;
+		await this.#daemon();
+		const { path, workDir } = this.#runRoot;
+		await awaitFixtureRelease(path, workDir, this.env.OMP_DAEMON_DIR, performance.now() + 10_000);
 	}
 
 	#send(frame: Record<string, unknown>): void {

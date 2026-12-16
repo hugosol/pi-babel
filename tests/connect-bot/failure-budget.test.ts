@@ -284,8 +284,9 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 
 		// The declared value went false through the one write path a background callback has — the
 		// capability the arm delivery retained — and that is what takes the marker line out of the
-		// area: exactly one write added the line, exactly one removed it, and nothing else was said.
+		// area: after the initial clear, exactly one write added the line and one removed it.
 		expect(double.widgets).toEqual([
+			{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT },
 			{ key: MARKER_AREA_KEY, lines: [MARKER_TEXT], placement: MARKER_AREA_PLACEMENT },
 			{ key: MARKER_AREA_KEY, lines: undefined, placement: MARKER_AREA_PLACEMENT },
 		]);
@@ -297,7 +298,7 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 		await settleAll();
 		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat"]);
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE, AUTO_DISARM]);
-		expect(double.widgets).toHaveLength(2);
+		expect(double.widgets).toHaveLength(3);
 	});
 
 	test("a beat queued behind the failing one never goes, and its answer is accounted to nobody", async () => {
@@ -331,7 +332,7 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 		// And nothing after the stop writes state back: no marker republish, no further notice.
 		fireTimer(double);
 		await settleAll();
-		expect(double.widgets).toHaveLength(2);
+		expect(double.widgets).toHaveLength(3);
 		expect(double.notifications).toHaveLength(3);
 	});
 });

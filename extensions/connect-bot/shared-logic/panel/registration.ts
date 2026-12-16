@@ -14,7 +14,9 @@ import { eventRejection, PanelRequestError, pushEvent, readRegisterOutcome } fro
 import { connectBotConfig } from "./config";
 import { disarmLocally } from "./disarm";
 import { initialHealth, pushResultObserver } from "./failure-budget";
+import { listenForInput, type InputBinding } from "./input";
 import { startHeartbeat } from "./heartbeat";
+import type { LaunchReports } from "./launch-reports";
 import { Outbox, OutboxFlusher } from "./outbox";
 
 function registerData(facts: SessionFacts, business: boolean): Record<string, unknown> {
@@ -61,11 +63,10 @@ async function readSources(read: SessionCapability["forkSource"], sessionId: str
 	}
 }
 
-export type LaunchAdmission = { readonly launchId: string; readonly targetId: string };
-
 export interface ActivationDelivery {
+	readonly input: InputBinding;
 	readonly roleTools: () => SessionRoleTools | undefined;
-	readonly launch?: LaunchAdmission;
+	readonly launch?: LaunchReports;
 	readonly feedback: FeedbackTransport;
 	readonly capability: OwnerCapabilityHandle;
 	readonly canAcceptInput: CanAcceptInput;
@@ -74,6 +75,11 @@ export interface ActivationDelivery {
 
 // No receipt is owed if no write was sent or the backend definitely rejected admission.
 export type ReleaseResult = "accepted" | "unconfirmed" | "not-needed";
+
+export interface RegistrationTransfer {
+	readonly renew: boolean;
+	readonly release: Promise<ReleaseResult>;
+}
 
 interface Attempt {
 	readonly ownerKey: string;
@@ -128,18 +134,21 @@ export class PanelRegistrations {
 			const { lease, acknowledged } = confirmed;
 			if (!(await Promise.race([acknowledged.promise, interrupted.promise]))) return false;
 			const validWhile = AbortSignal.any([validity, confirmed.connection.signal, lease.signal]);
-			return !waiting.aborted && !validWhile.aborted ? { validWhile } : false;
+			return !waiting.aborted && !validWhile.aborted ? { validWhile, businessAdmission: true } : false;
 		} finally { waiting.removeEventListener("abort", stop); }
 	}
-	#launch: { readonly ownerKey: string; readonly admission: LaunchAdmission } | undefined;
+	#launch: LaunchReports | undefined;
 	#retiring: Promise<ReleaseResult> | undefined;
-	#transfer: { readonly renew: boolean; readonly release: Promise<ReleaseResult> } | undefined;
+	#transfer: RegistrationTransfer | undefined;
 
-	get transferring(): boolean { return this.#transfer !== undefined; }
-
-	ownerEntered(delivery: SessionEventDelivery): Promise<ReleaseResult> | undefined {
+	takeTransfer(): RegistrationTransfer | undefined {
 		const transfer = this.#transfer;
 		this.#transfer = undefined;
+		return transfer;
+	}
+
+	ownerEntered(delivery: SessionEventDelivery, transfer = this.takeTransfer()): Promise<ReleaseResult> | undefined {
+		if (transfer && this.#retiring !== transfer.release) this.#trackRelease(transfer.release);
 		if (transfer?.renew) return transfer.release;
 		// An explicit off may have started before the previous owner was retired.
 		if (transfer) this.#reportRelease(transfer.release, delivery.capability.feedback);
@@ -155,7 +164,7 @@ export class PanelRegistrations {
 			return;
 		}
 		this.#scopeWatch?.abort();
-		if (delivery.launch) this.#launch = { ownerKey, admission: delivery.launch };
+		if (delivery.launch) this.#launch = delivery.launch;
 		const stopped = new AbortController();
 		const { promise: finished, resolve } = Promise.withResolvers<ReleaseResult>();
 		const attempt: Attempt = { ownerKey, stopped, finished };
@@ -169,7 +178,7 @@ export class PanelRegistrations {
 	deactivate(delivery: CommandDelivery, ownerKey: string): void {
 		this.#setRequired(false);
 		const record = this.#activeRecord(ownerKey);
-		if (this.#launch?.ownerKey === ownerKey) this.#launch = undefined;
+		this.#launch = undefined;
 		const attempt = this.#stopAttempt(ownerKey);
 		disarmLocally(delivery.capability.state, record);
 		this.#record = undefined;
@@ -184,7 +193,7 @@ export class PanelRegistrations {
 		const renew = this.#input.required;
 		this.#setRequired(false);
 		const record = this.#activeRecord(ownerKey);
-		if (this.#launch?.ownerKey === ownerKey) this.#launch = undefined;
+		this.#launch = undefined;
 		const attempt = this.#stopAttempt(ownerKey);
 		stopLocalEffects(record);
 		this.#record = undefined;
@@ -254,21 +263,26 @@ export class PanelRegistrations {
 		const forkSources = await readSources(delivery.readSource, facts.sessionId, AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]));
 		if (signal.aborted) return "not-needed";
 		// Let all native start handlers join before choosing the immutable wire scope.
-		if (this.#launch?.ownerKey === ownerKey) await nextTask();
+		if (this.#launch) await nextTask();
 		const roleTools = delivery.roleTools();
 		if (signal.aborted || !roleTools) return "not-needed";
 		this.#watchScope(roleTools, attempt, delivery, facts, timers);
 		const business = roleTools.present;
 		const data = registerData(facts, business);
 		data.forkSources = forkSources;
-		const launch = this.#launch?.ownerKey === ownerKey ? this.#launch.admission : undefined;
+		const launch = this.#launch?.registration(ownerKey, facts.sessionId);
 		if (launch) data.launch = launch;
+		const receiver = listenForInput(signal);
+		const port = await receiver.port;
+		if (signal.aborted) return "not-needed";
+		if (port) data.inputPort = port;
 		// Do not abort this write on leave. A late successful receipt is needed for unregister.
 		const result = await pushEvent(endpoint, { sessionId: facts.sessionId, kind: "register", data }, requestTimeoutMs)
 			.catch(error => error instanceof PanelRequestError ? error : new PanelRequestError("transport"));
 		const outcome = result instanceof PanelRequestError ? undefined : result;
 		const receipt = outcome && readRegisterOutcome(outcome);
 		if (receipt === undefined) {
+			receiver.close();
 			const code = outcome && eventRejection(outcome);
 			if (outcome?.status === 409 && code === "session-occupied" && this.#input === intent) {
 				this.#duplicate = true;
@@ -292,19 +306,24 @@ export class PanelRegistrations {
 		}
 		const { chatId, token, ...feedback } = receipt;
 		const credentials = chatCredentials(chatId, token);
-		if (signal.aborted || roleTools.changed.aborted) return releaseRow(credentials);
+		if (signal.aborted || roleTools.changed.aborted) {
+			receiver.close();
+			return releaseRow(credentials);
+		}
 		this.#launch = undefined;
 
 		let acceptsInput: boolean | undefined;
 		try {
 			acceptsInput = delivery.canAcceptInput();
 		} catch (error) {
+			receiver.close();
 			await releaseRow(credentials);
 			throw error;
 		}
 		const state = acceptsInput === true ? "idle" : "working";
 		const authority = openChatConnection(roleTools.nativeScope, facts.sessionId, credentials,
 			business ? { business: true, roleReadiness: launch ? "required" : "discover" } : { business: false }, roleTools.changed);
+		if (port) receiver.admit(authority.connection, token, facts.agentType, delivery.input);
 		const admission = business ? new AdmissionHealth(authority.connection) : undefined;
 		this.#confirmed = admission;
 		authority.connection.signal.addEventListener("abort", () => {
@@ -313,7 +332,7 @@ export class PanelRegistrations {
 		}, { once: true });
 		const observeHealth = pushResultObserver(() => record);
 		const record: BotSession = {
-			ownerKey, sessionId: facts.sessionId, capability: delivery.capability, state,
+			ownerKey, sessionId: facts.sessionId, capability: delivery.capability, state, roundSequence: 0,
 			connection: authority.connection, closeConnection: authority.close,
 			health: initialHealth(), outbox: new OutboxFlusher(
 				new Outbox(),

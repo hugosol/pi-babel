@@ -82,11 +82,14 @@ test("P42 P36 renders a silent, captioned report and decodes its holds and motio
     expect(await session.prompt("Run the supplied example on the two owned slides and their caption file.")).toMatchObject(done);
     const toolResults = session.frames().filter(frame => frame.type === "tool_execution_end" && frame.toolName === "bash");
     expect(toolResults.map(frame => frame.isError)).toEqual([false]);
-    const result = toolResults[0]!.result as { details?: { trace?: { history?: {
-      kind: string; argv?: string[]; pid?: number; status?: number; command?: { seq: number };
+    const result = toolResults[0]!.result as { details?: { trace?: { script: string; history?: {
+      kind: string; pid?: number; status?: number; command?: { seq: number };
     }[] } } };
     const history = result.details?.trace?.history ?? [];
-    const spawns = history.filter(event => event.kind === "Spawn" && event.argv?.[0] === "ffmpeg");
+    // The final OMP trace redacts expanded argv. The literal recipe must
+    // be the complete script, and exactly one real process must run it.
+    expect(result.details?.trace?.script).toBe(recipe);
+    const spawns = history.filter(event => event.kind === "Spawn");
     expect(spawns).toHaveLength(1);
     const renderer = spawns[0]!;
     const pid = renderer.pid!;

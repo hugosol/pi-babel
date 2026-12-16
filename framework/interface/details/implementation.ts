@@ -115,6 +115,22 @@ export interface SessionRoleTools {
 	readonly changed: AbortSignal;
 }
 
+/** A named skill in the current session, never a path or a slash-command draft. */
+export interface SkillInvocation {
+	readonly name: string;
+	readonly args: string;
+	readonly instructions: string;
+}
+
+/** How a user message should be delivered if the session is already working. */
+export type WorkingInputMode = "followUp" | "steer";
+
+/** Submission is a handoff, not a claim that the provider has consumed the input. */
+export type InputSubmission =
+	| { readonly status: "submitted" }
+	| { readonly status: "rejected"; readonly reason: string }
+	| { readonly status: "unknown" };
+
 export interface InputReadinessHandle {
 	retry(): void;
 	close(): void;
@@ -128,7 +144,12 @@ export interface InputReadinessDelivery {
 }
 
 /** A check may provide request-only context and the lease that makes its result current. */
-export type InputReadinessResult = boolean | { readonly validWhile?: AbortSignal; readonly systemContext?: string };
+export type InputReadinessResult = boolean | {
+	readonly validWhile?: AbortSignal;
+	readonly systemContext?: string;
+	/** Admission for role-bearing submissions, not merely permission to chat locally. */
+	readonly businessAdmission?: boolean;
+};
 
 export interface InputReadinessDeclaration<State> {
 	readonly stage: "admission" | "role";
