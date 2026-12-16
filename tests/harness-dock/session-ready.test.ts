@@ -338,7 +338,7 @@ test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on firs
 	}
 }, 65_000);
 
-test("AH16 AH18 AH34 installed Pi releases managed admission before registering the replacement native runtime", async () => {
+test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registering the replacement native runtime", async () => {
 	const cli = resolvePiCli();
 	const version = await piVersion(cli);
 	const { root, capture, selector } = startPiRun(cli, "pi-launch-reports", { provider: "readiness-dock", model: "local", endpoint: {

@@ -399,7 +399,7 @@ describe("connect-bot's pending startup attempt does not disturb another consume
 	}, 300_000);
 });
 
-test("AH01 real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
+test("AH01 AH36 real OMP ordinary dialogue continues in the same session after the panel stops", async () => {
 	const run = createRun("ordinary-panel-stopped");
 	const home = path.join(run.runRoot.path, "home");
 	mkdirSync(home);
