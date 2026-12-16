@@ -15,6 +15,7 @@ import type {
 	SessionStartReason,
 	SessionStartup,
 } from "../../../../../framework/interface/session";
+import { readSessionName } from "../../../../../framework/interface/general/session-name";
 import { defineSessionFactsMapping } from "../../../../../framework/runtime/adapter-authoring";
 import type { OwnerReference } from "../../../../../framework/interface/state";
 import type { OmpExtensionApi, OmpSessionContext } from "./types";
@@ -146,8 +147,7 @@ export const OMP_SESSION_FACTS_MAPPING = defineSessionFactsMapping<OmpSessionFac
 		return parentSessionId;
 	},
 	name: (input, unavailable) => {
-		const reported = input.ctx.sessionManager.getSessionName?.();
-		const name = reported === undefined || reported.trim().length === 0 ? undefined : reported;
+		const name = readSessionName(input.ctx.sessionManager) ?? undefined;
 		if (name === undefined) unavailable.push("session name");
 		return name;
 	},

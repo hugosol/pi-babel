@@ -238,13 +238,19 @@ Only register and launch observations are unauthenticated bootstrap events. Othe
 `x-herdr-chat-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
 offline retained Chat. An invalid token ends local reporting without attempting to register.
 
+Pi and OMP report the current native session name in `register.data.sessionName`. A string gives
+its name, `null` clears it, and an omitted field leaves the panel's name unchanged when the host
+cannot read it. The existing 10-second heartbeat includes `data.sessionName` only when the name
+changes or a previous update lacks confirmation. The next heartbeat reads the latest name rather
+than replaying a failed update. Connect-bot never writes a name back to the host.
+
 ### Direct session input
 
 Each registration attempts to bind a new OS-assigned port on **127.0.0.1**. The optional
 `inputPort` is an integer (1–65535), never a URL. Absence means undeliverable, not offline.
 Registration refusal (including an ungrouped session), disconnection, revocation or transfer
 retires the listener. The panel must not persist a port or send to a previous admission.
-Both `state` and `heartbeat` carry `data: {value,roundSequence}`. This nonnegative integer starts
+Both `state` and `heartbeat` carry `data.value` and `data.roundSequence`. The sequence starts
 at zero per registration and counts observed owner Round starts, not messages or receipts.
 
 After checking current authorization and selecting one online admission, send **one** direct

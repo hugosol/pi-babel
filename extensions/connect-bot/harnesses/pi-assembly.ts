@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setInterval, clearInterval } from "node:timers";
 import { piAdapter, type PiExtensionApi, type PiExtensionContext } from "../../../adapters/pi";
+import { readSessionName } from "../../../framework/interface/general/session-name";
 import { defineImplementation } from "../../../framework/interface";
 import type { DirectedCommandImplementation } from "../../../framework/interface/command";
 import { CONNECT_BOT } from "../definition";
@@ -21,15 +22,16 @@ type ConnectBotPiContext = PiExtensionContext & {
 };
 
 function sessionFactsOf(ctx: ConnectBotPiContext, managed = false): SessionFacts {
+	const sessionId = ctx.sessionManager.getSessionId();
 	return {
 		agentType: "pi",
-		sessionId: ctx.sessionManager.getSessionId(),
+		sessionId,
+		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
 		// Pi may keep the saved session header's cwd in ctx after Resume.
 		// Managed proof must describe the process that the launcher owns.
 		cwd: managed ? process.cwd() : ctx.cwd,
 		model: ctx.model?.name,
-		sessionName: ctx.sessionManager.getSessionName(),
 	};
 }
 

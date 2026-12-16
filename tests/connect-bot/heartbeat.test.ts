@@ -210,6 +210,100 @@ describe("an armed session beats on its one managed interval with the state it h
 	});
 });
 
+describe("native session names on the existing heartbeat", () => {
+	async function connect(peer: Panel, name: string) {
+		const host = bound(peer.request);
+		const native = { sessionId: "name-owner", cwd: "E:/work/name", sessionName: name };
+		const ctx = host.context(native);
+		const announced = host.nextNotification();
+		host.run("connect-bot", "", ctx);
+		await announced;
+		await settleAll();
+		return { host, native };
+	}
+
+	const beats = (peer: Panel) => peer.requests.map(envelopeOf).filter(event => event.kind === "heartbeat").map(event => event.data);
+	const idle = { value: "idle", roundSequence: 0 };
+
+	test("reports renames and clears once, never a replacement owner's name", async () => {
+		const peer = reachablePanel();
+		const { host, native } = await connect(peer, "Original");
+		expect(envelopeOf(peer.requests[0]!).data).toMatchObject({ sessionName: "Original" });
+		for (const name of ["Original", "New", "New", "   ", ""]) {
+			native.sessionName = name;
+			fireTimer(host);
+			await settleAll();
+		}
+		native.sessionId = "other-owner";
+		native.sessionName = "Not ours";
+		fireTimer(host);
+		await settleAll();
+		expect(beats(peer)).toEqual([idle, { ...idle, sessionName: "New" }, idle, { ...idle, sessionName: null }, idle, idle]);
+		expect(peer.requests).toHaveLength(8);
+		expect(host.timers).toHaveLength(1);
+	});
+
+	test.each(["missing", "throwing"])("a %s getter omits the name without interrupting registration or subsequent updates", async unavailable => {
+		const peer = reachablePanel();
+		const host = bound(peer.request);
+		const ctx = host.context({ sessionId: "unavailable", cwd: "E:/work/name" });
+		const getSessionName = unavailable === "missing" ? undefined : () => { throw new Error("unavailable"); };
+		Object.assign(ctx.sessionManager, { getSessionName });
+		const announced = host.nextNotification();
+		host.run("connect-bot", "", ctx);
+		await announced;
+		expect(envelopeOf(peer.requests[0]!).data).not.toHaveProperty("sessionName");
+		for (const read of [getSessionName, () => "Recovered", getSessionName, () => "Recovered", () => undefined]) {
+			Object.assign(ctx.sessionManager, { getSessionName: read });
+			fireTimer(host);
+			await settleAll();
+		}
+		expect(beats(peer)).toEqual([idle, { ...idle, sessionName: "Recovered" }, idle, idle, { ...idle, sessionName: null }]);
+	});
+
+	test("a lost receipt resends the current name, even if it reverted", async () => {
+		let attempt = 0;
+		const peer = panel(async () => {
+			if (++attempt === 1) throw new Error("reply lost");
+			if (attempt === 2) return panelAnswer(503, {});
+			return panelAnswer(200, { outcome: "accepted" });
+		});
+		const { host, native } = await connect(peer, "A");
+		for (const name of ["B", "A", "A", "A"]) {
+			native.sessionName = name;
+			fireTimer(host);
+			await settleAll();
+		}
+		expect(beats(peer)).toEqual([{ ...idle, sessionName: "B" }, { ...idle, sessionName: "A" }, { ...idle, sessionName: "A" }, idle]);
+	});
+
+	test("a change back while a rename is in flight survives the earlier receipt", async () => {
+		const reply = Promise.withResolvers<HttpRequestResult>();
+		const peer = panel(() => reply.promise);
+		const { host, native } = await connect(peer, "A");
+		native.sessionName = "B";
+		fireTimer(host);
+		native.sessionName = "A";
+		fireTimer(host);
+		reply.resolve(panelAnswer(200, { outcome: "accepted" }));
+		await settleAll();
+		expect(beats(peer)).toEqual([{ ...idle, sessionName: "B" }, { ...idle, sessionName: "A" }]);
+	});
+
+	test("shedding a queued rename still sends the latest name once after a stalled beat", async () => {
+		const peer = stalledPanel();
+		const { host, native } = await connect(peer, "Original");
+		fireTimer(host);
+		native.sessionName = "Superseded";
+		fireTimer(host);
+		native.sessionName = "Latest";
+		for (let i = 0; i < OUTBOX_LIMIT + 1; i++) fireTimer(host);
+		peer.release();
+		await settleAll();
+		expect(beats(peer)).toEqual([idle, { ...idle, sessionName: "Latest" }, ...Array(OUTBOX_LIMIT - 1).fill(idle)]);
+	});
+});
+
 describe("no heartbeat exists before an arm and none survives an `off` (E5, P28)", () => {
 	test("`off` on a session that never armed schedules no timer and sends nothing", () => {
 		const { requests, request } = reachablePanel();

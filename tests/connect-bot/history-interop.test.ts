@@ -100,6 +100,15 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 		const saved = await fetch(`${panel.endpoint}/api/chats/history`).then(r => r.json());
 		expect(saved.sessions).toHaveLength(1);
 		expect(saved.sessions[0]).toMatchObject({ chatId: secondChat, records: [{ sessionId, agentType: "omp", sessionName, cwd }] });
+		for (const name of ["Renamed while connected", undefined, "Named again"]) {
+			Object.assign(working.sessionManager, { getSessionName: () => name });
+			await clock.advanceBy(10_000);
+			await settle();
+			const displayName = name ?? sessionId;
+			expect(await panel.snapshot()).toEqual([expect.objectContaining({ sessionId, displayName })]);
+			const history = await fetch(`${panel.endpoint}/api/chats/history`).then(r => r.json());
+			expect(history.sessions[0]).toMatchObject({ title: displayName, records: [{ sessionId, displayName, sessionName: name ?? null }] });
+		}
 		await completeMonitoredRun();
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 		await runCommand("off");

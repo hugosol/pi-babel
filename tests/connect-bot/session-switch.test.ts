@@ -223,7 +223,9 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 
 		// The native switch: another session identity takes this one's place. The whole local half
 		// happens inside that dispatch, so nothing has to be awaited to observe it.
-		double.switchSession(double.context({ sessionId: "switch-new", cwd: "E:/work/switch" }), "new");
+		const successor = { sessionId: "switch-new", cwd: "E:/work/switch", sessionName: "Before release" };
+		double.switchSession(double.context(successor), "new");
+		successor.sessionName = "After switch";
 
 		expect(double.timers[0]?.cancelled).toBe(true);
 		expect(double.timers).toHaveLength(1);
@@ -238,6 +240,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 			["register", "switch-old"], ["state", "left-chat"], ["unregister", "left-chat"],
 			["register", "switch-new"], ["state", "entered-chat"],
 		]);
+		expect(envelopeOf(requests[3]!).data).toMatchObject({ sessionName: "After switch" });
 		expect(new Headers(requests[4]!.init.headers).get("authorization")).toBe("Bearer entered-token");
 		expect(double.appended).toEqual([]);
 	});

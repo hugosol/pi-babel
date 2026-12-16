@@ -117,10 +117,9 @@ function writePanelConfig(directory: string): string {
 	// cwd, so copy only this metadata into the isolated run; never use the user's runtime data.
 	const metadataDirectory = path.join(directory, "meta-data");
 	mkdirSync(metadataDirectory);
-	copyFileSync(
-		process.env.HERDR_BOT_METADATA ?? path.resolve(REPO_ROOT, "..", "herdr-bot", "meta-data", "task-options.toml"),
-		path.join(metadataDirectory, "task-options.toml"),
-	);
+	const project = process.env.HERDR_BOT_REPO ?? path.resolve(REPO_ROOT, "..", "herdr-bot");
+	copyFileSync(process.env.HERDR_BOT_METADATA ?? path.join(project, "meta-data", "task-options.toml"),
+		path.join(metadataDirectory, "task-options.toml"));
 	const file = path.join(directory, "herdr-bot.toml");
 	// The sessions section declares the two windows this run reads: the panel's own delivered
 	// defaults are 10s online / 30s retention, and a client that beats every 10s sits exactly on
@@ -131,17 +130,17 @@ function writePanelConfig(directory: string): string {
 	//
 	// The operations the panel can only ever invoke on request point at this run's own directory:
 	// this interop run never calls them, and they must never name a script the user cares about.
-	//
-	// The panel release requires an explicit Herdr workspace target even though these runs never
-	// create a Bot; the name is never looked up here, but missing Herdr configuration fails startup.
 	writeFileSync(
 		file,
 		[
+			`core.node = 'node'`,
 			`[core.server]`,
 			`listen_addr = "127.0.0.1:0"`,
 			``,
-			`[core.herdr]`,
-			`workspace_name = 'unused'`,
+			`[core.agent_host]`,
+			`active = 'tui'`,
+			`implementations.tui.entry = '${path.join(project, "agent-host", "herdr-tui", "index.mts")}'`,
+			`implementations.tui.config = { workspace_name = 'unused', executable = 'unused-herdr.exe' }`,
 			``,
 			`[sessions]`,
 			`history_file = '${path.join(directory, "session-history.json")}'`,

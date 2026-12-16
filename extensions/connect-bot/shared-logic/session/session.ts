@@ -21,8 +21,8 @@ export interface SessionFacts {
 	readonly cwd: string;
 	/** The model's display name, or `undefined` when the session reports none. */
 	readonly model?: string | undefined;
-	/** The session's name, or `undefined` when the session has none. */
-	readonly sessionName?: string | undefined;
+	/** Read this owner's current name. Null means unnamed, undefined means unavailable. */
+	readonly readSessionName: () => string | null | undefined;
 }
 
 /** One native Session admission and its owner-scoped local effects. */

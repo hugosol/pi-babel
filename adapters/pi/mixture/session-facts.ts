@@ -1,4 +1,5 @@
 /** Combines native session identity/startup with pi-subagents' own launch name. */
+import { readSessionName } from "../../../framework/interface/general/session-name";
 import type { SessionFacts, SessionStartReason } from "../../../framework/interface/session";
 import { defineSessionFactsMapping, unavailableFact } from "../../../framework/runtime/adapter-authoring";
 import type { PiExtensionContext } from "../native/core/extensions/types";
@@ -35,8 +36,7 @@ export const PI_SESSION_FACTS_MAPPING = defineSessionFactsMapping<PiSessionFacts
 	kind: input => input.position.kind,
 	parentSessionId: input => input.position.parentSessionId,
 	name: (input, unavailable) => {
-		const reported = input.ctx.sessionManager.getSessionName();
-		const name = reported?.trim() ? reported : undefined;
+		const name = readSessionName(input.ctx.sessionManager) ?? undefined;
 		if (name === undefined) unavailable.push("session name");
 		return name;
 	},

@@ -99,7 +99,7 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		await observations.firstState;
 		expect(observations.events.find(event => event.kind === "register")).toEqual({
 			kind: "register", sessionId: "resume-native", data: { agentType: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
-				sessionFile: "E:/owned/resume/history.jsonl", forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
+				sessionFile: "E:/owned/resume/history.jsonl", sessionName: null, forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
 		});
 		const old = currentChatConnection(nativeSessionScope(ctx.sessionManager), "resume-native");
 		expect(old?.chatId).toBe("persistent-chat");

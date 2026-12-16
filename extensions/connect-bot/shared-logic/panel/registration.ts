@@ -10,19 +10,18 @@ import { publishFeedback, type RegistrationFailure } from "../feedback";
 import type { ManagedTimers } from "../managed-timer";
 import { botSessions, type BotSession, type SessionFacts, stopLocalEffects } from "../session/session";
 import { applyRoundEdge, reportState, type RoundEdge } from "../session/state-machine";
-import { eventRejection, PanelRequestError, pushEvent, readRegisterOutcome } from "./client";
+import { eventAccepted, eventRejection, PanelRequestError, pushEvent, readRegisterOutcome } from "./client";
 import { connectBotConfig } from "./config";
 import { disarmLocally } from "./disarm";
 import { initialHealth, pushResultObserver } from "./failure-budget";
 import { listenForInput, type InputBinding } from "./input";
-import { startHeartbeat } from "./heartbeat";
+import { startHeartbeat, withSessionNames } from "./heartbeat";
 import type { LaunchReports } from "./launch-reports";
 import { Outbox, OutboxFlusher } from "./outbox";
 
 function registerData(facts: SessionFacts, business: boolean): Record<string, unknown> {
 	const data: Record<string, unknown> = { cwd: facts.cwd, agentType: facts.agentType, pid: process.pid, business };
 	if (facts.sessionFile) data.sessionFile = facts.sessionFile;
-	if (facts.sessionName) data.sessionName = facts.sessionName;
 	if (facts.model) data.model = facts.model;
 	return data;
 }
@@ -276,6 +275,8 @@ export class PanelRegistrations {
 		const port = await receiver.port;
 		if (signal.aborted) return "not-needed";
 		if (port) data.inputPort = port;
+		const registeredName = facts.readSessionName();
+		if (registeredName !== undefined) data.sessionName = registeredName;
 		// Do not abort this write on leave. A late successful receipt is needed for unregister.
 		const result = await pushEvent(endpoint, { sessionId: facts.sessionId, kind: "register", data }, requestTimeoutMs)
 			.catch(error => error instanceof PanelRequestError ? error : new PanelRequestError("transport"));
@@ -336,9 +337,13 @@ export class PanelRegistrations {
 			connection: authority.connection, closeConnection: authority.close,
 			health: initialHealth(), outbox: new OutboxFlusher(
 				new Outbox(),
-				queued => pushEvent(endpoint, queued, requestTimeoutMs, authority.connection, authority.connection.signal),
+				withSessionNames(
+					queued => pushEvent(endpoint, queued, requestTimeoutMs, authority.connection, authority.connection.signal),
+					facts.readSessionName,
+					registeredName,
+				),
 				outcome => {
-					admission?.observe(outcome?.ok === true && (outcome.body as { outcome?: unknown } | null | undefined)?.outcome === "accepted");
+					admission?.observe(eventAccepted(outcome));
 					observeHealth(outcome);
 				},
 			),
@@ -383,7 +388,7 @@ async function releaseRow(connection: ChatCredentials): Promise<ReleaseResult> {
 	const { endpoint, requestTimeoutMs } = connectBotConfig();
 	try {
 		const result = await pushEvent(endpoint, { chatId: connection.chatId, kind: "unregister" }, requestTimeoutMs, connection);
-		return result.ok && (result.body as { outcome?: unknown } | null | undefined)?.outcome === "accepted" ? "accepted" : "unconfirmed";
+		return eventAccepted(result) ? "accepted" : "unconfirmed";
 	} catch {
 		return "unconfirmed";
 	}
