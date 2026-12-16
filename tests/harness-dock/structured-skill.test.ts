@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cpSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlledSession, createRunRoot, readSessionLog, resolveInstalledOmp, startCaptureServer } from ".";
 import { REPO_ROOT } from "./baseline";
@@ -11,7 +11,6 @@ function install(base: string, name: string, body: string, flags = "") {
 	mkdirSync(dir, { recursive: true });
 	const path = join(dir, "SKILL.md");
 	writeFileSync(path, `---\nname: ${name}\ndescription: Inspect selected material.\n${flags}---\n\n${body}\n`);
-	return path;
 }
 
 function nodePanel() {
@@ -51,41 +50,16 @@ for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(
 	let panel: ReturnType<typeof nodePanel> | undefined;
 	try {
 		const selected = `SELECTED-${host}-${role}-BODY`;
-		const skill = { name: "dock-review", args: `--target "${host} two words" α`, instructions: `EXTRA-${host}\n核对结果` };
+		const skill = { name: role === "Task" ? "dock-review" : "dock-private", args: `--target "${host} two words" α`, instructions: `EXTRA-${host}\n核对结果 help://eval/browser ^abc` };
 		install(join(root.path, "unselected"), skill.name, "WRONG-SAME-NAME");
 		const skills = join(root.agentDir, "skills");
-		install(skills, skill.name, selected);
-		// P36: fail closed before this same session's one legal Skill. A raw
-		// command, instruction fallback or unauthorized grant is observable at
-		// the provider, the registered command or in the actual session history.
-		const refusals: { input: typeof skill; reason: string }[] = [];
-		let stale: string | undefined;
-		let emptied: string | undefined;
-		if (role === "Task") {
-			install(skills, "dock-hidden", "FORBIDDEN-BODY", host === "pi" ? "disable-model-invocation: true\n" : "hide: true\n");
-			stale = install(skills, "dock-stale", "FORBIDDEN-STALE");
-			emptied = install(skills, "dock-empty", "FORBIDDEN-EMPTY");
-			const denied = { ...skill, instructions: "/dock-effect FORBIDDEN-INSTRUCTIONS" };
-			refusals.push(
-				{ input: { ...denied, name: "dock-missing" }, reason: "not found" },
-				{ input: { ...denied, name: "dock-stale" }, reason: "unavailable" },
-				{ input: { ...denied, name: "dock-hidden" }, reason: "hidden" },
-				{ input: { ...denied, name: "dock-empty" }, reason: "unavailable" },
-			);
-			if (host === "omp") {
-				install(skills, "dock-private", "FORBIDDEN-PRIVATE");
-				refusals.push(
-					{ input: { ...denied, name: "dock-private" }, reason: "hidden" },
-					{ input: { ...denied, args: "check ^dock-gateway/dock-model" }, reason: "authorization" },
-					{ input: { ...denied, instructions: 'FORBIDDEN <MDL id="1" agent="m1" name="dock-model"/>' }, reason: "authorization" },
-				);
-			}
-		}
+		const flags = host === "pi" ? "disable-model-invocation: true\n" : "hide: true\n";
+		install(skills, skill.name, selected, role === "Task" ? flags : "");
 		const home = join(root.path, "home");
 		mkdirSync(home);
 		const env = {
 			HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
-			DOCK_INPUT_HOST: host, DOCK_SKILLS: JSON.stringify([...refusals.map(r => r.input), skill]), DOCK_INPUT_DIR: root.captureDir,
+			DOCK_INPUT_HOST: host, DOCK_SKILL: JSON.stringify(skill),
 			DOCK_CAPTURE_BASE_URL: capture.baseUrl,
 		};
 		const extensions = [join(import.meta.dir, "fixtures/extension-root/provider.ts")];
@@ -104,25 +78,17 @@ for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(
 			console.log(`AH03 OMP ${harness.version}: ${harness.path} ${harness.argvPrefix.join(" ")}`);
 			session = await ControlledSession.start({ harness, runRoot: root, model: DOCK_MODEL_SELECTOR, extensions, env, extraArgs: ["--offline"] });
 		}
-		if (stale) unlinkSync(stale);
-		// Discovery succeeded, but sending just the caller's instructions is not a Skill.
-		if (emptied) writeFileSync(emptied, "");
-		writeFileSync(join(root.captureDir, "release"), "");
-		const expected = `dock-skill:${refusals.length}:submitted`;
+		const expected = "dock-skill:submitted";
 		// Both handoff and settlement are published on a separate native process clock.
 		const deadline = performance.now() + 10_000;
 		while (!session.stderr().includes("dock-skill:settled") || !session.stderr().includes(expected)) {
-			if ((session.stderr().includes(`dock-skill:${refusals.length}:`) && !session.stderr().includes(expected)) || performance.now() >= deadline) throw new Error(session.diagnostics());
+			if (session.stderr().includes("dock-skill:rejected") || performance.now() >= deadline) throw new Error(session.diagnostics());
 			await Bun.sleep(15);
-		}
-		for (const [index, { reason }] of refusals.entries()) {
-			expect(session.stderr()).toMatch(new RegExp(`dock-skill:${index}:rejected:.*${reason}`));
 		}
 		console.log(session.stderr().split("\n").filter(line => line.startsWith("dock-skill:")).join("\n"));
 		expect(session.stderr()).not.toContain("dock-skill:command");
 		const history = JSON.stringify(readSessionLog(root.sessionDir).entries);
 		expect(history).not.toContain("model_mention");
-		expect(history).not.toContain("FORBIDDEN");
 		expect(capture.requests()).toHaveLength(1);
 		const request = capture.requests()[0]!;
 		const { messages } = request.json as { messages: { role: string; content: unknown }[] };
@@ -131,7 +97,6 @@ for (const role of ["Task", "external node"]) test.each(["pi", "omp"] as const)(
 			expect(matches.map(m => m.role)).toEqual(["user"]);
 		}
 		expect(request.raw).not.toContain("WRONG-SAME-NAME");
-		expect(request.raw).not.toContain("FORBIDDEN");
 		if (panel) expect(request.raw).toContain("AH03-execution");
 	} finally {
 		try {

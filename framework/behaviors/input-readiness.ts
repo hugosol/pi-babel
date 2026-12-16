@@ -127,18 +127,21 @@ export class InputReadiness {
 			if (!hasContext) return { status: "rejected", reason: "Role context is not ready." };
 		}
 		try {
-			if (typeof input === "string") {
-				const result = participant.submitText?.(input, mode);
-				if (result === "submitted") return { status: "submitted" };
-				if (result === "session-changed") return { status: "rejected", reason: SESSION_CHANGED };
-				return { status: "rejected", reason: `Native ${mode} input is unavailable for this session.` };
+			if (typeof input !== "string") {
+				if (!participant.prepareSkill) return { status: "rejected", reason: "Skill invocation is unavailable in this session." };
+				const admission = this.#ready;
+				const { name, args, instructions } = input;
+				const tail = args && instructions ? args + "\n\n" + instructions : args || instructions;
+				input = tail ? `/skill:${name} ${tail}` : `/skill:${name}`;
+				const prepared = await participant.prepareSkill(input).catch(() => "Skill definition is unavailable.");
+				if (typeof prepared === "string") return { status: "rejected", reason: prepared };
+				if (signal?.aborted || this.#ready !== admission || !this.isReady()) return { status: "rejected", reason: SESSION_CHANGED };
+				if (prepared) return prepared() ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
 			}
-			if (!participant.prepareSkill) return { status: "rejected", reason: "Skill invocation is unavailable in this session." };
-			const admission = this.#ready;
-			const prepared = await participant.prepareSkill(input).catch(() => "Skill definition is unavailable.");
-			if (typeof prepared === "string") return { status: "rejected", reason: prepared };
-			if (signal?.aborted || this.#ready !== admission || !this.isReady()) return { status: "rejected", reason: SESSION_CHANGED };
-			return prepared() ? { status: "submitted" } : { status: "rejected", reason: SESSION_CHANGED };
+			const result = participant.submitText?.(input, mode);
+			if (result === "submitted") return { status: "submitted" };
+			if (result === "session-changed") return { status: "rejected", reason: SESSION_CHANGED };
+			return { status: "rejected", reason: `Native ${mode} input is unavailable for this session.` };
 		} catch {
 			return { status: "unknown" };
 		}

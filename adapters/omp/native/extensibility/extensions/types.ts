@@ -22,8 +22,7 @@ import type { OmpSessionHeader } from "../../session/fork-source";
  * holds, and which UI channel its feedback has.
  */
 export interface OmpSessionContext {
-	getSystemPrompt?(): readonly string[];
-	readonly skills?: readonly { readonly name: string; readonly filePath: string; readonly baseDir: string; readonly hide?: boolean }[];
+	readonly skills?: readonly { readonly name: string; readonly filePath: string; readonly baseDir: string }[];
 	/** Identity of the session the handler runs for. */
 	readonly agent: {
 		readonly kind: "main" | "sub";

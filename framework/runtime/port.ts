@@ -64,8 +64,8 @@ export interface SessionDelivery {
 	readonly inputScope?: object;
 	/** Start delivery only. Only "submitted" means a native call was made. */
 	readonly submitText?: (text: string, mode: WorkingInputMode) => "submitted" | "session-changed" | "unavailable";
-	/** Resolve without dispatching. A reason refuses; the handoff runs only under the original admission. */
-	readonly prepareSkill?: (skill: SkillInvocation) => Promise<string | (() => boolean)>;
+	/** A callback dispatches under the original admission. A string refuses; undefined submits the draft literally. */
+	readonly prepareSkill?: (draft: string) => Promise<string | (() => boolean) | undefined>;
 	/** The semantic event: which way the session axis moved, and why. */
 	readonly event: SessionEvent;
 	/**

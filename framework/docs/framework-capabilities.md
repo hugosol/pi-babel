@@ -515,11 +515,7 @@ A `submitted` status means the native call was initiated, not that a model consu
 **Initial Skill.** Use `await binding.submitSkill(sessionId, { name, args, instructions })` for a
 Task or external node. Give the bare name, the argument text (including its quoting), and any
 additional instructions; use empty strings for omitted text. The same readiness, business grants
-and submission results apply as for `submitText`. The Skill must be available to this session;
-a file path is not a selector. The expanded Skill and instructions enter the same user input.
-A rejected Skill does not send the instructions separately. In particular, OMP's public Skill
-builder does not authorize model mentions: references needing that authorization are refused,
-not silently converted to text or sent with developer authority.
+and submission results apply as for `submitText`. The host resolves the explicit `/skill:name` draft, including skills hidden from the model listing. Arguments and instructions travel in one user turn. A submission receipt does not confirm expansion or execution.
 
 **Startup activation is an intent, and it is not awaited.** An implementation that declares `startup`
 receives one `StartupDelivery` at the process's first owner session start, and only when the selected

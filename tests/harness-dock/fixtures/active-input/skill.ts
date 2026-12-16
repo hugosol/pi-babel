@@ -1,6 +1,3 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { ompAdapter, type OmpExtensionApi } from "../../../../adapters/omp";
 import { piAdapter, type PiExtensionApi } from "../../../../adapters/pi";
 import { defineExtension, defineImplementation, type SkillInvocation } from "../../../../framework/interface";
@@ -28,12 +25,8 @@ export default function probe(api: PiExtensionApi | OmpExtensionApi) {
 
 	async function submit(sessionId: string) {
 		if (!binding.bound) throw new Error("Skill probe did not bind");
-		const release = join(process.env.DOCK_INPUT_DIR!, "release");
-		while (!existsSync(release)) await delay(10, undefined, { ref: false });
-		const calls = JSON.parse(process.env.DOCK_SKILLS!) as SkillInvocation[];
-		for (const [index, skill] of calls.entries()) {
-			const result = await binding.submitSkill(sessionId, skill);
-			process.stderr.write(`dock-skill:${index}:${result.status}:${result.status === "rejected" ? result.reason : ""}\n`);
-		}
+		const skill = JSON.parse(process.env.DOCK_SKILL!) as SkillInvocation;
+		const result = await binding.submitSkill(sessionId, skill);
+		process.stderr.write(`dock-skill:${result.status}:${result.status === "rejected" ? result.reason : ""}\n`);
 	}
 }

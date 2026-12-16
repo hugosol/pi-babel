@@ -88,7 +88,7 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 		}
 		const target = { sessionId, agentType: host, chatId };
 		const send = (input: string | typeof skill) => deliver(data.inputPort, token, { ...target, input });
-		expect(await send({ ...skill, name: "not-installed" })).toMatchObject({ status: "rejected", reason: expect.stringContaining("not found") });
+
 		const text = "/skill:dock-review literal 雪\nAH04-TEXT";
 		expect(await send(text)).toEqual({ status: "submitted" });
 		await until("held model request", () => capture.requests().length === 1);
@@ -118,6 +118,12 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 		expect(continuation.raw).toContain("AH12-TOOL-RESULT");
 		const next = continuation.json as { messages: { role: string; content: unknown }[] };
 		expect(next.messages.filter(m => JSON.stringify(m.content).includes(steer)).map(m => m.role)).toEqual(["user"]);
+		const missing = { name: "not-installed", args: "", instructions: "AH04-MISSING" };
+		expect(await send(missing)).toEqual({ status: "submitted" });
+		await until("unregistered command", () => settled(4));
+		expect(capture.requests()).toHaveLength(5);
+		const last = capture.requests()[4]!.json as typeof next;
+		expect(last.messages.filter(m => JSON.stringify(m.content).includes("/skill:not-installed AH04-MISSING")).map(m => m.role)).toEqual(["user"]);
 		expect(capture.requests().some(r => r.raw.includes(token))).toBe(false);
 		expect(JSON.stringify(readSessionLog(root.sessionDir).entries).includes(token)).toBe(false);
 		if (session instanceof PiSession) await session.request({ type: "prompt", message: "/connect-bot off" });
@@ -125,7 +131,7 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 		await until("authenticated release", () => released);
 		const stale = await sealInput(token, { ...target, input: "STALE" });
 		await expect(stale.post(data.inputPort)).rejects.toThrow();
-		console.log(`AH04 ${host}: missing Skill refused, literal and user Skill consumed, rounds 1/2, AH12 steer consumed before tool continuation, listener revoked`);
+		console.log(`AH04 ${host}: literal and user Skill consumed, rounds 1/2, AH12 steer consumed before tool continuation, listener revoked`);
 	} finally {
 		reply.resolve();
 		resumeTool.resolve();
