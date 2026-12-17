@@ -35,7 +35,7 @@ export function errorMessage(error: unknown): string {
 
 export function writeFile(root: string, relative: string, bytes: Buffer, effects: string[]) {
   const { path } = fileAt(root, relative, effects);
-  const temporary = join(dirname(path), `.pstack-write-${randomUUID()}`);
+  const temporary = join(dirname(path), `.suite-write-${randomUUID()}`);
   const fd = openSync(temporary, "wx");
   try {
     try {

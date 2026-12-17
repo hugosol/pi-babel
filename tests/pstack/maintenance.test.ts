@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { copyPstackMaintenance } from "./setup-fixture";
 
 const toolkit = join(import.meta.dir, "../..");
+const revision = "a".repeat(40);
+const license = "Permission to redistribute this fixture.\n";
 const upstream = "pstack-suite/upstream";
 const generated = "pstack-suite/generated";
 const manifest = "pstack-suite/manifest.json";
@@ -38,8 +41,7 @@ function runAt(root: string, command: string, ...args: string[]) {
 }
 
 function workspace(root: string) {
-  cpSync(join(toolkit, "package.json"), join(root, "package.json"));
-  cpSync(join(toolkit, "pstack-suite/maintenance"), join(root, "pstack-suite/maintenance"), { recursive: true });
+  copyPstackMaintenance(root);
   function put(path: string, bytes: string | Uint8Array) {
     const target = join(root, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -54,9 +56,14 @@ function workspace(root: string) {
     { source: "plugin/stamp.bin", output: "skills/example/stamp.bin", kind: "binary" },
   ];
   function select(...selected: typeof files) {
-    json(manifest, { upstream: { repository: "https://example.invalid/plugin", revision: "fixture-v1", version: "1.0" }, files: selected });
+    json(manifest, {
+      upstream: { repository: "https://example.invalid/plugin", revision, version: "1.0" },
+      licenses: { plugin: "LICENSE" },
+      files: [...selected, { source: "plugin/LICENSE", output: "LICENSE", kind: "text" }],
+    });
   }
   select(...files);
+  put(`${upstream}/plugin/LICENSE`, license);
   put(`${upstream}/plugin/skill.md`, "# Example\r\nInvoke `/example` manually.\r\nKeep this.\n");
   put(`${upstream}/plugin/notes.txt`, "with accent: é\r\nlone\rCR and no final newline");
   put(`${upstream}/plugin/stamp.bin`, Uint8Array.of(0, 13, 10, 255, 128, 13));
@@ -251,6 +258,7 @@ test("build refreshes the mapping report after an adaptation changes", () => fix
 test("upstream compares only the specified local baseline against raw snapshot sources", () => fixture(root => {
   const f = workspace(root);
   const local = join(root, "separate baseline");
+  f.put("separate baseline/plugin/LICENSE", license);
   f.put("separate baseline/plugin/skill.md", "# Example\nInvoke `/example` manually.\nKeep this.\n");
   f.put("separate baseline/plugin/notes.txt", "with accent: é\nlone\rCR and no final newline");
   f.put("separate baseline/plugin/stamp.bin", Uint8Array.of(0, 13, 10, 255, 128, 13));
@@ -264,7 +272,7 @@ test("upstream compares only the specified local baseline against raw snapshot s
   const before = tree(root);
   const changed = f.run("upstream", "--", "--local", local);
   expect(changed).toMatchObject({ exit: 1 });
-  expect(changed.out).toContain("fixture-v1");
+  expect(changed.out).toContain(revision);
   expect(changed.out).toContain(local);
   expect(changed.out).toContain("--- snapshot/plugin/notes.txt\n+++ local/plugin/notes.txt");
   expect(changed.out).toContain("-lone\rCR and no final newline\n\\ No newline at end of file\n+new upstream paragraph\n");
@@ -283,7 +291,7 @@ test("help is read-only and invalid invocation exits 2 instead of building", () 
   const f = workspace(root);
   unlinkSync(join(root, manifest)); // help and usage errors must not load inputs
   const before = tree(root);
-  for (const command of ["build", "check", "update", "upstream"]) {
+  for (const command of ["build", "check", "update", "upstream", "setup"]) {
     const help = f.run(command, "--", "--help");
     expect(help).toMatchObject({ exit: 0 });
     expect(help.out).toContain(`bun run pstack:${command}`);

@@ -4,7 +4,13 @@ import { readFile, writeFile } from "./files";
 import { parseJson, record, relativePath, type Manifest } from "./inputs";
 
 const manifestPath = "manifest.json";
-const versionPath = "pstack/.cursor-plugin/plugin.json";
+
+export interface VersionSource {
+  name: string;
+  versionPath: string;
+  validatePlugin?(plugin: Record<string, unknown>, upstream: Manifest["upstream"]): void;
+}
+
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 
 function localGit(local: string) {
@@ -66,7 +72,8 @@ function readCommittedFiles(git: (args: string[], input?: Buffer) => Buffer, rev
  * Each file replacement is atomic, but the update as a whole is not. If publication
  * fails, effects records completed writes and directory creation; nothing is rolled back.
  */
-export function updateUpstream(root: string, local: string, manifest: Manifest, effects: string[]): void {
+export function updateUpstream(root: string, local: string, manifest: Manifest, effects: string[], suite: VersionSource): void {
+  const { versionPath } = suite;
   const checkout = resolve(local);
   const directory = lstatSync(checkout, { throwIfNoEntry: false });
   if (!directory?.isDirectory() || directory.isSymbolicLink()) {
@@ -101,12 +108,14 @@ export function updateUpstream(root: string, local: string, manifest: Manifest, 
     throw new Error(`${versionPath}: expected a SemVer version`);
   }
 
+  suite.validatePlugin?.(plugin, manifest.upstream);
+
   // Parse the original document, not the validated projection, so extra fields survive.
   const original = readFile(root, manifestPath);
   if (!original) throw new Error(`${manifestPath}: missing input file`);
   const doc = record(parseJson(original, manifestPath), manifestPath);
   const upstream = record(doc.upstream, `${manifestPath}: upstream`);
-  const version = `pstack ${plugin.version}`;
+  const version = `${suite.name} ${plugin.version}`;
   let updated: Buffer | undefined;
   if (upstream.revision !== revision || upstream.version !== version) {
     upstream.revision = revision;

@@ -6,6 +6,7 @@ framework/.runtime/
 # Disposable workflow acceptance evidence is retained locally, not shipped.
 /.scratch
 /pstack-suite/mapping.html
+/rust-suite/mapping.html
 /.scratch/pstack-maintenance/evidence/
 /pstack-suite/models.local.json
 /pstack-suite/models-ownership.local.json

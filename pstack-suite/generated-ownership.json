@@ -2,6 +2,7 @@
   "version": 1,
   "files": {
     "LICENSE": "bc957ca6bee02792566a1a028d105e02e247c6e77cf057061674273da77b200e",
+    "SOURCES.json": "7b99b527455e0ca4be5e0e5af4d98d6490eab8c452dc1fafa9cf2de4fd633298",
     "licenses/cursor-team-kit.txt": "702f5f331b56aff0e33d8c7826df5202559f894145eb70355c6477b55b5bb8a0",
     "persona-templates/comment-sicko.md": "896834eac01e9a2faa38995df29730c8a7614db964391efeaff3366ef3f1f521",
     "persona-templates/poteto-agent.md": "23bbe29ac1762d3e1358ff73ca0b9a49e5c6018074ac0cbf83c4c249c74880fa",

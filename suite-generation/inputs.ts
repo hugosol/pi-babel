@@ -72,12 +72,51 @@ export function relativePath(value: unknown, label: string): string {
   return path;
 }
 
-export function loadManifest(root: string): Manifest {
+interface SelectedManifest extends Manifest {
+  sources: Record<string, { source: string; license: string }>;
+}
+
+function sourceLicenses(value: unknown, outputs: Map<string, Resource>): SelectedManifest["sources"] {
+  const label = "manifest.json: licenses";
+  const grants = new Map<string, string>();
+  for (const [prefix, path] of Object.entries(record(value, label))) {
+    if (prefix) relativePath(prefix, label);
+    const output = relativePath(path, label);
+    const license = outputs.get(output);
+    if (!license || license.mapping || license.kind !== "text") {
+      throw new Error(`${label}: ${output} must be a registered, unmapped text file`);
+    }
+    if (prefix && !license.origin && !license.source.startsWith(`${prefix}/`)) {
+      throw new Error(`${label}: ${output} is not from ${prefix}/`);
+    }
+    grants.set(prefix, output);
+  }
+  const sources: SelectedManifest["sources"] = Object.create(null);
+  for (const { source, origin, output } of outputs.values()) {
+    if (origin === "runtime") continue;
+    let license = grants.get("");
+    for (let end = source.lastIndexOf("/"); end > 0; end = source.lastIndexOf("/", end - 1)) {
+      const match = grants.get(source.slice(0, end));
+      if (match) {
+        license = match;
+        break;
+      }
+    }
+    if (!license) throw new Error(`${label}: no license for ${source}`);
+    sources[output] = { source, license };
+  }
+  return sources;
+}
+
+export function loadManifest(root: string): SelectedManifest {
   const label = "manifest.json";
   const input = record(parseJson(inputFile(root, label), label), label);
   const provenance = record(input.upstream, `${label}: upstream`);
   if (!Array.isArray(input.files)) throw new Error(`${label}: expected a files array`);
-  const outputs = new Set<string>();
+  const revision = required(provenance.revision, `${label}: upstream.revision`);
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision)) throw new Error(`${label}: upstream.revision must be a full Git commit ID`);
+  const outputs = new Set<string>(["sources.json"]);
+  const dependencies = new Map<string, string[]>();
   const sources = new Map<string, Resource["kind"]>();
   const files = input.files.map((item, index): Resource => {
     const where = `${label}: files[${index}]`;
@@ -88,6 +127,10 @@ export function loadManifest(root: string): Manifest {
     const output = relativePath(row.output, `${where}.output`);
     if (outputs.has(output.toLowerCase())) throw new Error(`${where}: duplicate output ${output}`);
     outputs.add(output.toLowerCase());
+    if (row.requires !== undefined) {
+      if (!Array.isArray(row.requires)) throw new Error(`${where}: requires must be an array of output paths`);
+      dependencies.set(output, row.requires.map(path => relativePath(path, `${where}.requires`)));
+    }
     const kind = row.kind;
     if (kind !== "text" && kind !== "binary") throw new Error(`${where}: kind must be text or binary`);
     const sourceKey = `${origin ?? "upstream"}/${source}`.toLowerCase();
@@ -99,10 +142,17 @@ export function loadManifest(root: string): Manifest {
     if (mapping !== undefined && origin === "runtime") throw new Error(`${where}: runtime sources are authored directly, not mapped`);
     return { source, origin, output, kind, mapping };
   });
+  const selected = new Map(files.map(file => [file.output, file]));
+  for (const [owner, required] of dependencies) {
+    for (const output of required) {
+      if (!selected.has(output)) throw new Error(`${label}: ${owner} requires missing output ${output}`);
+    }
+  }
   return {
+    sources: sourceLicenses(input.licenses, selected),
     upstream: {
       repository: required(provenance.repository, `${label}: upstream.repository`),
-      revision: required(provenance.revision, `${label}: upstream.revision`),
+      revision,
       version: required(provenance.version, `${label}: upstream.version`),
     },
     files,
@@ -168,7 +218,11 @@ export function render(root: string, files: readonly Resource[]): RenderedResour
     const input = inputFile(root, `${origin ?? "upstream"}/${source}`);
     if (kind === "binary") return { source, output, mapping, bytes: input, original: "", edits: [] };
     const original = text(input, source);
-    const edits = mapping ? editsFor(original, resource, loadMapping(root, `mappings/${mapping}`)) : [];
+    if (!mapping) {
+      const bytes = input.includes("\r\n") ? Buffer.from(original) : input;
+      return { source, output, bytes, original, edits: [] };
+    }
+    const edits = editsFor(original, resource, loadMapping(root, `mappings/${mapping}`));
     const chunks: string[] = [];
     let end = 0;
     for (const edit of edits) {

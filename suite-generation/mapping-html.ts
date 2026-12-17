@@ -267,7 +267,7 @@ const script = `
   new ResizeObserver(() => document.documentElement.style.setProperty('--bar-height', bar.offsetHeight + 'px')).observe(bar);
 })();`;
 
-export function writeMappingHtml(root: string, manifest: Manifest, delivery: readonly RenderedResource[], effects: string[]): void {
+export function writeMappingHtml(root: string, manifest: Manifest, delivery: readonly RenderedResource[], effects: string[], name: string): void {
   const specifications = new Map(manifest.files.map(file => [file.output, file]));
   const mapped = delivery.filter(resource => resource.edits.length > 0);
   let matching = 0;
@@ -307,12 +307,12 @@ export function writeMappingHtml(root: string, manifest: Manifest, delivery: rea
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${scriptHash}'; base-uri 'none'; form-action 'none'">
-<title>Mapping report · pstack-suite</title>
+<title>Mapping report · ${escape(name)}-suite</title>
 <style>${styles}</style>
 </head>
 <body data-view="unified">
 <header class="topbar">
-  <div class="toolbar"><h1>pstack-suite <span class="muted">· mapping report</span></h1>
+  <div class="toolbar"><h1>${escape(name)}-suite <span class="muted">· mapping report</span></h1>
     <span class="stats">${mapped.length} mapped files · ${matching} matching · ${attention} outputs to review</span>
     <div class="controls"><div class="segmented" aria-label="Diff layout"><button type="button" data-view-button="unified" aria-pressed="true">Unified</button><button type="button" data-view-button="split" aria-pressed="false">Split</button></div><button type="button" id="theme">Theme: Auto</button></div>
   </div>
