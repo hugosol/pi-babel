@@ -266,6 +266,8 @@ export interface ImplementationDeclaration<State> {
 	readonly subscriptions?: readonly ImplementationSubscription<State>[];
 	/** The implementations of the definition's commands, keyed by command name. */
 	readonly commands?: ImplementationCommands<State>;
+	/** Named predicates receive only the text the host supplied for this run. */
+	readonly promptConditions?: Readonly<Record<string, (input: string) => boolean>>;
 	/** Static tool declarations; execution receives this implementation's one business state. */
 	readonly tools?: readonly ToolDeclaration<State>[];
 	/**
@@ -345,6 +347,7 @@ export interface ExtensionImplementation {
 	 * an implementation which never arrived refuses the binding.
 	 */
 	readonly commands?: CommandImplementations;
+	readonly promptConditions?: ImplementationDeclaration<never>["promptConditions"];
 	/** Tools materialized over the same state as every other implementation slot. */
 	readonly tools?: readonly (Omit<ToolDeclaration<never>, "execute"> & {
 		readonly execute: (params: unknown, delivery: ToolExecutionDelivery) => ToolExecutionResult | Promise<ToolExecutionResult>;
@@ -491,6 +494,7 @@ function materializeImplementation<State>(
 	const cleanup = declaration.cleanup;
 	return {
 		...(commands === undefined ? {} : { commands }),
+		...(declaration.promptConditions === undefined ? {} : { promptConditions: declaration.promptConditions }),
 		...(declaration.tools === undefined ? {} : { tools: declaration.tools.map(({ execute, ...tool }) => ({
 			...tool,
 			execute: (params: unknown, delivery: ToolExecutionDelivery) => execute(state, params, delivery),

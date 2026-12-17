@@ -424,13 +424,12 @@ export interface ViewedSessionPort {
 /**
  * The facts a harness adapter resolves for one agent-run initiation.
  *
- * A run initiation is the semantic clock of injected-prompt contribution: the adapter
- * answers which owner governs the run and what the current branch already persists, and
- * the framework decides from those facts and the owner's State alone. Nothing about a
- * slot's progress is stored: whether a slot has already contributed is a fact of the
- * branch, so a re-entered delivery decides the same way.
+ * The adapter supplies the current input, owner and branch at run initiation, not on
+ * each provider request. The branch alone records which first slots have contributed.
  */
 export interface RunDelivery {
+	/** Host-provided text for this initiation only. Absent when there is no user input. */
+	readonly input?: string;
 	/** The owner whose State governs this run, as the adapter resolved it. */
 	readonly owner: OwnerReference;
 	/**

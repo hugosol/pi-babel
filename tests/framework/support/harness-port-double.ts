@@ -390,7 +390,7 @@ export interface PortDouble {
 	/** Delivers one run initiation to every extension bound so far, and waits for it. */
 	initiateRun(
 		owner: OwnerReference,
-		options?: { readonly contributionIdentities?: readonly string[] },
+		options?: { readonly contributionIdentities?: readonly string[]; readonly input?: string },
 	): Promise<RunInitiation>;
 }
 
@@ -830,6 +830,7 @@ export function portDouble(options: PortDoubleOptions = {}): PortDouble {
 				const prepared = await handler({
 					owner,
 					contributionIdentities: options.contributionIdentities ?? [],
+					input: options.input,
 					markers: markerTransport(markers),
 				});
 				if (prepared?.contribution !== undefined) return { contribution: prepared.contribution, markers };

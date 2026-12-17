@@ -37,6 +37,7 @@ export function observeRunInitiation(
 			const recorded = context.record(ctx);
 			const contribution = handler(defineAdapterDelivery("run", {
 				owner: context.owner(recorded),
+				input: event?.reason === "revive" ? undefined : event?.prompt,
 				contributionIdentities: contributionIdentitiesOf(ctx),
 				markers: context.markers(ctx),
 			}));

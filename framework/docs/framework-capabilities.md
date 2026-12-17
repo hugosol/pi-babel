@@ -306,6 +306,16 @@ and are not parameters.
 | `tag` | `string` | The slot's identity within the extension; with `id` it forms `${id}:${tag}`. One rule per slot. |
 | `strategy` | `PromptStrategy` | When the slot contributes (see below). |
 | `content` | `string` | The text the slot contributes. |
+| `condition?` | `string` | Name of a predicate in `defineImplementation({ promptConditions: … })`. A missing implementation prevents binding. |
+
+Each predicate has the signature `(input: string) => boolean`. OMP supplies the current
+`before_agent_start` text, which may include host transformations or several queued messages.
+Without input, the framework skips conditional slots. Unconditional slots work as before.
+
+The framework tries pending first slots before repeating slots, in declaration order within
+each strategy. The first match contributes. A miss leaves the slot available. If a predicate
+throws, the framework reports the slot identity without the input or exception text and
+continues selection. Only the contribution on the current branch spends a first slot.
 
 A run-initiation evaluation is not a provider-request clock; tool continuations can make further
 requests without another contribution. Hidden visibility does not select a model role, and an

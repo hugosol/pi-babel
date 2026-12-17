@@ -226,7 +226,11 @@ test("Pstack native mode / P16/P17/P40: only new contributions stop when toggled
     await turn(on, "The first request after restoring enabled.");
     const afterOn = journalState(on, file);
     expect(afterOn.values).toEqual(beforeOn.values);
-    expect(afterOn.contributions).toHaveLength(3);
+    expect(afterOn.contributions).toMatchObject([
+      { customType: "poteto-mode:engineering", display: false, attribution: "agent" },
+      { customType: "poteto-mode:reminder", display: false, attribution: "agent" },
+      { customType: "poteto-mode:reminder", display: false, attribution: "agent" },
+    ]);
     expect(afterOn.contributions.slice(0, 2)).toEqual(beforeOn.contributions);
     expect(guidanceCounts()).toEqual([[1, 0], [1, 0], [1, 1], [1, 2]]);
     dock.journal("after-on-resume", file);

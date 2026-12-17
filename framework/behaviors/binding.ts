@@ -114,15 +114,13 @@ function actionsImplementationOf(
  * registers anything. Returns the failure detail, or `undefined` when the definition
  * can be bound.
  *
- * The last rule is the declaration/implementation pair: the definition names its commands as
- * plain data, and the implementation the factory built is what runs. A pair that is incomplete —
- * a directed command with nothing to run, an `actions` command missing one of the actions its own
- * help lists, or an implementation of the other kind — is refused before the first registration
- * rather than registered as something that would do nothing.
+ * Command and prompt condition names in the definition must resolve to implementations
+ * before the first registration.
  */
 function findInitializationFailure(
 	definition: ExtensionDefinition,
 	implementations: CommandImplementations,
+	conditions: ExtensionImplementation["promptConditions"],
 ): string | undefined {
 	if (definition.id.trim().length === 0) return "the definition declares no extension id";
 	if (definition.displayName.trim().length === 0) return "the definition declares no display name";
@@ -171,6 +169,13 @@ function findInitializationFailure(
 			if (isDirectedImplementation(implementation)) {
 				return `command "${command.name}" declares control kind "actions", but its injected implementation is a directed implementation`;
 			}
+		}
+	}
+
+	for (const { tag, condition } of definition.prompts ?? []) {
+		if (condition === undefined) continue;
+		if (!conditions || !Object.prototype.hasOwnProperty.call(conditions, condition) || typeof conditions[condition] !== "function") {
+			return `prompt "${tag}" declares condition "${condition}" without an implementation`;
 		}
 	}
 
@@ -485,13 +490,15 @@ export function bindExtension(
 		return { bound: false, failures: [failure] };
 	};
 
-	const detail = findInitializationFailure(definition, implementation.commands ?? {});
+	const { promptConditions } = implementation;
+	const detail = findInitializationFailure(definition, implementation.commands ?? {}, promptConditions);
 	if (detail !== undefined) return refuse({ kind: "initialization", detail });
 	const tools = implementation.tools ?? [];
 	if (tools.length > 0 && port.registerTool === undefined) {
 		return refuse({ kind: "initialization", detail: "adapter does not provide tool registration" });
 	}
-	const contributions = createContributionBinding(definition, tools, () => delivering);
+	const contributions = createContributionBinding(definition, tools, () => delivering,
+		promptConditions && { predicates: promptConditions, reportDiagnostic: port.reportDiagnostic });
 
 	// The groups this binding's implementation declared: the whole subscription surface, each group
 	// carrying the one scope it observes under. A definition that declared none subscribes nothing
@@ -751,7 +758,7 @@ export function bindExtension(
 					if (!delivering) return undefined;
 					publishMarkerOnRun(definition, run, seat);
 					const contribution = integration.runInitiation.contribute && stateValueFor(definition, state, run.owner)
-						? contributions.planPrompt(new Set(run.contributionIdentities)) : undefined;
+						? contributions.planPrompt(new Set(run.contributionIdentities), run.input) : undefined;
 					const entry = readyEntry;
 					const systemContext = entry && run.owner.kind === "owner" && run.owner.key === readyOwnerKey
 						? entry.readiness.prompt(entry.participant) : undefined;

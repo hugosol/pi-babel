@@ -20,5 +20,7 @@ export type PromptStrategy = "first-enabled-run" | "every-enabled-run";
 export interface PromptDeclaration {
 	readonly tag: string;
 	readonly strategy: PromptStrategy;
+	/** Name of a synchronous predicate in the implementation's `promptConditions`. */
+	readonly condition?: string;
 	readonly content: string;
 }
