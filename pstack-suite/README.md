@@ -1,6 +1,6 @@
 # pstack Suite 资源维护
 
-从 toolkit 根目录运行以下命令。使用根 `package.json` 指定的 Bun；构建不联网，也不调用 OMP。
+从 toolkit 根目录运行以下命令，使用根 `package.json` 指定的 Bun。维护命令依赖与 `pstack-suite/` 同级的 [suite-generation/](../suite-generation/)。单独复制维护环境时保留这两个目录和根 `package.json`，无需复制 Rust Suite。构建不联网，也不调用 OMP。
 
 ```sh
 bun run pstack:build
@@ -23,7 +23,9 @@ Windows 比较示例：`bun run pstack:upstream -- --local "C:/src/cursor/plugin
 
 ## 资源与来源
 
-[固定清单](manifest.json) 逐文件记录交付资产；下面的分类同时标明扩展时应使用的来源和许可证。pstack 及 Cursor Team Kit 来自同一 cursor/plugins 固定提交，当前提交以清单的 `upstream.revision` 为准；两者分别保留各自的上游授权文件，不能用一份授权替代不同来源的记录。
+[固定清单](manifest.json) 逐文件记录交付资产。pstack 和 Cursor Team Kit 来自同一 cursor/plugins 提交，`upstream.revision` 必须是完整的 Git 提交 SHA。`pstack:build` 生成 [generated/SOURCES.json](generated/SOURCES.json)，记录上游仓库、提交和版本，并按交付路径列出上游源文件和对应的授权文件。`pstack:check` 同时核对这份记录。
+
+清单顶层的 `licenses` 按上游来源目录指定相对于 `generated/` 的授权文件。`pstack` 使用 `LICENSE`，`cursor-team-kit` 使用 `licenses/cursor-team-kit.txt`。两个授权文件都必须在 `files` 中登记为不带映射的上游文本，不能共用一份授权。
 
 | 类别 | 相对布局与来源 | 读取方式及边界 |
 | --- | --- | --- |
@@ -94,7 +96,7 @@ Windows 机械检查：`bun test tests/pstack/forge-delivery.test.ts`。设置 `
 
 ## 更新流程
 
-[manifest.json](manifest.json) 记录上游仓库、固定提交和版本，以及每个源文件及其确切交付位置。上游授权保留在[交付许可证](generated/LICENSE)。未交付能力的来源和边界见[资源与来源](#资源与来源)。
+[manifest.json](manifest.json) 记录上游仓库、固定提交和版本，以及每个源文件及其确切交付位置。各来源的授权文件和未交付能力的边界见[资源与来源](#资源与来源)。
 
 1. 在本地上游 Git 仓库选择目标 HEAD。可先用 `pstack:upstream -- --local <绝对目录>` 比较工作区文件；注意该只读比较读取工作区，未提交修改不代表 HEAD 内容。
 2. 运行 `bun run pstack:update -- --local <上游仓库根目录的绝对路径>`。命令固定一次 HEAD，读取同一提交内的原始文件字节；工作区未提交修改、上游新增但未登记的文件都不会进入快照。命令不 fetch、不 pull，也不改上游仓库。

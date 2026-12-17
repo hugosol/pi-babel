@@ -1,0 +1,14 @@
+[
+  {
+    "name": "native-role",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "# std-docs-researcher",
+    "replace": "---\nblocking: true\nname: std-docs-researcher\ndescription: Research versioned Rust standard library APIs.\n---\n\n# std-docs-researcher\n\nFirst read agents/_shared/fetch-strategy.md under the absolute generated root supplied by the parent. Follow it for all retrieval and caching. Resolve _negotiation relative to agents. Cite the verified URL and version, note missing examples instead of inventing them."
+  },
+  {
+    "name": "versioned-std",
+    "reason": "Use the native research role and isolated CLI session with versioned documentation evidence.",
+    "anchor": "## Fetch\n\nUse available tools to get doc.rust-lang.org content.\n\n## Cache\n\nLocation: `~/.claude/cache/rust-docs/std/{module}/{item}.json`\nTTL: 30 days (std is stable)\n\n",
+    "replace": "For version-specific answers insert the Rust version before /std/ and verify the page header.\n\n"
+  }
+]

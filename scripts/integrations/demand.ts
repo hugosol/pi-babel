@@ -121,7 +121,7 @@ interface UsageRole {
 
 interface DefinitionCommandScan {
 	readonly name: string;
-	readonly control?: "toggle" | "directed" | "actions";
+	readonly control?: IntegrationCommand["control"];
 	readonly actions: readonly string[];
 	readonly origin: SourceLocation;
 }
@@ -350,7 +350,7 @@ function analyzeSelectedDemand(
 	if (
 		definition !== undefined &&
 		implementation.views.length === 0 &&
-		definition.commands.some(command => command.control === "directed" || command.control === "actions")
+		definition.commands.some(command => command.control !== undefined && command.control !== "toggle")
 	) {
 		addDiagnostic(collector, {
 			...definition.origin,
@@ -759,12 +759,13 @@ function definitionCommand(
 		});
 		return undefined;
 	}
-	if (control !== undefined && control !== "toggle" && control !== "directed" && control !== "actions") {
+	const knownControl = control === "toggle" || control === "directed" || control === "actions" || control === "free";
+	if (control !== undefined && !knownControl) {
 		diagnostics.push({
 			...origin,
 			code: "demand/definition",
 			message: `Command "${name}" declares unknown control kind "${control}".`,
-			suggestion: "Use one of the framework's control kinds: toggle, directed or actions.",
+			suggestion: "Use one of the framework's control kinds: toggle, directed, actions or free.",
 		});
 	}
 	const actionsValue = value.properties.get("actions")?.value;
@@ -774,7 +775,7 @@ function definitionCommand(
 			: [];
 	return {
 		name,
-		...(control === "toggle" || control === "directed" || control === "actions" ? { control } : {}),
+		...(knownControl ? { control } : {}),
 		actions,
 		origin,
 	};
@@ -815,7 +816,7 @@ function planCommandsFor(
 	implementation: ImplementationScan,
 	collector: DemandCollector,
 ): (IntegrationCommand & { readonly origin: SourceLocation })[] {
-	const commands = new Map<string, { name: string; control: "toggle" | "directed" | "actions"; origin: SourceLocation }>();
+	const commands = new Map<string, IntegrationCommand & { readonly origin: SourceLocation }>();
 	for (const command of definition?.commands ?? []) {
 		if (command.control === undefined) {
 			addDiagnostic(collector, {

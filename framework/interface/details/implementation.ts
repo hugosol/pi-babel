@@ -25,7 +25,7 @@
  * Creation is not an effect: neither `create` nor returning a state may send a remote request or
  * start a timer, because a definition can still be refused afterwards.
  */
-import type { ActionDelivery, CommandDelivery, CommandImplementations, RecognizedDirective } from "../command";
+import type { ActionDelivery, CommandDelivery, CommandImplementations, FreeCommandResult, RecognizedDirective } from "../command";
 import type { FeedbackTransport } from "../feedback";
 import type { CatalogPriceSource, ProviderAccess } from "../provider";
 import type {
@@ -238,11 +238,8 @@ export type ImplementationAction<State> = (state: State, delivery: ActionDeliver
  */
 export type ActionsImplementationHandlers<State> = Readonly<Record<string, ImplementationAction<State>>>;
 
-/**
- * One authored command, in the same two forms a resolved implementation has: a `directed`
- * command is the object with `run`, and an `actions` command is its named action table.
- */
 export type CommandImplementationHandlers<State> =
+	| ((state: State, delivery: ActionDelivery) => FreeCommandResult | Promise<FreeCommandResult>)
 	| DirectedImplementationHandlers<State>
 	| ActionsImplementationHandlers<State>;
 
@@ -266,6 +263,8 @@ export interface ImplementationDeclaration<State> {
 	readonly subscriptions?: readonly ImplementationSubscription<State>[];
 	/** The implementations of the definition's commands, keyed by command name. */
 	readonly commands?: ImplementationCommands<State>;
+	/** Named predicates receive only the text the host supplied for this run. */
+	readonly promptConditions?: Readonly<Record<string, (input: string) => boolean>>;
 	/** Static tool declarations; execution receives this implementation's one business state. */
 	readonly tools?: readonly ToolDeclaration<State>[];
 	/**
@@ -345,6 +344,7 @@ export interface ExtensionImplementation {
 	 * an implementation which never arrived refuses the binding.
 	 */
 	readonly commands?: CommandImplementations;
+	readonly promptConditions?: ImplementationDeclaration<never>["promptConditions"];
 	/** Tools materialized over the same state as every other implementation slot. */
 	readonly tools?: readonly (Omit<ToolDeclaration<never>, "execute"> & {
 		readonly execute: (params: unknown, delivery: ToolExecutionDelivery) => ToolExecutionResult | Promise<ToolExecutionResult>;
@@ -424,6 +424,10 @@ function materializeCommands<State>(
 ): CommandImplementations {
 	const resolved: Record<string, CommandImplementations[string]> = {};
 	for (const [name, command] of Object.entries(commands)) {
+		if (typeof command === "function") {
+			resolved[name] = delivery => command(state, delivery);
+			continue;
+		}
 		if (isDirectedCommand(command)) {
 			resolved[name] = {
 				run: (directive, delivery) => command.run(state, directive, delivery),
@@ -491,6 +495,7 @@ function materializeImplementation<State>(
 	const cleanup = declaration.cleanup;
 	return {
 		...(commands === undefined ? {} : { commands }),
+		...(declaration.promptConditions === undefined ? {} : { promptConditions: declaration.promptConditions }),
 		...(declaration.tools === undefined ? {} : { tools: declaration.tools.map(({ execute, ...tool }) => ({
 			...tool,
 			execute: (params: unknown, delivery: ToolExecutionDelivery) => execute(state, params, delivery),

@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { render, type Manifest } from "../../pstack-suite/maintenance/inputs";
-import { writeMappingHtml } from "../../pstack-suite/maintenance/mapping-html";
+import { render, type Manifest } from "../../suite-generation/inputs";
+import { writeMappingHtml } from "../../suite-generation/mapping-html";
 
 const upstream = {
   repository: "https://github.com/cursor/plugins",
@@ -25,7 +25,7 @@ function fixture(run: (root: string, put: (path: string, bytes: string | Uint8Ar
 }
 
 function report(root: string, manifest: Manifest, effects: string[] = []) {
-  writeMappingHtml(root, manifest, render(root, manifest.files), effects);
+  writeMappingHtml(root, manifest, render(root, manifest.files), effects, "pstack");
   return readFileSync(join(root, "mapping.html"), "utf8");
 }
 

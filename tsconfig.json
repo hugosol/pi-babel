@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["adapters", "framework", "extensions", "entrypoints", "tests", "scripts", "pstack-suite/maintenance", "pstack-suite/runtime"]
+  "include": ["adapters", "framework", "extensions", "entrypoints", "tests", "scripts", "suite-generation", "rust-suite/*.ts", "rust-suite/project", "rust-suite/runtime", "pstack-suite/maintenance", "pstack-suite/runtime"]
 }

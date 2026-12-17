@@ -172,7 +172,7 @@ native semantic equivalence, or deploy anything formally. Version evidence belon
 `enabled: true`, and the framework hands that enabling intent to the same business operation
 `/connect-bot` runs: it enqueues a panel registration. The extension is not "connected" because it
 was loaded, because the intent was stated, or because the register request was enqueued. The
-declared `enabled` value — and therefore the `◐ connectBot` marker — stays off until a valid panel
+declared `enabled` value — and therefore the `🤖 connectBot` marker — stays off until a valid panel
 receipt arrives. A refusal — or any other answer that is not a valid registered receipt, including
 a request that never completes — leaves it off with no marker, no state report and no heartbeat,
 and reports the extension's existing failure text.
@@ -238,13 +238,19 @@ Only register and launch observations are unauthenticated bootstrap events. Othe
 `x-herdr-chat-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
 offline retained Chat. An invalid token ends local reporting without attempting to register.
 
+Pi and OMP report the current native session name in `register.data.sessionName`. A string gives
+its name, `null` clears it, and an omitted field leaves the panel's name unchanged when the host
+cannot read it. The existing 10-second heartbeat includes `data.sessionName` only when the name
+changes or a previous update lacks confirmation. The next heartbeat reads the latest name rather
+than replaying a failed update. Connect-bot never writes a name back to the host.
+
 ### Direct session input
 
 Each registration attempts to bind a new OS-assigned port on **127.0.0.1**. The optional
 `inputPort` is an integer (1–65535), never a URL. Absence means undeliverable, not offline.
 Registration refusal (including an ungrouped session), disconnection, revocation or transfer
 retires the listener. The panel must not persist a port or send to a previous admission.
-Both `state` and `heartbeat` carry `data: {value,roundSequence}`. This nonnegative integer starts
+Both `state` and `heartbeat` carry `data.value` and `data.roundSequence`. The sequence starts
 at zero per registration and counts observed owner Round starts, not messages or receipts.
 
 After checking current authorization and selecting one online admission, send **one** direct
@@ -383,7 +389,7 @@ PI_CODING_AGENT_DIR="$PWD/$ACCEPT_ROOT/agent-state" "${OMP_CLI:-omp}" \
   --model <provider>/<model>
 ```
 
-**P18 — the marker follows the receipt.** At the session's start there is no `◐ connectBot` line
+**P18 — the marker follows the receipt.** At the session's start there is no `🤖 connectBot` line
 and no enabled notice. The startup register is attempted without a command; once the isolated panel
 answers, the notification `已接入 herdr-bot 面板（当前 1 个在线会话）` appears (the count is the
 panel's own) and the marker line appears with it. A recording from before launch through that
@@ -411,5 +417,5 @@ Check registration, state changes and explicit disconnect on an isolated panel b
 1. Back up the current load configuration and preserve the implementation it selects. Before stopping it, run `/connect-bot off` and check the old panel row. Disconnect stops local reports and attempts unregister. If the panel did not confirm removal, check its row and expiry settings rather than treating a timeout or process exit as an unregister.
 2. Set `endpoint` in the replacement's [`config.yaml`](config.yaml) to the intended panel. Use `http://127.0.0.1:18787` for a same-host panel on the default port. The panel listener must accept that address.
 3. Switch to exactly one replacement entrypoint in the desired startup mode. Stop discovering the old implementation without removing other extensions you still use. Restart the harness as a whole process.
-4. Check that the panel shows one row for the current session and the TUI shows `◐ connectBot` after the registration receipt. Use `/connect-bot` to register in manual mode. A second `/connect-bot` must reuse the row. Run a turn and check that the panel moves from `工作中` to `等待用户输入`. Run `/connect-bot off` and verify both marker and row are gone.
+4. Check that the panel shows one row for the current session and the TUI shows `🤖 connectBot` after the registration receipt. Use `/connect-bot` to register in manual mode. A second `/connect-bot` must reuse the row. Run a turn and check that the panel moves from `工作中` to `等待用户输入`. Run `/connect-bot off` and verify both marker and row are gone.
 5. To roll back, explicitly disconnect the replacement before stopping it. Restore the previous configuration and implementation as the only load source, then restart and verify against the intended panel.

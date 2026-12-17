@@ -18,8 +18,7 @@
  * can only be read where OMP itself provides it. OMP provides the context to a command handler
  * and to every native session event, so this assembly hands the framework's adapter a surface
  * whose command registration and start subscriptions observe that context and then pass the call
- * through unchanged. Shared logic receives plain data and one injectable capability, and names no
- * native type.
+ * through unchanged. The assembly binds live queries to that context, never to a later delivery.
  *
  * The same is true of the configuration the extension declares: the framework reads and validates
  * `extensions/connect-bot/config.yaml` at binding, and only this assembly can say which repository
@@ -28,6 +27,7 @@
  */
 import { type OmpExtensionApi, type OmpSessionContext, ompAdapter } from "../../../adapters/omp";
 import { type DirectedCommandImplementation } from "../../../framework/interface/command";
+import { readSessionName } from "../../../framework/interface/general/session-name";
 import { defineImplementation } from "../../../framework/interface";
 import type { InputBinding } from "../shared-logic/panel/input";
 import { createConnectBotCommand, type ConnectBotActivation } from "../shared-logic/command/command";
@@ -91,14 +91,15 @@ function managedTimersOf(ctx: ConnectBotSessionContext): ManagedTimers {
 
 /** The facts one invocation's context reports, as the plain data shared logic consumes. */
 function sessionFactsOf(ctx: ConnectBotSessionContext, resumed = false): SessionFacts {
+	const sessionId = ctx.sessionManager.getSessionId();
 	return {
 		agentType: "omp",
-		sessionId: ctx.sessionManager.getSessionId(),
+		sessionId,
+		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
 		// The session_start context was captured before directory preparation.
 		cwd: resumed ? process.cwd() : ctx.cwd,
 		model: ctx.model?.name,
-		sessionName: ctx.sessionManager.getSessionName?.(),
 	};
 }
 
@@ -179,10 +180,8 @@ function observeSessionContext(pi: OmpExtensionApi): {
 /**
  * Assembles connect-bot for OMP in one startup mode.
  *
- * The native surface this extension is allowed reaches shared logic as pure data and one
- * injectable capability: the session facts are read as plain fields, and the managed timer is
- * handed over as the interval capability the heartbeat schedules on. Neither a native type nor a
- * native call leaves the readers above.
+ * The assembly binds the name reader and managed timer to the session that owns the connection.
+ * Shared logic needs no native context or event subscription to observe a rename.
  *
  * The round axis reaches shared logic as the framework's semantic edges: this assembly subscribes
  * `round_start`/`round_end` and hands each delivery's owner to the state machine (`../state-machine`),

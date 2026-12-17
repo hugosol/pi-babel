@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { readFile } from "./files";
-import { parseJson, record, type RenderedResource } from "./inputs";
+import { readFile } from "../../suite-generation/files";
+import { parseJson, record, type RenderedResource } from "../../suite-generation/inputs";
 
 export const bindingsPath = "models.local.json";
 export const modelLedger = "models-ownership.local.json";

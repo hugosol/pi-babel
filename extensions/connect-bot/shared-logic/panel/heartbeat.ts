@@ -16,7 +16,26 @@
  * no record and says nothing at all.
  */
 import type { ManagedTimers, TimerCancel } from "../managed-timer";
-import type { BotSession } from "../session/session";
+import type { BotSession, SessionFacts } from "../session/session";
+import { eventAccepted } from "./client";
+import type { QueuedSender } from "./outbox";
+
+/** Sample at dispatch, not enqueue. A shed beat cannot advance the last accepted name. */
+export function withSessionNames(send: QueuedSender, readName: SessionFacts["readSessionName"], registeredName: string | null | undefined): QueuedSender {
+	let confirmed = registeredName;
+	return event => {
+		if (event.kind !== "heartbeat" || !event.data) return send(event);
+		const name = readName();
+		if (name === undefined || name === confirmed) return send(event);
+		event.data.sessionName = name;
+		// A lost reply can hide a successful write, even if the name changes back before the next beat.
+		confirmed = undefined;
+		return send(event).then(outcome => {
+			if (eventAccepted(outcome)) confirmed = name;
+			return outcome;
+		});
+	};
+}
 
 /** The heartbeat period; the panel expires a session it has not heard from for three of them. */
 export const HEARTBEAT_INTERVAL_MS = 10_000;

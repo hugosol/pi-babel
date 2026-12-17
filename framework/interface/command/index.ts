@@ -14,6 +14,7 @@ export type {
 	CommandActionsDeclaration,
 	CommandDeclaration,
 	CommandDirectedDeclaration,
+	CommandFreeDeclaration,
 	CommandToggleDeclaration,
 	ControlKind,
 } from "./details/definition";
@@ -28,5 +29,7 @@ export type {
 	CommandImplementation,
 	CommandImplementations,
 	DirectedCommandImplementation,
+	FreeCommandImplementation,
+	FreeCommandResult,
 	RecognizedDirective,
 } from "./details/implementation";

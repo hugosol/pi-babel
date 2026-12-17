@@ -423,7 +423,12 @@ export interface OmpRunInitiationResult {
 
 /** A native run-initiation (`before_agent_start`) handler, as the loader calls it. */
 export type OmpRunInitiationHandler = (
-	event: { readonly type: "before_agent_start"; readonly systemPrompt?: readonly string[] } | undefined,
+	event: {
+		readonly type: "before_agent_start";
+		readonly reason?: "prompt" | "revive";
+		readonly prompt?: string;
+		readonly systemPrompt?: readonly string[];
+	} | undefined,
 	ctx: OmpSessionContext,
 ) => OmpRunInitiationResult | undefined | void | Promise<OmpRunInitiationResult | undefined | void>;
 

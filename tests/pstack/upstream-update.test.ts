@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { loadManifest } from "../../pstack-suite/maintenance/inputs";
-import { updateUpstream } from "../../pstack-suite/maintenance/upstream-update";
+import { loadManifest } from "../../suite-generation/inputs";
+import { updateUpstream } from "../../suite-generation/upstream-update";
+import { copyPstackMaintenance } from "./setup-fixture";
 
 const skill = "pstack/skills/example/SKILL.md";
 const asset = "pstack/assets/stamp.bin";
@@ -76,14 +77,17 @@ function workspace(dir: string): Workspace {
   git("init", "--quiet", "--template=");
   put(join(local, versionPath), JSON.stringify({ name: "pstack", version: "2.4.6-rc.1+build" }));
   put(join(local, skill), "committed skill\r\nno final newline");
+  put(join(local, "pstack/LICENSE"), "Permission to redistribute this fixture.\n");
   put(join(root, "upstream", skill), oldSkill);
+  put(join(root, "upstream", "pstack/LICENSE"), "Previous fixture license.\n");
   put(join(root, "runtime", "facts.ts"), "keep authored runtime");
   const effects: string[] = [];
   const skillEntry = { source: skill, kind: "text", output: "skills/example/SKILL.md", futureAnnotation: "keep this file metadata" };
   function select(...extra: SelectedResource[]) {
     const manifest = {
-      upstream: { repository, revision: "old-revision", version: "pstack 1.0.0", futureProvenance: { note: "keep" } },
-      files: [skillEntry, ...extra],
+      upstream: { repository, revision: "a".repeat(40), version: "pstack 1.0.0", futureProvenance: { note: "keep" } },
+      licenses: { pstack: "LICENSE" },
+      files: [skillEntry, { source: "pstack/LICENSE", output: "LICENSE", kind: "text" }, ...extra],
       futureTopLevel: ["keep"],
     };
     const original = `${JSON.stringify(manifest, null, 2)}\n`;
@@ -101,7 +105,7 @@ function workspace(dir: string): Workspace {
     snapshotPath: (path: string) => join(root, "upstream", path),
     snapshot: (path: string) => readFileSync(join(root, "upstream", path)),
     manifest: () => readFileSync(manifestPath, "utf8"),
-    update: (from = local) => updateUpstream(root, from, loadManifest(root), effects),
+    update: (from = local) => updateUpstream(root, from, loadManifest(root), effects, { name: "pstack", versionPath }),
   };
 }
 
@@ -126,6 +130,7 @@ test("publishes only listed HEAD blobs verbatim, then updates provenance without
 
   expect(f.snapshot(skill)).toEqual(Buffer.from("committed skill\r\nno final newline"));
   expect(f.snapshot(asset)).toEqual(binary);
+  expect(f.snapshot("pstack/LICENSE").toString()).toBe("Permission to redistribute this fixture.\n");
   expect(existsSync(f.snapshotPath("facts.ts"))).toBe(false);
   expect(existsSync(f.snapshotPath("pstack/not-listed.txt"))).toBe(false);
   expect(existsSync(f.snapshotPath(versionPath))).toBe(false);
@@ -138,10 +143,8 @@ test("publishes only listed HEAD blobs verbatim, then updates provenance without
 }));
 
 test("the update CLI changes the snapshot and version without rebuilding generated delivery", () => fixture(f => {
-  const sourceToolkit = join(import.meta.dir, "../..");
   const toolkit = dirname(f.root);
-  cpSync(join(sourceToolkit, "package.json"), join(toolkit, "package.json"));
-  cpSync(join(sourceToolkit, "pstack-suite/maintenance"), join(f.root, "maintenance"), { recursive: true });
+  copyPstackMaintenance(toolkit);
   const delivered = join(f.root, "generated", "skills", "example", "SKILL.md");
   mkdirSync(dirname(delivered), { recursive: true });
   writeFileSync(delivered, "previous delivery\n");

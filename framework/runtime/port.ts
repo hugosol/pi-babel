@@ -12,7 +12,7 @@
  * refers to them rather than restating or re-exporting them. It is framework/adapter
  * internal: extensions never import it.
  */
-import type { CanAcceptInput } from "../interface/command";
+import type { CanAcceptInput, ControlKind } from "../interface/command";
 import type { ExtensionDefinition } from "../interface/details/definition";
 import type { FeedbackTransport } from "../interface/feedback";
 import type { CatalogPriceSource, ProviderAccess, ProviderHttpFacts } from "../interface/provider";
@@ -424,13 +424,12 @@ export interface ViewedSessionPort {
 /**
  * The facts a harness adapter resolves for one agent-run initiation.
  *
- * A run initiation is the semantic clock of injected-prompt contribution: the adapter
- * answers which owner governs the run and what the current branch already persists, and
- * the framework decides from those facts and the owner's State alone. Nothing about a
- * slot's progress is stored: whether a slot has already contributed is a fact of the
- * branch, so a re-entered delivery decides the same way.
+ * The adapter supplies the current input, owner and branch at run initiation, not on
+ * each provider request. The branch alone records which first slots have contributed.
  */
 export interface RunDelivery {
+	/** Host-provided text for this initiation only. Absent when there is no user input. */
+	readonly input?: string;
 	/** The owner whose State governs this run, as the adapter resolved it. */
 	readonly owner: OwnerReference;
 	/**
@@ -469,6 +468,7 @@ export interface PromptContribution {
  * severity, and in which order, but never how.
  */
 export interface CommandInvocation {
+	submitWorkflow?(text: string): Promise<void>;
 	/** The argument text the user supplied after the command name; `""` when there is none. */
 	readonly args: string;
 	/**
@@ -527,15 +527,10 @@ export interface CommandInvocation {
 
 /** One command the framework bound from a definition, ready for native registration. */
 export interface BoundCommand {
+	readonly type: ControlKind;
 	readonly name: string;
 	readonly description?: string;
-	/**
-	 * Runs when the harness invokes the command, supplied with its invocation facts.
-	 *
-	 * An `actions` command returns the promise of the action it routed to, so the harness's own
-	 * command chain waits for the effect rather than answering the operator before it finished;
-	 * every other control kind concludes synchronously and returns nothing.
-	 */
+	/** The host awaits asynchronous command handlers. */
 	run(invocation: CommandInvocation): void | Promise<void>;
 }
 

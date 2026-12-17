@@ -8,3 +8,5 @@ tests/framework/fixtures/pi-history/*.jsonl text eol=lf
 # Keep the pinned snapshot and deterministic delivery bytes across Git checkouts.
 pstack-suite/upstream/** -text
 pstack-suite/generated/** -text
+rust-suite/upstream/** -text
+rust-suite/generated/** -text

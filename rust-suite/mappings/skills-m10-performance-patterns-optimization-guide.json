@@ -1,0 +1,14 @@
+[
+  {
+    "name": "existing-flamegraph",
+    "reason": "Leave installation to the operator and distinguish observed tool results from manual advice.",
+    "anchor": "cargo install flamegraph",
+    "replace": "# Only if flamegraph is already installed:"
+  },
+  {
+    "name": "existing-instruments",
+    "reason": "Leave installation to the operator and distinguish observed tool results from manual advice.",
+    "anchor": "cargo install cargo-instruments  # macOS",
+    "replace": "# Only if cargo-instruments is installed on macOS:"
+  }
+]

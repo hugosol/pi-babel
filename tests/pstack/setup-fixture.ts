@@ -3,12 +3,18 @@ import { join, resolve } from "node:path";
 
 const toolkit = resolve(import.meta.dir, "../..");
 
+export function copyPstackMaintenance(cwd: string): void {
+  for (const entry of ["package.json", "suite-generation", "pstack-suite/maintenance"]) {
+    cpSync(join(toolkit, entry), join(cwd, entry), { recursive: true });
+  }
+}
+
 export function copyPstackPackage(cwd: string): string {
+  copyPstackMaintenance(cwd);
   const root = join(cwd, "pstack-suite");
-  for (const entry of ["maintenance", "runtime", "upstream", "mappings", "manifest.json"]) {
+  for (const entry of ["runtime", "upstream", "mappings", "manifest.json"]) {
     cpSync(join(toolkit, "pstack-suite", entry), join(root, entry), { recursive: true });
   }
-  cpSync(join(toolkit, "package.json"), join(cwd, "package.json"));
   return root;
 }
 

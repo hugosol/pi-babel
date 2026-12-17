@@ -60,7 +60,7 @@ import { handOverReading, type SessionObservations } from "../core/observations"
 import { ConfigLoadError, findConfigFailure, getConfig, type ConfigSource } from "../core/config";
 import { type StartupChoice, startupChoiceOf } from "../core/startup";
 import { findConfigurationViolations } from "../core/violations";
-import { runCommandActions } from "./actions";
+import { runCommandActions, runFreeCommand } from "./actions";
 import { runCommandDirected, runCommandToggle } from "./control";
 import { createContributionBinding } from "./contributions";
 import { stateValueFor } from "./state-scope";
@@ -105,7 +105,7 @@ function actionsImplementationOf(
 	name: string,
 ): ActionsCommandImplementation | undefined {
 	const value = implementations[name];
-	if (value === undefined || isDirectedImplementation(value)) return undefined;
+	if (value === undefined || typeof value === "function" || isDirectedImplementation(value)) return undefined;
 	return value;
 }
 
@@ -114,15 +114,13 @@ function actionsImplementationOf(
  * registers anything. Returns the failure detail, or `undefined` when the definition
  * can be bound.
  *
- * The last rule is the declaration/implementation pair: the definition names its commands as
- * plain data, and the implementation the factory built is what runs. A pair that is incomplete —
- * a directed command with nothing to run, an `actions` command missing one of the actions its own
- * help lists, or an implementation of the other kind — is refused before the first registration
- * rather than registered as something that would do nothing.
+ * Command and prompt condition names in the definition must resolve to implementations
+ * before the first registration.
  */
 function findInitializationFailure(
 	definition: ExtensionDefinition,
 	implementations: CommandImplementations,
+	conditions: ExtensionImplementation["promptConditions"],
 ): string | undefined {
 	if (definition.id.trim().length === 0) return "the definition declares no extension id";
 	if (definition.displayName.trim().length === 0) return "the definition declares no display name";
@@ -141,7 +139,7 @@ function findInitializationFailure(
 	// declared field at all, so it is not a writer and takes no part in this rule.
 	const field = activationField(definition);
 	const foreignWriter = (definition.commands ?? [])
-		.flatMap(command => (command.type === "actions" ? [] : [command]))
+		.filter(command => "state" in command)
 		.find(command => command.state !== field);
 	if (foreignWriter !== undefined) {
 		return `command "${foreignWriter.name}" transitions State field "${foreignWriter.state}", but the extension's State field is "${field}"`;
@@ -149,6 +147,9 @@ function findInitializationFailure(
 
 	for (const command of definition.commands ?? []) {
 		const implementation = implementations[command.name];
+		if (command.type === "free" && (!Object.prototype.hasOwnProperty.call(implementations, command.name) || typeof implementation !== "function")) {
+			return `command "${command.name}" declares control kind "free", but no free command handler was injected for it`;
+		}
 		if (command.type === "directed") {
 			if (implementation === undefined) {
 				return `command "${command.name}" declares control kind "directed", but no implementation was injected for it`;
@@ -171,6 +172,13 @@ function findInitializationFailure(
 			if (isDirectedImplementation(implementation)) {
 				return `command "${command.name}" declares control kind "actions", but its injected implementation is a directed implementation`;
 			}
+		}
+	}
+
+	for (const { tag, condition } of definition.prompts ?? []) {
+		if (condition === undefined) continue;
+		if (!conditions || !Object.prototype.hasOwnProperty.call(conditions, condition) || typeof conditions[condition] !== "function") {
+			return `prompt "${tag}" declares condition "${condition}" without an implementation`;
 		}
 	}
 
@@ -485,13 +493,15 @@ export function bindExtension(
 		return { bound: false, failures: [failure] };
 	};
 
-	const detail = findInitializationFailure(definition, implementation.commands ?? {});
+	const { promptConditions } = implementation;
+	const detail = findInitializationFailure(definition, implementation.commands ?? {}, promptConditions);
 	if (detail !== undefined) return refuse({ kind: "initialization", detail });
 	const tools = implementation.tools ?? [];
 	if (tools.length > 0 && port.registerTool === undefined) {
 		return refuse({ kind: "initialization", detail: "adapter does not provide tool registration" });
 	}
-	const contributions = createContributionBinding(definition, tools, () => delivering);
+	const contributions = createContributionBinding(definition, tools, () => delivering,
+		promptConditions && { predicates: promptConditions, reportDiagnostic: port.reportDiagnostic });
 
 	// The groups this binding's implementation declared: the whole subscription surface, each group
 	// carrying the one scope it observes under. A definition that declared none subscribes nothing
@@ -751,7 +761,7 @@ export function bindExtension(
 					if (!delivering) return undefined;
 					publishMarkerOnRun(definition, run, seat);
 					const contribution = integration.runInitiation.contribute && stateValueFor(definition, state, run.owner)
-						? contributions.planPrompt(new Set(run.contributionIdentities)) : undefined;
+						? contributions.planPrompt(new Set(run.contributionIdentities), run.input) : undefined;
 					const entry = readyEntry;
 					const systemContext = entry && run.owner.kind === "owner" && run.owner.key === readyOwnerKey
 						? entry.readiness.prompt(entry.participant) : undefined;
@@ -777,6 +787,7 @@ export function bindExtension(
 			switch (command.type) {
 				case "toggle":
 					port.registerCommand({
+						type: command.type,
 						name: command.name,
 						description: command.description,
 						run: invocation => runCommandToggle(definition, state, invocation, seat),
@@ -789,6 +800,7 @@ export function bindExtension(
 					const injected = implementations[command.name];
 					if (injected === undefined || !isDirectedImplementation(injected)) break;
 					port.registerCommand({
+						type: command.type,
 						name: command.name,
 						description: command.description,
 						run: invocation =>
@@ -796,10 +808,22 @@ export function bindExtension(
 					});
 					break;
 				}
+				case "free": {
+					const handler = implementations[command.name];
+					if (typeof handler !== "function") break;
+					port.registerCommand({
+						type: command.type,
+						name: command.name,
+						description: command.description,
+						run: invocation => delivering ? runFreeCommand(command.name, invocation, handler) : undefined,
+					});
+					break;
+				}
 				case "actions": {
 					const injected = actionsImplementationOf(implementations, command.name);
 					if (injected === undefined) break;
 					port.registerCommand({
+						type: command.type,
 						name: command.name,
 						description: command.description,
 						run: invocation => (delivering ? runCommandActions(command, invocation, injected) : undefined),

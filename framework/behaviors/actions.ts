@@ -26,8 +26,24 @@ import type {
 	ActionDelivery,
 	CommandAction,
 	CommandActionsDeclaration,
+	FreeCommandImplementation,
 } from "../interface/command";
 import type { CommandInvocation } from "../runtime/port";
+
+function actionDelivery({ args, owner, hasUI, canAcceptInput, provider, feedback }: CommandInvocation): ActionDelivery {
+	return { args, owner, hasUI, canAcceptInput, provider, feedback };
+}
+
+export async function runFreeCommand(name: string, invocation: CommandInvocation, handler: FreeCommandImplementation): Promise<void> {
+	try {
+		const result = await handler(actionDelivery(invocation));
+		if (result === undefined) return;
+		if (!invocation.submitWorkflow) throw new Error("Workflow submission is unavailable");
+		await invocation.submitWorkflow(result.workflow);
+	} catch (error) {
+		invocation.feedback.notify("error", `/${name} failed: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
 
 /**
  * The help one `actions` command prints: the command's own line, then one line per declared
@@ -77,16 +93,7 @@ export function runCommandActions(
 		return;
 	}
 
-	// Explicitly the approved delivery surface, never the invocation itself: the invocation also
-	// carries the persistence path and the marker area transport, which an action never uses.
-	const delivery: ActionDelivery = {
-		args: invocation.args,
-		owner: invocation.owner,
-		hasUI: invocation.hasUI,
-		canAcceptInput: invocation.canAcceptInput,
-		provider: invocation.provider,
-		feedback: invocation.feedback,
-	};
+	const delivery = actionDelivery(invocation);
 	return Promise.resolve()
 		.then(() => action(delivery))
 		.catch((error: unknown) => {

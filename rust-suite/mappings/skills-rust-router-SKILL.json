@@ -1,0 +1,20 @@
+[
+  {
+    "name": "native-routing",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "## INSTRUCTIONS FOR CLAUDE",
+    "replace": "## OMP routing\n\nTreat the input match as a hint. If the question isn't about Rust, answer it normally. The generated root is two directories above this skill directory. For each selected skill read its actual SKILL.md under skills/<name>/ and relevant relative files with read. Prefer the exact error-code row even if other keywords match. For trading E0382 read m01-ownership and domain-fintech; for a Web API Send error read m07-concurrency and domain-web. Trace design questions from domain constraints to a design and the Rust mechanism. Cite the files or API sources actually used, state constraints and uncertainties, not a loading banner. Do not dispatch the three analysis roles except on explicit parallel analysis requests.\n\nFor code navigation use rust-code-navigator, rust-symbol-analyzer, rust-call-graph or rust-trait-explorer; for change impact use rust-refactor-helper, for dependencies rust-deps-visualizer. Use rust-learner for document research and pass the absolute generated root to native tasks. A review is not permission to install tools or start a full audit.\n\n### Project knowledge\n\nOnly an explicit request to create or sync crate skills starts workflows/sync-crate-skills.md. Carry out its internal steps yourself. Do not scan on startup, suggest syncing on ordinary questions or publish anything on a lookup.\n\nFor a specific project API question, run bun \"<generated>/../project.ts\" lookup <crate-or-alias> in the current crate. Use the emitted exact version and path even from a workspace member. For a present target read its SKILL.md and the relevant linked references now, including skills created in this session. Never pick by prefix or the newest folder. If multiple versions apply ask which member or version; if unresolved state that gap and don't substitute latest. Missing knowledge is not a generation request. Do not send private crate names or source to documentation sites."
+  },
+  {
+    "name": "concise-evidence",
+    "reason": "Explain recommendations through evidence and constraints.",
+    "anchor": "**Answer with reasoning chain**",
+    "replace": "**Give the conclusion, applicable constraints, sources and remaining uncertainty**"
+  },
+  {
+    "name": "native-research",
+    "reason": "Use the native research role and isolated CLI session with versioned documentation evidence.",
+    "anchor": "| API, docs, documentation | **docs-researcher** | Use agent |",
+    "replace": "| API, docs, documentation | **rust-learner** | Select the matching native research role |"
+  }
+]

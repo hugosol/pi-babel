@@ -1,0 +1,8 @@
+[
+  {
+    "name": "framework-routing",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "| [hooks-patterns.md](./hooks-patterns.md) | Automatic trigger mechanisms |",
+    "replace": "| [rust-router](../skills/rust-router/SKILL.md) | Routing after the Framework matches the current input |"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "native-role",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "# crate-researcher",
+    "replace": "# crate-researcher\n\nFirst read agents/_shared/fetch-strategy.md under the absolute generated root supplied by the parent. Follow it for all retrieval and caching. Resolve _negotiation relative to agents. Cite the verified URL and version, note missing examples instead of inventing them."
+  },
+  {
+    "name": "return-result",
+    "reason": "Return findings to the parent for synthesis.",
+    "anchor": "name: crate-researcher",
+    "replace": "name: crate-researcher\nblocking: true"
+  }
+]

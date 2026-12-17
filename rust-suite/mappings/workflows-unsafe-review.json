@@ -1,0 +1,14 @@
+[
+  {
+    "name": "manual-review",
+    "reason": "Leave installation to the operator and distinguish observed tool results from manual advice.",
+    "anchor": "## Workflow",
+    "replace": "## Workflow\n\nRead skills/unsafe-checker/SKILL.md and its relevant rules and checklists from the generated root. For each location separate verified invariants, missing caller guarantees and recommendations. Check alignment, validity, aliasing, lifetime and FFI boundaries. This is manual analysis, not a checker run. Never claim tool results without a recorded invocation and exit status."
+  },
+  {
+    "name": "checklist-path",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "`unsafe-checker/checklists/review-unsafe.md`",
+    "replace": "`skills/unsafe-checker/checklists/review-unsafe.md`"
+  }
+]

@@ -1,0 +1,8 @@
+[
+  {
+    "name": "native-lookup",
+    "reason": "Use the native research role and isolated CLI session with versioned documentation evidence.",
+    "anchor": "## Workflow\n\n1. Use `search_actions(\"releases.rs\")` to get action ID\n2. Use `get_action_by_id()` to get page selectors\n3. Use `agent-browser` to open https://releases.rs and navigate to the version\n4. Extract changelog content\n5. Summarize key features for user\n",
+    "replace": "## Workflow\n\nRead skills/rust-learner/SKILL.md from the generated root and dispatch its native OMP task. Use rust-changelog. Report release date, language, library and Cargo changes with links. Without a version request the latest stable release, not a project dependency. Pass --force through to bypass the cache. If retrieval is incomplete, give the source and the gaps.\n"
+  }
+]

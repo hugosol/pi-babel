@@ -34,7 +34,7 @@ import { type OmpDouble, ompDouble } from "./support/omp-double";
 const MARKER_AREA_KEY = "semantic-extensions";
 const MARKER_AREA_PLACEMENT = "aboveEditor";
 /** The extension's marker text: what the area shows while `enabled`. */
-const MARKER_TEXT = "◐ connectBot";
+const MARKER_TEXT = "🤖 connectBot";
 /** The endpoint the extension's own `config.yaml` ships; the file is the only source. */
 const ENDPOINT = "http://127.0.0.1:18787";
 /** The owner key the framework resolves for one main session. */
@@ -108,13 +108,19 @@ afterEach(() => {
 });
 
 describe("native Pi registration facts", () => {
-	test("reports pi even when the session name and model suggest omp", async () => {
+	test.each(["named", "throwing"])("reports pi with a %s native name getter", async mode => {
 		const { requests, request } = panel(async () => panelAnswer(200, registered(1)));
 		const surface = boundPiSurface();
 		connectBotPi(surface.api);
 		setPanelRequestForTest(request);
 		const { promise: announced, resolve: announce } = Promise.withResolvers<void>();
-		const native = { sessionId: "pi-native-registration", name: "omp", idle: true, pending: false };
+		const native = {
+			sessionId: "pi-native-registration", idle: true, pending: false,
+			get name() {
+				if (mode === "throwing") throw new Error("name unavailable");
+				return "omp";
+			},
+		};
 		await surface.sessionStarts(native, "startup");
 		const ctx = {
 			cwd: "E:/work/pi-native",
@@ -132,7 +138,7 @@ describe("native Pi registration facts", () => {
 			expect(envelopeOf(requests[0]!)).toEqual({
 				sessionId: "pi-native-registration",
 				kind: "register",
-				data: { cwd: "E:/work/pi-native", agentType: "pi", sessionName: "omp", model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
+				data: { cwd: "E:/work/pi-native", agentType: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
 			});
 		} finally {
 			await command.handler("off", ctx);
@@ -181,10 +187,9 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 		expect(botSessions.get(ownerKey("arm-1"))?.sessionId).toBe("arm-1");
 	});
 
-	test("a session that reports no model or name sends the facts it has, and no empty value", async () => {
+	test("an empty name clears the panel name while an empty model is omitted", async () => {
 		const { requests, request } = panel(async () => panelAnswer(200, registered(1)));
 		const double = bound(request);
-		// An empty display name is not a fact: it must be omitted, not sent as an empty string.
 		const ctx = double.context({ sessionId: "arm-2", cwd: "E:/work/empty", model: "", sessionName: "" });
 
 		const announced = double.nextNotification();
@@ -193,7 +198,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 
 		const envelope = JSON.parse(requests[0]?.init.body ?? "") as Record<string, unknown>;
 		expect(Object.keys(envelope).sort()).toEqual(["data", "kind", "sessionId"]);
-		expect(envelope.data).toEqual({ cwd: "E:/work/empty", agentType: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
+		expect(envelope.data).toEqual({ cwd: "E:/work/empty", agentType: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
 	});
 });
 

@@ -99,7 +99,7 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		await observations.firstState;
 		expect(observations.events.find(event => event.kind === "register")).toEqual({
 			kind: "register", sessionId: "resume-native", data: { agentType: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
-				sessionFile: "E:/owned/resume/history.jsonl", forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
+				sessionFile: "E:/owned/resume/history.jsonl", sessionName: null, forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
 		});
 		const old = currentChatConnection(nativeSessionScope(ctx.sessionManager), "resume-native");
 		expect(old?.chatId).toBe("persistent-chat");
@@ -407,7 +407,7 @@ test("session-identity-fork-groups P30/P58: Pi replacement reuses Chat with fres
 		expect(replacement).not.toBe(authority);
 		expect(replacement?.chatId).toBe("persistent-chat");
 		expect(authority?.signal.aborted).toBe(true);
-		expect(second.widgets[second.widgets.length - 1]?.content).toEqual(["◐ connectBot"]);
+		expect(second.widgets[second.widgets.length - 1]?.content).toEqual(["🤖 connectBot"]);
 		expect(observations.events.map(event => [event.kind, event.sessionId ?? event.chatId])).toEqual([
 			["register", "pi-original-native"], ["state", "persistent-chat"],
 			["unregister", "persistent-chat"], ["register", "pi-fork-native"], ["state", "persistent-chat"],

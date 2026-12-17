@@ -61,9 +61,8 @@ export interface ConnectBotHarness {
 /**
  * The native facts one startup activation carries from the session-start delivery.
  *
- * They are read while the delivery is still running, because the harness context belongs to that
- * delivery: the facts and the timer surface are values, and the idle query is bound to the
- * context it was read from rather than reaching for a newer one when the register receipt lands.
+ * The assembly binds the timer, name reader and idle query to the original delivery's context.
+ * Registration can complete after that delivery ends.
  */
 export interface ConnectBotActivationSession {
 	readonly sessionFacts: SessionFacts;

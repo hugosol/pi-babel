@@ -1,11 +1,3 @@
-/**
- * OMP control commands: the native command surface, mapped to the framework's bound command.
- *
- * An `actions` command's effect is awaited by the harness's own command chain, so the operator's
- * command concludes with the effect rather than beside it; every other control kind concludes
- * synchronously and returns nothing. Persistence writes through this binding's own State entry,
- * and feedback is user-visible only.
- */
 import type { FeedbackTransport } from "../../../../../framework/interface/feedback";
 import type { OwnerReference } from "../../../../../framework/interface/state";
 import { defineAdapterDelivery } from "../../../../../framework/runtime/adapter-authoring";
@@ -24,15 +16,35 @@ export interface ControlContext {
 	readonly reportMissingFact: (fact: string) => undefined;
 }
 
+function workflowSubmission(pi: OmpExtensionApi, ctx: OmpSessionContext) {
+	const sessionId = ctx.sessionManager.getSessionId();
+	const busy = () => !ctx.isIdle?.() || ctx.hasPendingMessages?.();
+	const startedBusy = busy();
+	return async (text: string) => {
+		if (!pi.sendUserMessage || !ctx.isIdle) throw new Error("Workflow submission is unavailable");
+		if (sessionId !== ctx.sessionManager.getSessionId()) throw new Error("Session changed");
+		if (startedBusy || busy()) throw new Error("Agent busy; retry when idle");
+		await pi.sendUserMessage(text, { attribution: "user" });
+	};
+}
+
 /** Registers one bound command on the harness's command surface. */
 export function registerControl(
 	pi: OmpExtensionApi,
 	command: BoundCommand,
 	context: ControlContext,
 ): void {
+	let unavailable = false;
+	if (command.type === "free" && pi.getCommands) {
+		pi.on("session_start", (_, ctx) => {
+			unavailable = !pi.getCommands?.().some(entry => entry.source === "extension" && entry.name === command.name);
+			if (unavailable) context.feedback(ctx).notify("warning", `/${command.name} unavailable: command name conflicts with the host`);
+		});
+	}
 	pi.registerCommand(command.name, {
 		description: command.description,
 		handler: (args, ctx) => {
+			if (unavailable) return;
 			const fail = (error: unknown): never => {
 				context.feedback(ctx).notify("error", `/${command.name} failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
 				throw error;
@@ -40,6 +52,7 @@ export function registerControl(
 			try {
 				const result = command.run(defineAdapterDelivery("command", {
 					args,
+					submitWorkflow: command.type === "free" ? workflowSubmission(pi, ctx) : undefined,
 					owner: context.owner(context.record(ctx)),
 					// Only the owner's own session reaches the write path, so persisting through this
 					// binding's API always records the owner's session.

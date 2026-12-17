@@ -68,6 +68,10 @@ export interface PushOutcome {
 	readonly body: unknown;
 }
 
+export function eventAccepted(outcome: PushOutcome | undefined): boolean {
+	return outcome?.ok === true && (outcome.body as { outcome?: unknown } | null | undefined)?.outcome === "accepted";
+}
+
 export function eventRejection(outcome: PushOutcome): string | undefined {
 	const body = outcome.body;
 	return !outcome.ok && body !== null && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : undefined;
