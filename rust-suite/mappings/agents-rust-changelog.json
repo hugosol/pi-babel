@@ -1,0 +1,8 @@
+[
+  {
+    "name": "native-role",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "# rust-changelog",
+    "replace": "---\nblocking: true\nname: rust-changelog\ndescription: Research Rust releases and version changes.\n---\n\n# rust-changelog\n\nFirst read agents/_shared/fetch-strategy.md under the absolute generated root supplied by the parent. Follow it for all retrieval and caching. Resolve _negotiation relative to agents. Cite the verified URL and version, note missing examples instead of inventing them."
+  }
+]

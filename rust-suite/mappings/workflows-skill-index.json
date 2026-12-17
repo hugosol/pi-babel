@@ -1,0 +1,8 @@
+[
+  {
+    "name": "load-catalog",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "# /skill-index",
+    "replace": "# /skill-index\n\nRead index/skills-index.md and index/tech-categories.md under the generated root. Use index/error-codes.md for diagnostics. Resolve results to real skills/<name>/SKILL.md files, read matching material and cite paths. With no query, show the catalog by layer."
+  }
+]

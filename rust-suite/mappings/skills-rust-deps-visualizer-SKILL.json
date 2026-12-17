@@ -1,0 +1,20 @@
+[
+  {
+    "name": "native-dependency-lookup",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "allowed-tools: [\"Bash\", \"Read\", \"Glob\"]\n",
+    "replace": ""
+  },
+  {
+    "name": "resolved-edges",
+    "reason": "Bind project knowledge to the selected Cargo root and resolved version, never a global skill or floating release.",
+    "anchor": "# Rust Dependencies Visualizer",
+    "replace": "# Rust Dependencies Visualizer\n\nRead the resolved graph with cargo tree --offline --locked (or cargo metadata --format-version 1 --offline --locked). Preserve versions and distinguish dev, build and transitive edges. If resolution fails, report that instead of substituting the example graph."
+  },
+  {
+    "name": "offline-graph",
+    "reason": "Bind project knowledge to the selected Cargo root and resolved version, never a global skill or floating release.",
+    "anchor": "## Implementation\n\n**Step 1:** Parse Cargo.toml for direct dependencies\n\n```bash\ncargo metadata --format-version=1 --no-deps 2>/dev/null\n```\n\n**Step 2:** Get full dependency tree\n\n```bash\ncargo tree --depth=${DEPTH:-3} ${FEATURES:+--features} 2>/dev/null\n```\n\n",
+    "replace": "## Implementation\n\n1. Use cargo metadata --offline --locked --format-version 1 --no-deps for members.\n2. Use cargo tree --offline --locked --depth 3 with a chosen numeric depth. For feature edges use -e features. Include build/dev edge labels and preserve errors. Do not imply the sample sizes were measured.\n\n"
+  }
+]

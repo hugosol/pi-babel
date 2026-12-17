@@ -1,0 +1,653 @@
+{
+  "upstream": {
+    "repository": "https://github.com/actionbook/rust-skills",
+    "revision": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+    "version": "rust 2.1.0"
+  },
+  "files": {
+    "licenses/upstream.json": {
+      "source": ".claude-plugin/plugin.json",
+      "license": "LICENSE"
+    },
+    "_meta/error-protocol.md": {
+      "source": "_meta/error-protocol.md",
+      "license": "LICENSE"
+    },
+    "_meta/externalization.md": {
+      "source": "_meta/externalization.md",
+      "license": "LICENSE"
+    },
+    "_meta/layer-definitions.md": {
+      "source": "_meta/layer-definitions.md",
+      "license": "LICENSE"
+    },
+    "_meta/negotiation-protocol.md": {
+      "source": "_meta/negotiation-protocol.md",
+      "license": "LICENSE"
+    },
+    "_meta/negotiation-templates.md": {
+      "source": "_meta/negotiation-templates.md",
+      "license": "LICENSE"
+    },
+    "_meta/reasoning-framework.md": {
+      "source": "_meta/reasoning-framework.md",
+      "license": "LICENSE"
+    },
+    "agents/_negotiation/confidence-rubric.md": {
+      "source": "agents/_negotiation/confidence-rubric.md",
+      "license": "LICENSE"
+    },
+    "agents/_negotiation/response-format.md": {
+      "source": "agents/_negotiation/response-format.md",
+      "license": "LICENSE"
+    },
+    "agents/_shared/fetch-strategy.md": {
+      "source": "agents/_shared/fetch-strategy.md",
+      "license": "LICENSE"
+    },
+    "agents/clippy-researcher.md": {
+      "source": "agents/clippy-researcher.md",
+      "license": "LICENSE"
+    },
+    "agents/crate-researcher.md": {
+      "source": "agents/crate-researcher.md",
+      "license": "LICENSE"
+    },
+    "agents/docs-researcher.md": {
+      "source": "agents/docs-researcher.md",
+      "license": "LICENSE"
+    },
+    "agents/layer1-analyzer.md": {
+      "source": "agents/layer1-analyzer.md",
+      "license": "LICENSE"
+    },
+    "agents/layer2-analyzer.md": {
+      "source": "agents/layer2-analyzer.md",
+      "license": "LICENSE"
+    },
+    "agents/layer3-analyzer.md": {
+      "source": "agents/layer3-analyzer.md",
+      "license": "LICENSE"
+    },
+    "agents/rust-changelog.md": {
+      "source": "agents/rust-changelog.md",
+      "license": "LICENSE"
+    },
+    "agents/std-docs-researcher.md": {
+      "source": "agents/std-docs-researcher.md",
+      "license": "LICENSE"
+    },
+    "workflows/audit.md": {
+      "source": "commands/audit.md",
+      "license": "LICENSE"
+    },
+    "workflows/clean-crate-skills.md": {
+      "source": "commands/clean-crate-skills.md",
+      "license": "LICENSE"
+    },
+    "workflows/crate-info.md": {
+      "source": "commands/crate-info.md",
+      "license": "LICENSE"
+    },
+    "workflows/create-llms-for-skills.md": {
+      "source": "commands/create-llms-for-skills.md",
+      "license": "LICENSE"
+    },
+    "workflows/create-llms-from-source.md": {
+      "source": "commands/create-llms-from-source.md",
+      "license": "LICENSE"
+    },
+    "workflows/create-skills-via-llms.md": {
+      "source": "commands/create-skills-via-llms.md",
+      "license": "LICENSE"
+    },
+    "workflows/docs.md": {
+      "source": "commands/docs.md",
+      "license": "LICENSE"
+    },
+    "workflows/fix-skill-docs.md": {
+      "source": "commands/fix-skill-docs.md",
+      "license": "LICENSE"
+    },
+    "workflows/guideline.md": {
+      "source": "commands/guideline.md",
+      "license": "LICENSE"
+    },
+    "workflows/rust-features.md": {
+      "source": "commands/rust-features.md",
+      "license": "LICENSE"
+    },
+    "workflows/rust-review.md": {
+      "source": "commands/rust-review.md",
+      "license": "LICENSE"
+    },
+    "workflows/skill-index.md": {
+      "source": "commands/skill-index.md",
+      "license": "LICENSE"
+    },
+    "workflows/sync-crate-skills.md": {
+      "source": "commands/sync-crate-skills.md",
+      "license": "LICENSE"
+    },
+    "workflows/unsafe-check.md": {
+      "source": "commands/unsafe-check.md",
+      "license": "LICENSE"
+    },
+    "workflows/unsafe-review.md": {
+      "source": "commands/unsafe-review.md",
+      "license": "LICENSE"
+    },
+    "workflows/update-crate-skill.md": {
+      "source": "commands/update-crate-skill.md",
+      "license": "LICENSE"
+    },
+    "hooks/hooks.json": {
+      "source": "hooks/hooks.json",
+      "license": "LICENSE"
+    },
+    "index/domain-extensions.md": {
+      "source": "index/domain-extensions.md",
+      "license": "LICENSE"
+    },
+    "index/error-codes.md": {
+      "source": "index/error-codes.md",
+      "license": "LICENSE"
+    },
+    "index/meta-questions.md": {
+      "source": "index/meta-questions.md",
+      "license": "LICENSE"
+    },
+    "index/skills-index.md": {
+      "source": "index/skills-index.md",
+      "license": "LICENSE"
+    },
+    "index/tech-categories.md": {
+      "source": "index/tech-categories.md",
+      "license": "LICENSE"
+    },
+    "index/triggers-index.md": {
+      "source": "index/triggers-index.md",
+      "license": "LICENSE"
+    },
+    "skills/coding-guidelines/SKILL.md": {
+      "source": "skills/coding-guidelines/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/coding-guidelines/clippy-lints/_index.md": {
+      "source": "skills/coding-guidelines/clippy-lints/_index.md",
+      "license": "LICENSE"
+    },
+    "skills/coding-guidelines/index/rules-index.md": {
+      "source": "skills/coding-guidelines/index/rules-index.md",
+      "license": "LICENSE"
+    },
+    "skills/core-actionbook/SKILL.md": {
+      "source": "skills/core-actionbook/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/core-agent-browser/SKILL.md": {
+      "source": "skills/core-agent-browser/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/core-dynamic-skills/SKILL.md": {
+      "source": "skills/core-dynamic-skills/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/core-fix-skill-docs/SKILL.md": {
+      "source": "skills/core-fix-skill-docs/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-cli/SKILL.md": {
+      "source": "skills/domain-cli/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-cloud-native/SKILL.md": {
+      "source": "skills/domain-cloud-native/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-embedded/SKILL.md": {
+      "source": "skills/domain-embedded/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-fintech/SKILL.md": {
+      "source": "skills/domain-fintech/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-iot/SKILL.md": {
+      "source": "skills/domain-iot/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-ml/SKILL.md": {
+      "source": "skills/domain-ml/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/domain-web/SKILL.md": {
+      "source": "skills/domain-web/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m01-ownership/SKILL.md": {
+      "source": "skills/m01-ownership/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m01-ownership/comparison.md": {
+      "source": "skills/m01-ownership/comparison.md",
+      "license": "LICENSE"
+    },
+    "skills/m01-ownership/examples/best-practices.md": {
+      "source": "skills/m01-ownership/examples/best-practices.md",
+      "license": "LICENSE"
+    },
+    "skills/m01-ownership/patterns/common-errors.md": {
+      "source": "skills/m01-ownership/patterns/common-errors.md",
+      "license": "LICENSE"
+    },
+    "skills/m01-ownership/patterns/lifetime-patterns.md": {
+      "source": "skills/m01-ownership/patterns/lifetime-patterns.md",
+      "license": "LICENSE"
+    },
+    "skills/m02-resource/SKILL.md": {
+      "source": "skills/m02-resource/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m03-mutability/SKILL.md": {
+      "source": "skills/m03-mutability/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m04-zero-cost/SKILL.md": {
+      "source": "skills/m04-zero-cost/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m05-type-driven/SKILL.md": {
+      "source": "skills/m05-type-driven/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m06-error-handling/SKILL.md": {
+      "source": "skills/m06-error-handling/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m06-error-handling/examples/library-vs-app.md": {
+      "source": "skills/m06-error-handling/examples/library-vs-app.md",
+      "license": "LICENSE"
+    },
+    "skills/m06-error-handling/patterns/error-patterns.md": {
+      "source": "skills/m06-error-handling/patterns/error-patterns.md",
+      "license": "LICENSE"
+    },
+    "skills/m07-concurrency/SKILL.md": {
+      "source": "skills/m07-concurrency/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m07-concurrency/comparison.md": {
+      "source": "skills/m07-concurrency/comparison.md",
+      "license": "LICENSE"
+    },
+    "skills/m07-concurrency/examples/thread-patterns.md": {
+      "source": "skills/m07-concurrency/examples/thread-patterns.md",
+      "license": "LICENSE"
+    },
+    "skills/m07-concurrency/patterns/async-patterns.md": {
+      "source": "skills/m07-concurrency/patterns/async-patterns.md",
+      "license": "LICENSE"
+    },
+    "skills/m07-concurrency/patterns/common-errors.md": {
+      "source": "skills/m07-concurrency/patterns/common-errors.md",
+      "license": "LICENSE"
+    },
+    "skills/m09-domain/SKILL.md": {
+      "source": "skills/m09-domain/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m10-performance/SKILL.md": {
+      "source": "skills/m10-performance/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m10-performance/patterns/optimization-guide.md": {
+      "source": "skills/m10-performance/patterns/optimization-guide.md",
+      "license": "LICENSE"
+    },
+    "skills/m11-ecosystem/SKILL.md": {
+      "source": "skills/m11-ecosystem/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m12-lifecycle/SKILL.md": {
+      "source": "skills/m12-lifecycle/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m13-domain-error/SKILL.md": {
+      "source": "skills/m13-domain-error/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m14-mental-model/SKILL.md": {
+      "source": "skills/m14-mental-model/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m14-mental-model/patterns/thinking-in-rust.md": {
+      "source": "skills/m14-mental-model/patterns/thinking-in-rust.md",
+      "license": "LICENSE"
+    },
+    "skills/m15-anti-pattern/SKILL.md": {
+      "source": "skills/m15-anti-pattern/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/m15-anti-pattern/patterns/common-mistakes.md": {
+      "source": "skills/m15-anti-pattern/patterns/common-mistakes.md",
+      "license": "LICENSE"
+    },
+    "skills/meta-cognition-parallel/SKILL.md": {
+      "source": "skills/meta-cognition-parallel/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-call-graph/SKILL.md": {
+      "source": "skills/rust-call-graph/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-code-navigator/SKILL.md": {
+      "source": "skills/rust-code-navigator/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-deps-visualizer/SKILL.md": {
+      "source": "skills/rust-deps-visualizer/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-learner/SKILL.md": {
+      "source": "skills/rust-learner/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-refactor-helper/SKILL.md": {
+      "source": "skills/rust-refactor-helper/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-router/SKILL.md": {
+      "source": "skills/rust-router/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-router/examples/workflow.md": {
+      "source": "skills/rust-router/examples/workflow.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-router/integrations/os-checker.md": {
+      "source": "skills/rust-router/integrations/os-checker.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-router/patterns/negotiation.md": {
+      "source": "skills/rust-router/patterns/negotiation.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-skill-creator/SKILL.md": {
+      "source": "skills/rust-skill-creator/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-symbol-analyzer/SKILL.md": {
+      "source": "skills/rust-symbol-analyzer/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/rust-trait-explorer/SKILL.md": {
+      "source": "skills/rust-trait-explorer/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/AGENTS.md": {
+      "source": "skills/unsafe-checker/AGENTS.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/SKILL.md": {
+      "source": "skills/unsafe-checker/SKILL.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/checklists/before-unsafe.md": {
+      "source": "skills/unsafe-checker/checklists/before-unsafe.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/checklists/common-pitfalls.md": {
+      "source": "skills/unsafe-checker/checklists/common-pitfalls.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/checklists/review-unsafe.md": {
+      "source": "skills/unsafe-checker/checklists/review-unsafe.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/examples/ffi-patterns.md": {
+      "source": "skills/unsafe-checker/examples/ffi-patterns.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/examples/safe-abstraction.md": {
+      "source": "skills/unsafe-checker/examples/safe-abstraction.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/metadata.json": {
+      "source": "skills/unsafe-checker/metadata.json",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/_sections.md": {
+      "source": "skills/unsafe-checker/rules/_sections.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/_template.md": {
+      "source": "skills/unsafe-checker/rules/_template.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-01-no-string-direct.md": {
+      "source": "skills/unsafe-checker/rules/ffi-01-no-string-direct.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-02-read-ffi-docs.md": {
+      "source": "skills/unsafe-checker/rules/ffi-02-read-ffi-docs.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-03-drop-for-c-ptr.md": {
+      "source": "skills/unsafe-checker/rules/ffi-03-drop-for-c-ptr.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-04-panic-boundary.md": {
+      "source": "skills/unsafe-checker/rules/ffi-04-panic-boundary.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-05-portable-types.md": {
+      "source": "skills/unsafe-checker/rules/ffi-05-portable-types.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-06-string-abi.md": {
+      "source": "skills/unsafe-checker/rules/ffi-06-string-abi.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-07-no-drop-external.md": {
+      "source": "skills/unsafe-checker/rules/ffi-07-no-drop-external.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-08-error-handling.md": {
+      "source": "skills/unsafe-checker/rules/ffi-08-error-handling.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-09-ref-not-ptr.md": {
+      "source": "skills/unsafe-checker/rules/ffi-09-ref-not-ptr.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-10-thread-safety.md": {
+      "source": "skills/unsafe-checker/rules/ffi-10-thread-safety.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-11-packed-ub.md": {
+      "source": "skills/unsafe-checker/rules/ffi-11-packed-ub.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-12-invariant-doc.md": {
+      "source": "skills/unsafe-checker/rules/ffi-12-invariant-doc.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-13-data-layout.md": {
+      "source": "skills/unsafe-checker/rules/ffi-13-data-layout.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-14-stable-layout.md": {
+      "source": "skills/unsafe-checker/rules/ffi-14-stable-layout.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-15-validate-external.md": {
+      "source": "skills/unsafe-checker/rules/ffi-15-validate-external.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-16-closure-to-c.md": {
+      "source": "skills/unsafe-checker/rules/ffi-16-closure-to-c.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-17-opaque-types.md": {
+      "source": "skills/unsafe-checker/rules/ffi-17-opaque-types.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ffi-18-no-trait-objects.md": {
+      "source": "skills/unsafe-checker/rules/ffi-18-no-trait-objects.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/general-01-no-abuse.md": {
+      "source": "skills/unsafe-checker/rules/general-01-no-abuse.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/general-02-not-for-perf.md": {
+      "source": "skills/unsafe-checker/rules/general-02-not-for-perf.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/general-03-no-alias.md": {
+      "source": "skills/unsafe-checker/rules/general-03-no-alias.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/io-01-raw-handle.md": {
+      "source": "skills/unsafe-checker/rules/io-01-raw-handle.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/mem-01-repr-layout.md": {
+      "source": "skills/unsafe-checker/rules/mem-01-repr-layout.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/mem-02-no-other-process.md": {
+      "source": "skills/unsafe-checker/rules/mem-02-no-other-process.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/mem-03-no-auto-drop-foreign.md": {
+      "source": "skills/unsafe-checker/rules/mem-03-no-auto-drop-foreign.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/mem-04-reentrant.md": {
+      "source": "skills/unsafe-checker/rules/mem-04-reentrant.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/mem-05-bitfield-crates.md": {
+      "source": "skills/unsafe-checker/rules/mem-05-bitfield-crates.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/mem-06-maybeuninit.md": {
+      "source": "skills/unsafe-checker/rules/mem-06-maybeuninit.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ptr-01-no-thread-share.md": {
+      "source": "skills/unsafe-checker/rules/ptr-01-no-thread-share.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ptr-02-prefer-nonnull.md": {
+      "source": "skills/unsafe-checker/rules/ptr-02-prefer-nonnull.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ptr-03-phantomdata.md": {
+      "source": "skills/unsafe-checker/rules/ptr-03-phantomdata.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ptr-04-alignment.md": {
+      "source": "skills/unsafe-checker/rules/ptr-04-alignment.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ptr-05-no-const-to-mut.md": {
+      "source": "skills/unsafe-checker/rules/ptr-05-no-const-to-mut.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/ptr-06-prefer-cast.md": {
+      "source": "skills/unsafe-checker/rules/ptr-06-prefer-cast.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-01-panic-safety.md": {
+      "source": "skills/unsafe-checker/rules/safety-01-panic-safety.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-02-verify-invariants.md": {
+      "source": "skills/unsafe-checker/rules/safety-02-verify-invariants.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-03-no-uninit-api.md": {
+      "source": "skills/unsafe-checker/rules/safety-03-no-uninit-api.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-04-double-free.md": {
+      "source": "skills/unsafe-checker/rules/safety-04-double-free.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-05-send-sync.md": {
+      "source": "skills/unsafe-checker/rules/safety-05-send-sync.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-06-no-raw-ptr-api.md": {
+      "source": "skills/unsafe-checker/rules/safety-06-no-raw-ptr-api.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-07-unsafe-pair.md": {
+      "source": "skills/unsafe-checker/rules/safety-07-unsafe-pair.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-08-no-mut-from-immut.md": {
+      "source": "skills/unsafe-checker/rules/safety-08-no-mut-from-immut.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-09-safety-comment.md": {
+      "source": "skills/unsafe-checker/rules/safety-09-safety-comment.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-10-safety-doc.md": {
+      "source": "skills/unsafe-checker/rules/safety-10-safety-doc.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/safety-11-assert-not-debug.md": {
+      "source": "skills/unsafe-checker/rules/safety-11-assert-not-debug.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/union-01-avoid-except-ffi.md": {
+      "source": "skills/unsafe-checker/rules/union-01-avoid-except-ffi.md",
+      "license": "LICENSE"
+    },
+    "skills/unsafe-checker/rules/union-02-no-cross-lifetime.md": {
+      "source": "skills/unsafe-checker/rules/union-02-no-cross-lifetime.md",
+      "license": "LICENSE"
+    },
+    "templates/README.md": {
+      "source": "templates/README.md",
+      "license": "LICENSE"
+    },
+    "templates/concurrency/async-task.rs": {
+      "source": "templates/concurrency/async-task.rs",
+      "license": "LICENSE"
+    },
+    "templates/concurrency/worker-pool.rs": {
+      "source": "templates/concurrency/worker-pool.rs",
+      "license": "LICENSE"
+    },
+    "templates/decision.md": {
+      "source": "templates/decision.md",
+      "license": "LICENSE"
+    },
+    "templates/error-handling/anyhow.rs": {
+      "source": "templates/error-handling/anyhow.rs",
+      "license": "LICENSE"
+    },
+    "templates/error-handling/thiserror.rs": {
+      "source": "templates/error-handling/thiserror.rs",
+      "license": "LICENSE"
+    },
+    "templates/ffi/safe-wrapper.rs": {
+      "source": "templates/ffi/safe-wrapper.rs",
+      "license": "LICENSE"
+    },
+    "templates/findings.md": {
+      "source": "templates/findings.md",
+      "license": "LICENSE"
+    },
+    "templates/trace.md": {
+      "source": "templates/trace.md",
+      "license": "LICENSE"
+    }
+  }
+}

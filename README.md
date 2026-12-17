@@ -65,6 +65,10 @@ isolated from normal usage. Complete OMP dock acceptance records its highest pas
 and source/environment evidence in `framework/docs/omp-acceptance.json`; partial or failed
 runs do not promote that record. `bun run test` runs the whole test tree.
 
+## Rust Suite for OMP
+
+[Use the Rust Suite](rust-suite/README.md) for Rust routing, documentation research, reviews and versioned project skills. Select `rust-omp` in herdr-bot. It does not use pstack role settings or require Claude Code.
+
 ## Fixed Pi Suite integration
 
 [`pi-suite`](extensions/pi-suite/README.md) is the Pi-only fixed extension for launch-owned

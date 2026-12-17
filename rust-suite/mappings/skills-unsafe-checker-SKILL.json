@@ -1,0 +1,14 @@
+[
+  {
+    "name": "omit-banner",
+    "reason": "A review starts with the actual issue, not a loading banner.",
+    "anchor": "allowed-tools: [\"Read\", \"Grep\", \"Glob\"]\n---\n\nDisplay the following ASCII art exactly as shown. Do not modify spaces or line breaks:\n```text\n⚠️ **Unsafe Rust Checker Loaded**\n\n     *  ^  *\n    /◉\\_~^~_/◉\\\n ⚡/     o     \\⚡\n   '_        _'\n   / '-----' \\\n```\n\n---\n\n",
+    "replace": "---\n\n"
+  },
+  {
+    "name": "review-focus",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "Claude knows unsafe Rust. Focus",
+    "replace": "Focus"
+  }
+]

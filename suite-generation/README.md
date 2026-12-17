@@ -7,7 +7,7 @@
 | `pstack:` | `pstack-suite/` | `pstack/.cursor-plugin/plugin.json` |
 | `rust:` | `rust-suite/` | `.claude-plugin/plugin.json` |
 
-从仓库根目录用 `package.json` 指定的 Bun 执行维护命令。以下示例需要 Rust Suite 提供清单和相应输入。缺少清单时，命令退出 `2`，不会创建默认资源或借用 pstack 的输入。
+从仓库根目录用 `package.json` 指定的 Bun 执行维护命令。以下示例使用 [Rust Suite](../rust-suite/README.md) 的清单和固定输入。缺少清单时，命令退出 `2`，不会创建默认资源或借用 pstack 的输入。
 
 ```sh
 bun run rust:upstream -- --local "/absolute/path/to/checkout"

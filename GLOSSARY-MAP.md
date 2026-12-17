@@ -11,6 +11,8 @@
 - [workflow-chat](./extensions/workflow-chat/GLOSSARY.md): node execution and reporting from Pi and OMP. Run and handoff completion are distinct from a framework Round or Chat exit.
 - [durable-workflow](./extensions/durable-workflow/GLOSSARY.md): native chief and manager roles, Map invocations, dispatch slots, and report consumption. Business handoff remains distinct from native Task and Conversation lifetime.
 
+- [Rust Suite](./rust-suite/GLOSSARY.md): distinguishes Rust mode, project crate skills and the local documentation cache.
+
 - [pstack-suite](./pstack-suite/GLOSSARY.md): distinguishes the upstream snapshot and its baseline, the resource manifest, local adaptations, and delivered resources.
 
 ## Relationships

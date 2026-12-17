@@ -1,0 +1,8 @@
+[
+  {
+    "name": "capture-diagnostics",
+    "reason": "Leave installation to the operator and distinguish observed tool results from manual advice.",
+    "anchor": "## Workflow",
+    "replace": "## Workflow\n\nUse the Cargo package containing the selected path. Capture the real command, exit status, severity, lint ID, span and suggested fix from compiler messages. Separate manual recommendations from diagnostics. If Clippy is absent or fails report it. Do not install tools or run an audit."
+  }
+]

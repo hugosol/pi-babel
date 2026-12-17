@@ -1,0 +1,8 @@
+[
+  {
+    "name": "native-role",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "# layer3-analyzer",
+    "replace": "---\nblocking: true\nname: layer3-analyzer\ndescription: Analyze domain constraints for a parallel Rust review.\n---\n\n# layer3-analyzer\n\nRead the relevant skills/<name>/SKILL.md under the supplied generated root. Cite evidence for constraints. Separate observed facts from assumptions."
+  }
+]

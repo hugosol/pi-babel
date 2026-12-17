@@ -1,0 +1,8 @@
+[
+  {
+    "name": "rule-sources",
+    "reason": "Use the native research role and isolated CLI session with versioned documentation evidence.",
+    "anchor": "## Workflow",
+    "replace": "## Workflow\n\nRead skills/coding-guidelines/SKILL.md and its index/rules-index.md. Cite the exact rule or its source; distinguish guidance from diagnostics. If a rule is absent, say so. For --clippy follow skills/rust-learner/SKILL.md and use skills/coding-guidelines/clippy-lints/_index.md. Do not claim a Clippy run."
+  }
+]

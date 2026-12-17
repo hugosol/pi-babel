@@ -1,0 +1,8 @@
+[
+  {
+    "name": "native-lookup",
+    "reason": "Use the native research role and isolated CLI session with versioned documentation evidence.",
+    "anchor": "## Workflow\n\n1. Use actionbook MCP to get docs.rs selectors\n2. Launch `docs-researcher` agent with target URL\n3. Wait for agent to complete\n4. Return formatted API documentation\n\n## Target URLs\n\n- Overview: `https://docs.rs/<crate>/latest/<crate>/`\n- Function: `https://docs.rs/<crate>/latest/<crate>/fn.<name>.html`\n- Struct: `https://docs.rs/<crate>/latest/<crate>/struct.<Name>.html`\n- Trait: `https://docs.rs/<crate>/latest/<crate>/trait.<Name>.html`\n- Macro: `https://docs.rs/<crate>/latest/<crate>/macro.<name>.html`\n- Module: `https://docs.rs/<crate>/latest/<crate>/<module>/`\n\n## Output Format\n\n```\n# <crate_name> API Documentation\n\n## Overview\n<crate description>\n\n## Key Types\n- `TypeName`: <description>\n\n## Key Functions\n- `fn_name`: <description>\n\n## Key Traits\n- `TraitName`: <description>\n\nSource: docs.rs\n```\n",
+    "replace": "## Workflow\n\nRead skills/rust-learner/SKILL.md from the generated root and dispatch its native OMP task. For std or std:: paths use std-docs-researcher. For a third-party crate use docs-researcher. Resolve its project version with the router when applicable. Locate the actual item, following module and re-export links, for example tokio::spawn under task. Return the exact signature, explanation, constraints, example if present, URL and observed version. Pass --force through to bypass the cache. If retrieval is incomplete, give the source and the gaps.\n"
+  }
+]

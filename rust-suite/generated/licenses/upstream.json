@@ -1,0 +1,10 @@
+{
+  "name": "rust-skills",
+  "version": "2.1.0",
+  "author": {
+    "name": "ZhangHanDong",
+    "url": "https://github.com/ZhangHanDong"
+  },
+  "repository": "https://github.com/actionbook/rust-skills",
+  "license": "MIT"
+}

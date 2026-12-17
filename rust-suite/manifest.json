@@ -1,0 +1,1154 @@
+{
+  "upstream": {
+    "repository": "https://github.com/actionbook/rust-skills",
+    "revision": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+    "version": "rust 2.1.0"
+  },
+  "licenses": {
+    "": "LICENSE"
+  },
+  "files": [
+    {
+      "source": ".claude-plugin/plugin.json",
+      "output": "licenses/upstream.json",
+      "kind": "text",
+      "mapping": "licenses-upstream.json"
+    },
+    {
+      "source": "_meta/error-protocol.md",
+      "output": "_meta/error-protocol.md",
+      "kind": "text"
+    },
+    {
+      "source": "_meta/externalization.md",
+      "output": "_meta/externalization.md",
+      "kind": "text"
+    },
+    {
+      "source": "_meta/layer-definitions.md",
+      "output": "_meta/layer-definitions.md",
+      "kind": "text"
+    },
+    {
+      "source": "_meta/negotiation-protocol.md",
+      "output": "_meta/negotiation-protocol.md",
+      "kind": "text"
+    },
+    {
+      "source": "_meta/negotiation-templates.md",
+      "output": "_meta/negotiation-templates.md",
+      "kind": "text"
+    },
+    {
+      "source": "_meta/reasoning-framework.md",
+      "output": "_meta/reasoning-framework.md",
+      "kind": "text",
+      "mapping": "_meta-reasoning-framework.json",
+      "requires": [
+        "_meta/layer-definitions.md",
+        "_meta/negotiation-protocol.md",
+        "_meta/error-protocol.md",
+        "_meta/externalization.md",
+        "skills/rust-router/SKILL.md",
+        "index/skills-index.md",
+        "index/triggers-index.md",
+        "index/meta-questions.md"
+      ]
+    },
+    {
+      "source": "agents/_negotiation/confidence-rubric.md",
+      "output": "agents/_negotiation/confidence-rubric.md",
+      "kind": "text"
+    },
+    {
+      "source": "agents/_negotiation/response-format.md",
+      "output": "agents/_negotiation/response-format.md",
+      "kind": "text"
+    },
+    {
+      "source": "agents/_shared/fetch-strategy.md",
+      "output": "agents/_shared/fetch-strategy.md",
+      "kind": "text",
+      "mapping": "agents-_shared-fetch-strategy.json",
+      "requires": [
+        "skills/core-actionbook/SKILL.md",
+        "skills/core-agent-browser/SKILL.md"
+      ]
+    },
+    {
+      "source": "agents/clippy-researcher.md",
+      "output": "agents/clippy-researcher.md",
+      "kind": "text",
+      "mapping": "agents-clippy-researcher.json",
+      "requires": [
+        "agents/_shared/fetch-strategy.md",
+        "agents/_negotiation/confidence-rubric.md",
+        "agents/_negotiation/response-format.md"
+      ]
+    },
+    {
+      "source": "agents/crate-researcher.md",
+      "output": "agents/crate-researcher.md",
+      "kind": "text",
+      "mapping": "agents-crate-researcher.json",
+      "requires": [
+        "agents/_shared/fetch-strategy.md",
+        "agents/_negotiation/confidence-rubric.md",
+        "agents/_negotiation/response-format.md"
+      ]
+    },
+    {
+      "source": "agents/docs-researcher.md",
+      "output": "agents/docs-researcher.md",
+      "kind": "text",
+      "mapping": "agents-docs-researcher.json",
+      "requires": [
+        "agents/_shared/fetch-strategy.md",
+        "agents/_negotiation/confidence-rubric.md",
+        "agents/_negotiation/response-format.md"
+      ]
+    },
+    {
+      "source": "agents/layer1-analyzer.md",
+      "output": "agents/layer1-analyzer.md",
+      "kind": "text",
+      "mapping": "agents-layer1-analyzer.json"
+    },
+    {
+      "source": "agents/layer2-analyzer.md",
+      "output": "agents/layer2-analyzer.md",
+      "kind": "text",
+      "mapping": "agents-layer2-analyzer.json"
+    },
+    {
+      "source": "agents/layer3-analyzer.md",
+      "output": "agents/layer3-analyzer.md",
+      "kind": "text",
+      "mapping": "agents-layer3-analyzer.json"
+    },
+    {
+      "source": "agents/rust-changelog.md",
+      "output": "agents/rust-changelog.md",
+      "kind": "text",
+      "mapping": "agents-rust-changelog.json",
+      "requires": [
+        "agents/_shared/fetch-strategy.md",
+        "agents/_negotiation/confidence-rubric.md",
+        "agents/_negotiation/response-format.md"
+      ]
+    },
+    {
+      "source": "agents/std-docs-researcher.md",
+      "output": "agents/std-docs-researcher.md",
+      "kind": "text",
+      "mapping": "agents-std-docs-researcher.json",
+      "requires": [
+        "agents/_shared/fetch-strategy.md",
+        "agents/_negotiation/confidence-rubric.md",
+        "agents/_negotiation/response-format.md"
+      ]
+    },
+    {
+      "source": "commands/audit.md",
+      "output": "workflows/audit.md",
+      "kind": "text",
+      "mapping": "workflows-audit.json"
+    },
+    {
+      "source": "commands/clean-crate-skills.md",
+      "output": "workflows/clean-crate-skills.md",
+      "kind": "text",
+      "mapping": "workflows-clean-crate-skills.json"
+    },
+    {
+      "source": "commands/crate-info.md",
+      "output": "workflows/crate-info.md",
+      "kind": "text",
+      "mapping": "workflows-crate-info.json",
+      "requires": [
+        "skills/rust-learner/SKILL.md"
+      ]
+    },
+    {
+      "source": "commands/create-llms-for-skills.md",
+      "output": "workflows/create-llms-for-skills.md",
+      "kind": "text",
+      "mapping": "workflows-create-llms-for-skills.json",
+      "requires": [
+        "agents/_shared/fetch-strategy.md"
+      ]
+    },
+    {
+      "source": "commands/create-llms-from-source.md",
+      "output": "workflows/create-llms-from-source.md",
+      "kind": "text",
+      "mapping": "workflows-create-llms-from-source.json"
+    },
+    {
+      "source": "commands/create-skills-via-llms.md",
+      "output": "workflows/create-skills-via-llms.md",
+      "kind": "text",
+      "mapping": "workflows-create-skills-via-llms.json"
+    },
+    {
+      "source": "commands/docs.md",
+      "output": "workflows/docs.md",
+      "kind": "text",
+      "mapping": "workflows-docs.json",
+      "requires": [
+        "skills/rust-learner/SKILL.md"
+      ]
+    },
+    {
+      "source": "commands/fix-skill-docs.md",
+      "output": "workflows/fix-skill-docs.md",
+      "kind": "text",
+      "mapping": "workflows-fix-skill-docs.json",
+      "requires": [
+        "workflows/sync-crate-skills.md"
+      ]
+    },
+    {
+      "source": "commands/guideline.md",
+      "output": "workflows/guideline.md",
+      "kind": "text",
+      "mapping": "workflows-guideline.json",
+      "requires": [
+        "skills/rust-learner/SKILL.md",
+        "skills/coding-guidelines/SKILL.md",
+        "skills/unsafe-checker/SKILL.md"
+      ]
+    },
+    {
+      "source": "commands/rust-features.md",
+      "output": "workflows/rust-features.md",
+      "kind": "text",
+      "mapping": "workflows-rust-features.json",
+      "requires": [
+        "skills/rust-learner/SKILL.md"
+      ]
+    },
+    {
+      "source": "commands/rust-review.md",
+      "output": "workflows/rust-review.md",
+      "kind": "text",
+      "mapping": "workflows-rust-review.json"
+    },
+    {
+      "source": "commands/skill-index.md",
+      "output": "workflows/skill-index.md",
+      "kind": "text",
+      "mapping": "workflows-skill-index.json",
+      "requires": [
+        "index/skills-index.md",
+        "index/tech-categories.md",
+        "index/error-codes.md"
+      ]
+    },
+    {
+      "source": "commands/sync-crate-skills.md",
+      "output": "workflows/sync-crate-skills.md",
+      "kind": "text",
+      "mapping": "workflows-sync-crate-skills.json",
+      "requires": [
+        "workflows/create-llms-from-source.md",
+        "workflows/create-llms-for-skills.md",
+        "workflows/create-skills-via-llms.md"
+      ]
+    },
+    {
+      "source": "commands/unsafe-check.md",
+      "output": "workflows/unsafe-check.md",
+      "kind": "text",
+      "mapping": "workflows-unsafe-check.json",
+      "requires": [
+        "skills/unsafe-checker/SKILL.md"
+      ]
+    },
+    {
+      "source": "commands/unsafe-review.md",
+      "output": "workflows/unsafe-review.md",
+      "kind": "text",
+      "mapping": "workflows-unsafe-review.json",
+      "requires": [
+        "skills/unsafe-checker/SKILL.md"
+      ]
+    },
+    {
+      "source": "commands/update-crate-skill.md",
+      "output": "workflows/update-crate-skill.md",
+      "kind": "text",
+      "mapping": "workflows-update-crate-skill.json",
+      "requires": [
+        "workflows/sync-crate-skills.md"
+      ]
+    },
+    {
+      "source": "hooks/hooks.json",
+      "output": "hooks/hooks.json",
+      "kind": "text",
+      "mapping": "hooks-hooks.json"
+    },
+    {
+      "source": "index/domain-extensions.md",
+      "output": "index/domain-extensions.md",
+      "kind": "text"
+    },
+    {
+      "source": "index/error-codes.md",
+      "output": "index/error-codes.md",
+      "kind": "text"
+    },
+    {
+      "source": "index/meta-questions.md",
+      "output": "index/meta-questions.md",
+      "kind": "text",
+      "requires": [
+        "index/skills-index.md",
+        "index/triggers-index.md",
+        "index/domain-extensions.md",
+        "_meta/reasoning-framework.md",
+        "_meta/layer-definitions.md",
+        "skills/rust-router/SKILL.md"
+      ]
+    },
+    {
+      "source": "index/skills-index.md",
+      "output": "index/skills-index.md",
+      "kind": "text",
+      "mapping": "index-skills-index.json",
+      "requires": [
+        "skills/coding-guidelines/SKILL.md",
+        "skills/core-actionbook/SKILL.md",
+        "skills/core-agent-browser/SKILL.md",
+        "skills/core-dynamic-skills/SKILL.md",
+        "skills/core-fix-skill-docs/SKILL.md",
+        "skills/domain-cli/SKILL.md",
+        "skills/domain-cloud-native/SKILL.md",
+        "skills/domain-embedded/SKILL.md",
+        "skills/domain-fintech/SKILL.md",
+        "skills/domain-iot/SKILL.md",
+        "skills/domain-ml/SKILL.md",
+        "skills/domain-web/SKILL.md",
+        "skills/m01-ownership/SKILL.md",
+        "skills/m02-resource/SKILL.md",
+        "skills/m03-mutability/SKILL.md",
+        "skills/m04-zero-cost/SKILL.md",
+        "skills/m05-type-driven/SKILL.md",
+        "skills/m06-error-handling/SKILL.md",
+        "skills/m07-concurrency/SKILL.md",
+        "skills/m09-domain/SKILL.md",
+        "skills/m10-performance/SKILL.md",
+        "skills/m11-ecosystem/SKILL.md",
+        "skills/m12-lifecycle/SKILL.md",
+        "skills/m13-domain-error/SKILL.md",
+        "skills/m14-mental-model/SKILL.md",
+        "skills/m15-anti-pattern/SKILL.md",
+        "skills/meta-cognition-parallel/SKILL.md",
+        "skills/rust-call-graph/SKILL.md",
+        "skills/rust-code-navigator/SKILL.md",
+        "skills/rust-deps-visualizer/SKILL.md",
+        "skills/rust-learner/SKILL.md",
+        "skills/rust-refactor-helper/SKILL.md",
+        "skills/rust-router/SKILL.md",
+        "skills/rust-skill-creator/SKILL.md",
+        "skills/rust-symbol-analyzer/SKILL.md",
+        "skills/rust-trait-explorer/SKILL.md",
+        "skills/unsafe-checker/SKILL.md",
+        "index/triggers-index.md",
+        "index/meta-questions.md",
+        "index/domain-extensions.md",
+        "_meta/reasoning-framework.md",
+        "_meta/negotiation-protocol.md"
+      ]
+    },
+    {
+      "source": "index/tech-categories.md",
+      "output": "index/tech-categories.md",
+      "kind": "text"
+    },
+    {
+      "source": "index/triggers-index.md",
+      "output": "index/triggers-index.md",
+      "kind": "text",
+      "requires": [
+        "index/skills-index.md",
+        "index/meta-questions.md",
+        "index/domain-extensions.md",
+        "_meta/reasoning-framework.md",
+        "_meta/negotiation-protocol.md",
+        "skills/rust-router/SKILL.md"
+      ]
+    },
+    {
+      "source": "skills/coding-guidelines/SKILL.md",
+      "output": "skills/coding-guidelines/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-coding-guidelines-SKILL.json",
+      "requires": [
+        "skills/coding-guidelines/clippy-lints/_index.md",
+        "skills/coding-guidelines/index/rules-index.md"
+      ]
+    },
+    {
+      "source": "skills/coding-guidelines/clippy-lints/_index.md",
+      "output": "skills/coding-guidelines/clippy-lints/_index.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/coding-guidelines/index/rules-index.md",
+      "output": "skills/coding-guidelines/index/rules-index.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/core-actionbook/SKILL.md",
+      "output": "skills/core-actionbook/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/core-agent-browser/SKILL.md",
+      "output": "skills/core-agent-browser/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-core-agent-browser-SKILL.json"
+    },
+    {
+      "source": "skills/core-dynamic-skills/SKILL.md",
+      "output": "skills/core-dynamic-skills/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-core-dynamic-skills-SKILL.json",
+      "requires": [
+        "workflows/sync-crate-skills.md",
+        "workflows/update-crate-skill.md",
+        "workflows/clean-crate-skills.md"
+      ]
+    },
+    {
+      "source": "skills/core-fix-skill-docs/SKILL.md",
+      "output": "skills/core-fix-skill-docs/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-core-fix-skill-docs-SKILL.json",
+      "requires": [
+        "workflows/fix-skill-docs.md",
+        "workflows/update-crate-skill.md",
+        "workflows/clean-crate-skills.md"
+      ]
+    },
+    {
+      "source": "skills/domain-cli/SKILL.md",
+      "output": "skills/domain-cli/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/domain-cloud-native/SKILL.md",
+      "output": "skills/domain-cloud-native/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/domain-embedded/SKILL.md",
+      "output": "skills/domain-embedded/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/domain-fintech/SKILL.md",
+      "output": "skills/domain-fintech/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/domain-iot/SKILL.md",
+      "output": "skills/domain-iot/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/domain-ml/SKILL.md",
+      "output": "skills/domain-ml/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/domain-web/SKILL.md",
+      "output": "skills/domain-web/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m01-ownership/SKILL.md",
+      "output": "skills/m01-ownership/SKILL.md",
+      "kind": "text",
+      "requires": [
+        "skills/m01-ownership/comparison.md",
+        "skills/m01-ownership/examples/best-practices.md",
+        "skills/m01-ownership/patterns/common-errors.md",
+        "skills/m01-ownership/patterns/lifetime-patterns.md"
+      ]
+    },
+    {
+      "source": "skills/m01-ownership/comparison.md",
+      "output": "skills/m01-ownership/comparison.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m01-ownership/examples/best-practices.md",
+      "output": "skills/m01-ownership/examples/best-practices.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m01-ownership/patterns/common-errors.md",
+      "output": "skills/m01-ownership/patterns/common-errors.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m01-ownership/patterns/lifetime-patterns.md",
+      "output": "skills/m01-ownership/patterns/lifetime-patterns.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m02-resource/SKILL.md",
+      "output": "skills/m02-resource/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m03-mutability/SKILL.md",
+      "output": "skills/m03-mutability/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m04-zero-cost/SKILL.md",
+      "output": "skills/m04-zero-cost/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m05-type-driven/SKILL.md",
+      "output": "skills/m05-type-driven/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m06-error-handling/SKILL.md",
+      "output": "skills/m06-error-handling/SKILL.md",
+      "kind": "text",
+      "requires": [
+        "skills/m06-error-handling/examples/library-vs-app.md",
+        "skills/m06-error-handling/patterns/error-patterns.md"
+      ]
+    },
+    {
+      "source": "skills/m06-error-handling/examples/library-vs-app.md",
+      "output": "skills/m06-error-handling/examples/library-vs-app.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m06-error-handling/patterns/error-patterns.md",
+      "output": "skills/m06-error-handling/patterns/error-patterns.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m07-concurrency/SKILL.md",
+      "output": "skills/m07-concurrency/SKILL.md",
+      "kind": "text",
+      "requires": [
+        "skills/m07-concurrency/comparison.md",
+        "skills/m07-concurrency/examples/thread-patterns.md",
+        "skills/m07-concurrency/patterns/async-patterns.md",
+        "skills/m07-concurrency/patterns/common-errors.md"
+      ]
+    },
+    {
+      "source": "skills/m07-concurrency/comparison.md",
+      "output": "skills/m07-concurrency/comparison.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m07-concurrency/examples/thread-patterns.md",
+      "output": "skills/m07-concurrency/examples/thread-patterns.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m07-concurrency/patterns/async-patterns.md",
+      "output": "skills/m07-concurrency/patterns/async-patterns.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m07-concurrency/patterns/common-errors.md",
+      "output": "skills/m07-concurrency/patterns/common-errors.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m09-domain/SKILL.md",
+      "output": "skills/m09-domain/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m10-performance/SKILL.md",
+      "output": "skills/m10-performance/SKILL.md",
+      "kind": "text",
+      "requires": [
+        "skills/m10-performance/patterns/optimization-guide.md"
+      ]
+    },
+    {
+      "source": "skills/m10-performance/patterns/optimization-guide.md",
+      "output": "skills/m10-performance/patterns/optimization-guide.md",
+      "kind": "text",
+      "mapping": "skills-m10-performance-patterns-optimization-guide.json"
+    },
+    {
+      "source": "skills/m11-ecosystem/SKILL.md",
+      "output": "skills/m11-ecosystem/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m12-lifecycle/SKILL.md",
+      "output": "skills/m12-lifecycle/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m13-domain-error/SKILL.md",
+      "output": "skills/m13-domain-error/SKILL.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m14-mental-model/SKILL.md",
+      "output": "skills/m14-mental-model/SKILL.md",
+      "kind": "text",
+      "requires": [
+        "skills/m14-mental-model/patterns/thinking-in-rust.md"
+      ]
+    },
+    {
+      "source": "skills/m14-mental-model/patterns/thinking-in-rust.md",
+      "output": "skills/m14-mental-model/patterns/thinking-in-rust.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/m15-anti-pattern/SKILL.md",
+      "output": "skills/m15-anti-pattern/SKILL.md",
+      "kind": "text",
+      "requires": [
+        "skills/m15-anti-pattern/patterns/common-mistakes.md"
+      ]
+    },
+    {
+      "source": "skills/m15-anti-pattern/patterns/common-mistakes.md",
+      "output": "skills/m15-anti-pattern/patterns/common-mistakes.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/meta-cognition-parallel/SKILL.md",
+      "output": "skills/meta-cognition-parallel/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-meta-cognition-parallel-SKILL.json",
+      "requires": [
+        "agents/layer1-analyzer.md",
+        "agents/layer2-analyzer.md",
+        "agents/layer3-analyzer.md"
+      ]
+    },
+    {
+      "source": "skills/rust-call-graph/SKILL.md",
+      "output": "skills/rust-call-graph/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-call-graph-SKILL.json"
+    },
+    {
+      "source": "skills/rust-code-navigator/SKILL.md",
+      "output": "skills/rust-code-navigator/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-code-navigator-SKILL.json"
+    },
+    {
+      "source": "skills/rust-deps-visualizer/SKILL.md",
+      "output": "skills/rust-deps-visualizer/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-deps-visualizer-SKILL.json"
+    },
+    {
+      "source": "skills/rust-learner/SKILL.md",
+      "output": "skills/rust-learner/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-learner-SKILL.json",
+      "requires": [
+        "agents/docs-researcher.md",
+        "agents/rust-changelog.md",
+        "agents/std-docs-researcher.md",
+        "agents/clippy-researcher.md",
+        "agents/crate-researcher.md"
+      ]
+    },
+    {
+      "source": "skills/rust-refactor-helper/SKILL.md",
+      "output": "skills/rust-refactor-helper/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-refactor-helper-SKILL.json"
+    },
+    {
+      "source": "skills/rust-router/SKILL.md",
+      "output": "skills/rust-router/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-router-SKILL.json",
+      "requires": [
+        "skills/rust-router/examples/workflow.md",
+        "skills/rust-router/integrations/os-checker.md",
+        "skills/rust-router/patterns/negotiation.md",
+        "index/skills-index.md",
+        "workflows/sync-crate-skills.md",
+        "skills/rust-learner/SKILL.md"
+      ]
+    },
+    {
+      "source": "skills/rust-router/examples/workflow.md",
+      "output": "skills/rust-router/examples/workflow.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/rust-router/integrations/os-checker.md",
+      "output": "skills/rust-router/integrations/os-checker.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/rust-router/patterns/negotiation.md",
+      "output": "skills/rust-router/patterns/negotiation.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/rust-skill-creator/SKILL.md",
+      "output": "skills/rust-skill-creator/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-skill-creator-SKILL.json",
+      "requires": [
+        "workflows/sync-crate-skills.md",
+        "workflows/update-crate-skill.md",
+        "workflows/clean-crate-skills.md"
+      ]
+    },
+    {
+      "source": "skills/rust-symbol-analyzer/SKILL.md",
+      "output": "skills/rust-symbol-analyzer/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-symbol-analyzer-SKILL.json"
+    },
+    {
+      "source": "skills/rust-trait-explorer/SKILL.md",
+      "output": "skills/rust-trait-explorer/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-rust-trait-explorer-SKILL.json"
+    },
+    {
+      "source": "skills/unsafe-checker/AGENTS.md",
+      "output": "skills/unsafe-checker/AGENTS.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/SKILL.md",
+      "output": "skills/unsafe-checker/SKILL.md",
+      "kind": "text",
+      "mapping": "skills-unsafe-checker-SKILL.json",
+      "requires": [
+        "skills/unsafe-checker/AGENTS.md",
+        "skills/unsafe-checker/checklists/before-unsafe.md",
+        "skills/unsafe-checker/checklists/common-pitfalls.md",
+        "skills/unsafe-checker/checklists/review-unsafe.md",
+        "skills/unsafe-checker/examples/ffi-patterns.md",
+        "skills/unsafe-checker/examples/safe-abstraction.md",
+        "skills/unsafe-checker/metadata.json",
+        "skills/unsafe-checker/rules/_sections.md",
+        "skills/unsafe-checker/rules/_template.md",
+        "skills/unsafe-checker/rules/ffi-01-no-string-direct.md",
+        "skills/unsafe-checker/rules/ffi-02-read-ffi-docs.md",
+        "skills/unsafe-checker/rules/ffi-03-drop-for-c-ptr.md",
+        "skills/unsafe-checker/rules/ffi-04-panic-boundary.md",
+        "skills/unsafe-checker/rules/ffi-05-portable-types.md",
+        "skills/unsafe-checker/rules/ffi-06-string-abi.md",
+        "skills/unsafe-checker/rules/ffi-07-no-drop-external.md",
+        "skills/unsafe-checker/rules/ffi-08-error-handling.md",
+        "skills/unsafe-checker/rules/ffi-09-ref-not-ptr.md",
+        "skills/unsafe-checker/rules/ffi-10-thread-safety.md",
+        "skills/unsafe-checker/rules/ffi-11-packed-ub.md",
+        "skills/unsafe-checker/rules/ffi-12-invariant-doc.md",
+        "skills/unsafe-checker/rules/ffi-13-data-layout.md",
+        "skills/unsafe-checker/rules/ffi-14-stable-layout.md",
+        "skills/unsafe-checker/rules/ffi-15-validate-external.md",
+        "skills/unsafe-checker/rules/ffi-16-closure-to-c.md",
+        "skills/unsafe-checker/rules/ffi-17-opaque-types.md",
+        "skills/unsafe-checker/rules/ffi-18-no-trait-objects.md",
+        "skills/unsafe-checker/rules/general-01-no-abuse.md",
+        "skills/unsafe-checker/rules/general-02-not-for-perf.md",
+        "skills/unsafe-checker/rules/general-03-no-alias.md",
+        "skills/unsafe-checker/rules/io-01-raw-handle.md",
+        "skills/unsafe-checker/rules/mem-01-repr-layout.md",
+        "skills/unsafe-checker/rules/mem-02-no-other-process.md",
+        "skills/unsafe-checker/rules/mem-03-no-auto-drop-foreign.md",
+        "skills/unsafe-checker/rules/mem-04-reentrant.md",
+        "skills/unsafe-checker/rules/mem-05-bitfield-crates.md",
+        "skills/unsafe-checker/rules/mem-06-maybeuninit.md",
+        "skills/unsafe-checker/rules/ptr-01-no-thread-share.md",
+        "skills/unsafe-checker/rules/ptr-02-prefer-nonnull.md",
+        "skills/unsafe-checker/rules/ptr-03-phantomdata.md",
+        "skills/unsafe-checker/rules/ptr-04-alignment.md",
+        "skills/unsafe-checker/rules/ptr-05-no-const-to-mut.md",
+        "skills/unsafe-checker/rules/ptr-06-prefer-cast.md",
+        "skills/unsafe-checker/rules/safety-01-panic-safety.md",
+        "skills/unsafe-checker/rules/safety-02-verify-invariants.md",
+        "skills/unsafe-checker/rules/safety-03-no-uninit-api.md",
+        "skills/unsafe-checker/rules/safety-04-double-free.md",
+        "skills/unsafe-checker/rules/safety-05-send-sync.md",
+        "skills/unsafe-checker/rules/safety-06-no-raw-ptr-api.md",
+        "skills/unsafe-checker/rules/safety-07-unsafe-pair.md",
+        "skills/unsafe-checker/rules/safety-08-no-mut-from-immut.md",
+        "skills/unsafe-checker/rules/safety-09-safety-comment.md",
+        "skills/unsafe-checker/rules/safety-10-safety-doc.md",
+        "skills/unsafe-checker/rules/safety-11-assert-not-debug.md",
+        "skills/unsafe-checker/rules/union-01-avoid-except-ffi.md",
+        "skills/unsafe-checker/rules/union-02-no-cross-lifetime.md"
+      ]
+    },
+    {
+      "source": "skills/unsafe-checker/checklists/before-unsafe.md",
+      "output": "skills/unsafe-checker/checklists/before-unsafe.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/checklists/common-pitfalls.md",
+      "output": "skills/unsafe-checker/checklists/common-pitfalls.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/checklists/review-unsafe.md",
+      "output": "skills/unsafe-checker/checklists/review-unsafe.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/examples/ffi-patterns.md",
+      "output": "skills/unsafe-checker/examples/ffi-patterns.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/examples/safe-abstraction.md",
+      "output": "skills/unsafe-checker/examples/safe-abstraction.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/metadata.json",
+      "output": "skills/unsafe-checker/metadata.json",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/_sections.md",
+      "output": "skills/unsafe-checker/rules/_sections.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/_template.md",
+      "output": "skills/unsafe-checker/rules/_template.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-01-no-string-direct.md",
+      "output": "skills/unsafe-checker/rules/ffi-01-no-string-direct.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-02-read-ffi-docs.md",
+      "output": "skills/unsafe-checker/rules/ffi-02-read-ffi-docs.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-03-drop-for-c-ptr.md",
+      "output": "skills/unsafe-checker/rules/ffi-03-drop-for-c-ptr.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-04-panic-boundary.md",
+      "output": "skills/unsafe-checker/rules/ffi-04-panic-boundary.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-05-portable-types.md",
+      "output": "skills/unsafe-checker/rules/ffi-05-portable-types.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-06-string-abi.md",
+      "output": "skills/unsafe-checker/rules/ffi-06-string-abi.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-07-no-drop-external.md",
+      "output": "skills/unsafe-checker/rules/ffi-07-no-drop-external.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-08-error-handling.md",
+      "output": "skills/unsafe-checker/rules/ffi-08-error-handling.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-09-ref-not-ptr.md",
+      "output": "skills/unsafe-checker/rules/ffi-09-ref-not-ptr.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-10-thread-safety.md",
+      "output": "skills/unsafe-checker/rules/ffi-10-thread-safety.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-11-packed-ub.md",
+      "output": "skills/unsafe-checker/rules/ffi-11-packed-ub.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-12-invariant-doc.md",
+      "output": "skills/unsafe-checker/rules/ffi-12-invariant-doc.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-13-data-layout.md",
+      "output": "skills/unsafe-checker/rules/ffi-13-data-layout.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-14-stable-layout.md",
+      "output": "skills/unsafe-checker/rules/ffi-14-stable-layout.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-15-validate-external.md",
+      "output": "skills/unsafe-checker/rules/ffi-15-validate-external.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-16-closure-to-c.md",
+      "output": "skills/unsafe-checker/rules/ffi-16-closure-to-c.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-17-opaque-types.md",
+      "output": "skills/unsafe-checker/rules/ffi-17-opaque-types.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ffi-18-no-trait-objects.md",
+      "output": "skills/unsafe-checker/rules/ffi-18-no-trait-objects.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/general-01-no-abuse.md",
+      "output": "skills/unsafe-checker/rules/general-01-no-abuse.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/general-02-not-for-perf.md",
+      "output": "skills/unsafe-checker/rules/general-02-not-for-perf.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/general-03-no-alias.md",
+      "output": "skills/unsafe-checker/rules/general-03-no-alias.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/io-01-raw-handle.md",
+      "output": "skills/unsafe-checker/rules/io-01-raw-handle.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/mem-01-repr-layout.md",
+      "output": "skills/unsafe-checker/rules/mem-01-repr-layout.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/mem-02-no-other-process.md",
+      "output": "skills/unsafe-checker/rules/mem-02-no-other-process.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/mem-03-no-auto-drop-foreign.md",
+      "output": "skills/unsafe-checker/rules/mem-03-no-auto-drop-foreign.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/mem-04-reentrant.md",
+      "output": "skills/unsafe-checker/rules/mem-04-reentrant.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/mem-05-bitfield-crates.md",
+      "output": "skills/unsafe-checker/rules/mem-05-bitfield-crates.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/mem-06-maybeuninit.md",
+      "output": "skills/unsafe-checker/rules/mem-06-maybeuninit.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ptr-01-no-thread-share.md",
+      "output": "skills/unsafe-checker/rules/ptr-01-no-thread-share.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ptr-02-prefer-nonnull.md",
+      "output": "skills/unsafe-checker/rules/ptr-02-prefer-nonnull.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ptr-03-phantomdata.md",
+      "output": "skills/unsafe-checker/rules/ptr-03-phantomdata.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ptr-04-alignment.md",
+      "output": "skills/unsafe-checker/rules/ptr-04-alignment.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ptr-05-no-const-to-mut.md",
+      "output": "skills/unsafe-checker/rules/ptr-05-no-const-to-mut.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/ptr-06-prefer-cast.md",
+      "output": "skills/unsafe-checker/rules/ptr-06-prefer-cast.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-01-panic-safety.md",
+      "output": "skills/unsafe-checker/rules/safety-01-panic-safety.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-02-verify-invariants.md",
+      "output": "skills/unsafe-checker/rules/safety-02-verify-invariants.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-03-no-uninit-api.md",
+      "output": "skills/unsafe-checker/rules/safety-03-no-uninit-api.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-04-double-free.md",
+      "output": "skills/unsafe-checker/rules/safety-04-double-free.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-05-send-sync.md",
+      "output": "skills/unsafe-checker/rules/safety-05-send-sync.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-06-no-raw-ptr-api.md",
+      "output": "skills/unsafe-checker/rules/safety-06-no-raw-ptr-api.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-07-unsafe-pair.md",
+      "output": "skills/unsafe-checker/rules/safety-07-unsafe-pair.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-08-no-mut-from-immut.md",
+      "output": "skills/unsafe-checker/rules/safety-08-no-mut-from-immut.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-09-safety-comment.md",
+      "output": "skills/unsafe-checker/rules/safety-09-safety-comment.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-10-safety-doc.md",
+      "output": "skills/unsafe-checker/rules/safety-10-safety-doc.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/safety-11-assert-not-debug.md",
+      "output": "skills/unsafe-checker/rules/safety-11-assert-not-debug.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/union-01-avoid-except-ffi.md",
+      "output": "skills/unsafe-checker/rules/union-01-avoid-except-ffi.md",
+      "kind": "text"
+    },
+    {
+      "source": "skills/unsafe-checker/rules/union-02-no-cross-lifetime.md",
+      "output": "skills/unsafe-checker/rules/union-02-no-cross-lifetime.md",
+      "kind": "text"
+    },
+    {
+      "source": "templates/README.md",
+      "output": "templates/README.md",
+      "kind": "text",
+      "mapping": "templates-README.json",
+      "requires": [
+        "templates/concurrency/async-task.rs",
+        "templates/concurrency/worker-pool.rs",
+        "templates/decision.md",
+        "templates/error-handling/anyhow.rs",
+        "templates/error-handling/thiserror.rs",
+        "templates/ffi/safe-wrapper.rs",
+        "templates/findings.md",
+        "templates/trace.md"
+      ]
+    },
+    {
+      "source": "templates/concurrency/async-task.rs",
+      "output": "templates/concurrency/async-task.rs",
+      "kind": "text"
+    },
+    {
+      "source": "templates/concurrency/worker-pool.rs",
+      "output": "templates/concurrency/worker-pool.rs",
+      "kind": "text"
+    },
+    {
+      "source": "templates/decision.md",
+      "output": "templates/decision.md",
+      "kind": "text"
+    },
+    {
+      "source": "templates/error-handling/anyhow.rs",
+      "output": "templates/error-handling/anyhow.rs",
+      "kind": "text"
+    },
+    {
+      "source": "templates/error-handling/thiserror.rs",
+      "output": "templates/error-handling/thiserror.rs",
+      "kind": "text"
+    },
+    {
+      "source": "templates/ffi/safe-wrapper.rs",
+      "output": "templates/ffi/safe-wrapper.rs",
+      "kind": "text"
+    },
+    {
+      "source": "templates/findings.md",
+      "output": "templates/findings.md",
+      "kind": "text"
+    },
+    {
+      "source": "templates/trace.md",
+      "output": "templates/trace.md",
+      "kind": "text"
+    },
+    {
+      "origin": "runtime",
+      "source": "LICENSE",
+      "output": "LICENSE",
+      "kind": "text"
+    },
+    {
+      "origin": "runtime",
+      "source": "inherit-effort.ts",
+      "output": "inherit-effort.ts",
+      "kind": "text"
+    },
+    {
+      "origin": "runtime",
+      "source": "workflows/meta-parallel.md",
+      "output": "workflows/meta-parallel.md",
+      "kind": "text",
+      "requires": [
+        "skills/meta-cognition-parallel/SKILL.md"
+      ]
+    }
+  ]
+}

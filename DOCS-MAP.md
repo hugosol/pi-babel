@@ -30,6 +30,7 @@
 
 | Extension | 功能与操作入口 | 业务术语 |
 | --- | --- | --- |
+| Rust Suite | [OMP 使用和维护](rust-suite/README.md) | [GLOSSARY](rust-suite/GLOSSARY.md) |
 | codebase-tools | [README](extensions/codebase-tools/README.md) | [GLOSSARY](extensions/codebase-tools/GLOSSARY.md) |
 | connect-bot | [README](extensions/connect-bot/README.md) | [GLOSSARY](extensions/connect-bot/GLOSSARY.md) |
 | workflow-chat / node-chat | [README](extensions/workflow-chat/README.md)；[部署与故障处置](extensions/workflow-chat/OPERATIONS.md) | [GLOSSARY](extensions/workflow-chat/GLOSSARY.md) |

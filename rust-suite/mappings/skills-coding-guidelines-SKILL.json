@@ -1,0 +1,8 @@
+[
+  {
+    "name": "native-guidance",
+    "reason": "Use OMP native skills and task roles instead of Claude-specific instructions.",
+    "anchor": "Claude knows Rust conventions well. These",
+    "replace": "These"
+  }
+]

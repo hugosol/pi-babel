@@ -1,0 +1,8 @@
+[
+  {
+    "name": "native-lookup",
+    "reason": "Use the native research role and isolated CLI session with versioned documentation evidence.",
+    "anchor": "## Workflow\n\n1. Use `search_actions(\"lib.rs crate\")` to get action ID\n2. Use `get_action_by_id()` to get page selectors\n3. Use `agent-browser` to open https://lib.rs/crates/{crate}\n4. Extract crate information and changelog\n5. Summarize for user\n",
+    "replace": "## Workflow\n\nRead skills/rust-learner/SKILL.md from the generated root and dispatch its native OMP task. Use crate-researcher. Include features, requested version, release changes and links. For a partial version resolve a matching concrete release and state it. Pass --force through to bypass the cache. If retrieval is incomplete, give the source and the gaps.\n"
+  }
+]

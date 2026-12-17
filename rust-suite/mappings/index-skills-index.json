@@ -1,0 +1,98 @@
+[
+  {
+    "name": "resolve-m01-ownership",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m01 |",
+    "replace": "| m01-ownership |"
+  },
+  {
+    "name": "resolve-m02-resource",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m02 |",
+    "replace": "| m02-resource |"
+  },
+  {
+    "name": "resolve-m03-mutability",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m03 |",
+    "replace": "| m03-mutability |"
+  },
+  {
+    "name": "resolve-m04-zero-cost",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m04 |",
+    "replace": "| m04-zero-cost |"
+  },
+  {
+    "name": "resolve-m05-type-driven",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m05 |",
+    "replace": "| m05-type-driven |"
+  },
+  {
+    "name": "resolve-m06-error-handling",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m06 |",
+    "replace": "| m06-error-handling |"
+  },
+  {
+    "name": "resolve-m07-concurrency",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m07 |",
+    "replace": "| m07-concurrency |"
+  },
+  {
+    "name": "resolve-m09-domain",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m09 |",
+    "replace": "| m09-domain |"
+  },
+  {
+    "name": "resolve-m10-performance",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m10 |",
+    "replace": "| m10-performance |"
+  },
+  {
+    "name": "resolve-m11-ecosystem",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m11 |",
+    "replace": "| m11-ecosystem |"
+  },
+  {
+    "name": "resolve-m12-lifecycle",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m12 |",
+    "replace": "| m12-lifecycle |"
+  },
+  {
+    "name": "resolve-m13-domain-error",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m13 |",
+    "replace": "| m13-domain-error |"
+  },
+  {
+    "name": "resolve-m14-mental-model",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m14 |",
+    "replace": "| m14-mental-model |"
+  },
+  {
+    "name": "resolve-m15-anti-pattern",
+    "reason": "Identify the exact OMP skill directory for this entry.",
+    "anchor": "| m15 |",
+    "replace": "| m15-anti-pattern |"
+  },
+  {
+    "name": "drop-daily",
+    "reason": "Exclude news and include the installed navigation and analysis skills.",
+    "anchor": "| rust-daily | Daily Rust news and updates |",
+    "replace": "| meta-cognition-parallel | [Open skill](../skills/meta-cognition-parallel/SKILL.md) |\n| rust-call-graph | [Open skill](../skills/rust-call-graph/SKILL.md) |\n| rust-code-navigator | [Open skill](../skills/rust-code-navigator/SKILL.md) |\n| rust-deps-visualizer | [Open skill](../skills/rust-deps-visualizer/SKILL.md) |\n| rust-refactor-helper | [Open skill](../skills/rust-refactor-helper/SKILL.md) |\n| rust-symbol-analyzer | [Open skill](../skills/rust-symbol-analyzer/SKILL.md) |\n| rust-trait-explorer | [Open skill](../skills/rust-trait-explorer/SKILL.md) |"
+  },
+  {
+    "name": "use-live-catalog",
+    "reason": "The table is authoritative, not the upstream total.",
+    "anchor": "## Skill Count Summary\n\n| Category | Count |\n|----------|-------|\n| Meta-Question (L1) | 7 |\n| Meta-Question (L2) | 7 |\n| Core | 4 |\n| Domain (L3) | 7 |\n| Utility | 6 |\n| **Total** | **31** |\n\n---\n\n",
+    "replace": ""
+  }
+]
