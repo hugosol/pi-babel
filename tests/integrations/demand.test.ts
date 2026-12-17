@@ -321,6 +321,34 @@ export const implementation = defineImplementation<State>({
 		}
 	});
 
+	test("traces ActionDelivery use in a free command's direct handler", () => {
+		const root = fixtureRoot();
+		write(root, "extensions/demo/definition.ts", `import { defineExtension } from "../../framework/interface";
+export const DEMO = defineExtension({
+	id: "demo",
+	displayName: "Demo",
+	commands: [{ type: "free", name: "docs" }],
+});
+`);
+		write(root, "extensions/demo/implementation.ts", `import { defineImplementation } from "../../framework/interface/details/implementation";
+export const implementation = defineImplementation({
+	create: () => ({}),
+	commands: {
+		docs: (_state, delivery) => {
+			if (delivery.args) return { workflow: delivery.args };
+			delivery.feedback.notify("info", "Usage: /docs <query>");
+		},
+	},
+});
+`);
+
+		const result = analyzeDemand({ root, extension: "demo" });
+		expect(result.diagnostics).toEqual([]);
+		expect(contract(result, "port:registerCommand")?.requirement).toBe("required");
+		expect(contract(result, "delivery:action.feedback.notify")?.path).toContain("command:docs");
+		expect(contractIds(result)).not.toContain("framework:state-persistence");
+	});
+
 	test("follows aliases, destructuring, object passing and shared helper functions", () => {
 		const root = fixtureRoot();
 		write(root, "extensions/aliased/definition.ts", `import { defineExtension } from "../../framework/interface";

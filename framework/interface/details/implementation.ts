@@ -25,7 +25,7 @@
  * Creation is not an effect: neither `create` nor returning a state may send a remote request or
  * start a timer, because a definition can still be refused afterwards.
  */
-import type { ActionDelivery, CommandDelivery, CommandImplementations, RecognizedDirective } from "../command";
+import type { ActionDelivery, CommandDelivery, CommandImplementations, FreeCommandResult, RecognizedDirective } from "../command";
 import type { FeedbackTransport } from "../feedback";
 import type { CatalogPriceSource, ProviderAccess } from "../provider";
 import type {
@@ -238,11 +238,8 @@ export type ImplementationAction<State> = (state: State, delivery: ActionDeliver
  */
 export type ActionsImplementationHandlers<State> = Readonly<Record<string, ImplementationAction<State>>>;
 
-/**
- * One authored command, in the same two forms a resolved implementation has: a `directed`
- * command is the object with `run`, and an `actions` command is its named action table.
- */
 export type CommandImplementationHandlers<State> =
+	| ((state: State, delivery: ActionDelivery) => FreeCommandResult | Promise<FreeCommandResult>)
 	| DirectedImplementationHandlers<State>
 	| ActionsImplementationHandlers<State>;
 
@@ -427,6 +424,10 @@ function materializeCommands<State>(
 ): CommandImplementations {
 	const resolved: Record<string, CommandImplementations[string]> = {};
 	for (const [name, command] of Object.entries(commands)) {
+		if (typeof command === "function") {
+			resolved[name] = delivery => command(state, delivery);
+			continue;
+		}
 		if (isDirectedCommand(command)) {
 			resolved[name] = {
 				run: (directive, delivery) => command.run(state, directive, delivery),

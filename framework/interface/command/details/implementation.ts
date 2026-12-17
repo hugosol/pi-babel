@@ -40,14 +40,11 @@ export type CommandAction = (delivery: ActionDelivery) => void | Promise<void>;
  */
 export type ActionsCommandImplementation = Readonly<Record<string, CommandAction>>;
 
-/**
- * One command's implementation, as the command's declared control kind decides.
- *
- * A `directed` command delivers {@link DirectedCommandImplementation}, an `actions` command
- * delivers its action table. A declaration and an implementation of different kinds are refused
- * at binding rather than misread.
- */
-export type CommandImplementation = DirectedCommandImplementation | ActionsCommandImplementation;
+/** Return nothing for a local operation, or one complete user message for the current agent. */
+export type FreeCommandResult = void | { readonly workflow: string };
+export type FreeCommandImplementation = (delivery: ActionDelivery) => FreeCommandResult | Promise<FreeCommandResult>;
+
+export type CommandImplementation = DirectedCommandImplementation | ActionsCommandImplementation | FreeCommandImplementation;
 
 /**
  * The implementations one assembly delivers, keyed by the name of the command each implements.

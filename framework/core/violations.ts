@@ -59,7 +59,7 @@ export function findConfigurationViolations(definition: ExtensionDefinition): Co
 	}
 
 	const duplicatedWriter = firstRepeated(
-		commands.flatMap(command => (command.type === "actions" ? [] : [command.state])),
+		commands.flatMap(command => ("state" in command ? [command.state] : [])),
 	);
 	if (duplicatedWriter !== undefined) {
 		violations.push({

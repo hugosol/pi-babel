@@ -184,7 +184,7 @@ export interface AuthoredCommandHandlerView {
 /** One statically recovered command implementation entry. */
 export interface AuthoredCommandView {
 	readonly name: string;
-	readonly kind?: "directed" | "actions";
+	readonly kind?: "directed" | "actions" | "free";
 	readonly actions: readonly string[];
 	readonly handlers: readonly AuthoredCommandHandlerView[];
 	readonly origin: AuthoringSourceLocation;
@@ -1380,6 +1380,15 @@ function subscriptionViews(property: StaticProperty | undefined, state: CheckSta
 	return views;
 }
 
+function commandHandlerView(role: string, property: StaticProperty, state: CheckState): AuthoredCommandHandlerView {
+	const handler = functionFromStatic(property.value, state);
+	return {
+		role,
+		origin: sourceLocation(state, property.valueNode),
+		...(handler === undefined ? {} : { node: handler }),
+	};
+}
+
 function commandViews(property: StaticProperty | undefined, state: CheckState): AuthoredCommandView[] {
 	const commands = property?.value;
 	if (commands?.kind !== "object") return [];
@@ -1387,6 +1396,10 @@ function commandViews(property: StaticProperty | undefined, state: CheckState): 
 	for (const [name, commandProperty] of commands.properties) {
 		const origin = sourceLocation(state, commandProperty.keyNode);
 		const value = commandProperty.value;
+		if (value.kind === "function") {
+			views.push({ name, kind: "free", actions: [], handlers: [commandHandlerView("run", commandProperty, state)], origin });
+			continue;
+		}
 		if (value.kind !== "object") {
 			views.push({ name, actions: [], handlers: [], origin });
 			continue;
@@ -1397,12 +1410,7 @@ function commandViews(property: StaticProperty | undefined, state: CheckState): 
 		if (run !== undefined || unrecognized !== undefined) {
 			for (const [role, handlerProperty] of [["run", run], ["unrecognized", unrecognized]] as const) {
 				if (handlerProperty === undefined) continue;
-				const handler = functionFromStatic(handlerProperty.value, state);
-				handlers.push({
-					role,
-					origin: sourceLocation(state, handlerProperty.valueNode),
-					...(handler === undefined ? {} : { node: handler }),
-				});
+				handlers.push(commandHandlerView(role, handlerProperty, state));
 			}
 			views.push({ name, kind: "directed", actions: [], handlers, origin });
 			continue;
@@ -1410,12 +1418,7 @@ function commandViews(property: StaticProperty | undefined, state: CheckState): 
 		const actions: string[] = [];
 		for (const [actionName, actionProperty] of value.properties) {
 			actions.push(actionName);
-			const handler = functionFromStatic(actionProperty.value, state);
-			handlers.push({
-				role: actionName,
-				origin: sourceLocation(state, actionProperty.valueNode),
-				...(handler === undefined ? {} : { node: handler }),
-			});
+			handlers.push(commandHandlerView(actionName, actionProperty, state));
 		}
 		views.push({ name, kind: "actions", actions, handlers, origin });
 	}
@@ -1614,12 +1617,13 @@ function validateSubscriptionGroup(value: StaticValue, state: CheckState): void 
 
 function validateCommand(name: string, command: StaticProperty, state: CheckState): void {
 	const value = command.value;
+	if (value.kind === "function") return;
 	if (value.kind === "dynamic") {
 		report(state, "authoring/handler", command.valueNode, `Command "${name}" is not statically resolvable: ${value.reason}.`);
 		return;
 	}
 	if (value.kind !== "object") {
-		report(state, "authoring/handler", command.valueNode, `Command "${name}" must be a static object of handlers.`);
+		report(state, "authoring/handler", command.valueNode, `Command "${name}" must be a statically resolvable function or a static object of handlers.`);
 		return;
 	}
 

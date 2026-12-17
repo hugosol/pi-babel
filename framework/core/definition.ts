@@ -50,7 +50,7 @@ export const DEFAULT_ACTIVATION_FIELD = "enabled";
  * has an entry with no injected implementation, so no help line can name an action that
  * would do nothing.
  */
-export const BOUND_CONTROL_KINDS: readonly ControlKind[] = ["toggle", "directed", "actions"];
+export const BOUND_CONTROL_KINDS: readonly ControlKind[] = ["toggle", "directed", "actions", "free"];
 
 /**
  * The injected-prompt strategies this framework version honors, in selection order.

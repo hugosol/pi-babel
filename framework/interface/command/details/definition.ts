@@ -84,6 +84,12 @@ export interface CommandActionsDeclaration {
 	readonly actions: Readonly<Record<string, string>>;
 }
 
+export interface CommandFreeDeclaration {
+	readonly type: "free";
+	readonly name: string;
+	readonly description?: string;
+}
+
 /**
  * Every control kind the framework binds.
  *
@@ -94,7 +100,8 @@ export interface CommandActionsDeclaration {
 export type CommandDeclaration =
 	| CommandToggleDeclaration
 	| CommandDirectedDeclaration
-	| CommandActionsDeclaration;
+	| CommandActionsDeclaration
+	| CommandFreeDeclaration;
 
 /** The declared control kind of a command. */
 export type ControlKind = CommandDeclaration["type"];

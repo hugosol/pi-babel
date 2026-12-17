@@ -47,7 +47,7 @@ for (const kind of ["input", "before_agent_start", "command", "tool"] as const) 
 					};
 					if (kind === "input") port.onUserInput(handler);
 					else if (kind === "before_agent_start") port.onRunInitiation(handler);
-					else if (kind === "command") port.registerCommand({ name: "stack-probe", run: handler });
+					else if (kind === "command") port.registerCommand({ type: "actions", name: "stack-probe", run: handler });
 					else port.registerTool!({ name: "stack-probe", label: "Stack probe", description: "Stack probe", parameters: { type: "object", properties: {} }, execute: handler });
 					const invoke = () => hook!({ source: "interactive", text: "probe", systemPrompt: [] } as never, context);
 					if (asynchronous || kind === "tool") {

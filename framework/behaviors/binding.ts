@@ -60,7 +60,7 @@ import { handOverReading, type SessionObservations } from "../core/observations"
 import { ConfigLoadError, findConfigFailure, getConfig, type ConfigSource } from "../core/config";
 import { type StartupChoice, startupChoiceOf } from "../core/startup";
 import { findConfigurationViolations } from "../core/violations";
-import { runCommandActions } from "./actions";
+import { runCommandActions, runFreeCommand } from "./actions";
 import { runCommandDirected, runCommandToggle } from "./control";
 import { createContributionBinding } from "./contributions";
 import { stateValueFor } from "./state-scope";
@@ -105,7 +105,7 @@ function actionsImplementationOf(
 	name: string,
 ): ActionsCommandImplementation | undefined {
 	const value = implementations[name];
-	if (value === undefined || isDirectedImplementation(value)) return undefined;
+	if (value === undefined || typeof value === "function" || isDirectedImplementation(value)) return undefined;
 	return value;
 }
 
@@ -139,7 +139,7 @@ function findInitializationFailure(
 	// declared field at all, so it is not a writer and takes no part in this rule.
 	const field = activationField(definition);
 	const foreignWriter = (definition.commands ?? [])
-		.flatMap(command => (command.type === "actions" ? [] : [command]))
+		.filter(command => "state" in command)
 		.find(command => command.state !== field);
 	if (foreignWriter !== undefined) {
 		return `command "${foreignWriter.name}" transitions State field "${foreignWriter.state}", but the extension's State field is "${field}"`;
@@ -147,6 +147,9 @@ function findInitializationFailure(
 
 	for (const command of definition.commands ?? []) {
 		const implementation = implementations[command.name];
+		if (command.type === "free" && (!Object.prototype.hasOwnProperty.call(implementations, command.name) || typeof implementation !== "function")) {
+			return `command "${command.name}" declares control kind "free", but no free command handler was injected for it`;
+		}
 		if (command.type === "directed") {
 			if (implementation === undefined) {
 				return `command "${command.name}" declares control kind "directed", but no implementation was injected for it`;
@@ -784,6 +787,7 @@ export function bindExtension(
 			switch (command.type) {
 				case "toggle":
 					port.registerCommand({
+						type: command.type,
 						name: command.name,
 						description: command.description,
 						run: invocation => runCommandToggle(definition, state, invocation, seat),
@@ -796,6 +800,7 @@ export function bindExtension(
 					const injected = implementations[command.name];
 					if (injected === undefined || !isDirectedImplementation(injected)) break;
 					port.registerCommand({
+						type: command.type,
 						name: command.name,
 						description: command.description,
 						run: invocation =>
@@ -803,10 +808,22 @@ export function bindExtension(
 					});
 					break;
 				}
+				case "free": {
+					const handler = implementations[command.name];
+					if (typeof handler !== "function") break;
+					port.registerCommand({
+						type: command.type,
+						name: command.name,
+						description: command.description,
+						run: invocation => delivering ? runFreeCommand(command.name, invocation, handler) : undefined,
+					});
+					break;
+				}
 				case "actions": {
 					const injected = actionsImplementationOf(implementations, command.name);
 					if (injected === undefined) break;
 					port.registerCommand({
+						type: command.type,
 						name: command.name,
 						description: command.description,
 						run: invocation => (delivering ? runCommandActions(command, invocation, injected) : undefined),
