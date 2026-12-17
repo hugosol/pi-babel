@@ -2,6 +2,7 @@ import path from "node:path";
 import os from "node:os";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { beginHarnessAcceptance, type HarnessAcceptanceOptions, type HarnessCli } from "./support/harness-acceptance";
+import { isHerdrLaunchOffset } from "../tests/harness-dock/env";
 import { resolveInstalledOmp } from "../tests/harness-dock/installed-omp";
 
 function xmlAttributes(source: string): Record<string, string> {
@@ -86,7 +87,11 @@ export async function runOmpTests(args: readonly string[], options: OmpTestOptio
 		const expectedFiles = await expectedTestFiles(repoRoot, options.all ?? false);
 		reportRoot = await mkdtemp(path.join(os.tmpdir(), "omp-test-report-"));
 		const reportPath = path.join(reportRoot, "results.xml");
-		const child = Bun.spawn([...argv, "--reporter=junit", `--reporter-outfile=${reportPath}`], { cwd: repoRoot, env: { ...process.env, OMP_CLI: cli.path }, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+		const env: NodeJS.ProcessEnv = { ...process.env, OMP_CLI: cli.path };
+		for (const name in env) {
+			if (isHerdrLaunchOffset(name)) delete env[name];
+		}
+		const child = Bun.spawn([...argv, "--reporter=junit", `--reporter-outfile=${reportPath}`], { cwd: repoRoot, env, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
 		const code = await child.exited;
 		let reportComplete = false;
 		let reportDetail: string;

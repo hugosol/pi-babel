@@ -29,6 +29,8 @@ Read `package.json` for existing script names. Use a direct test-directory comma
 
 Use `bun run test` for full-repository regression: the package script owns the repository's test scheduling and isolation policy. It runs the complete discovered suite with at most four parallel files, matching the real-host dock worker bound; this limits simultaneous native processes without changing test deadlines or excluding cases. Keep `bun test <file-or-directory>` for focused validation; bare `bun test` bypasses the full-suite policy.
 
+The full-repository and dock scripts, including their serial variants, remove inherited `HERDR_BOT_LAUNCH_ID`, `HERDR_BOT_LAUNCH_TARGET_ID`, and `HERDR_BOT_CONNECT_BOT_ENTRYPOINT` from the test process. They preserve paired backend paths. Direct `bun test` commands bypass this isolation. When running focused tests from a managed session, clear those three variables for the test command only.
+
 The canonical full-suite script bounds execution to four workers. This changes scheduling only: keep every case, assertion, and deadline, and retain earlier failed runs rather than treating a later pass as a retry of a business decision.
 
 For explicitly serial full-repository diagnosis, use `bun run test:serial`. Record why serial execution was needed and label that result as diagnostic rather than a replacement for the canonical full-suite run. Do not add retries or relax deadlines to make a parallel run pass.

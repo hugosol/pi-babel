@@ -310,74 +310,96 @@
       "schemaVersion": 1,
       "harness": "omp",
       "scope": "full-repository",
-      "startedAt": "2026-11-17T16:58:47.194Z",
+      "startedAt": "2026-12-17T18:08:23.123Z",
       "cli": {
         "path": "D:\\nvm4w\\nodejs\\node_modules\\@oh-my-pi\\pi-coding-agent\\dist\\cli.js",
         "command": [
-          "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.18.0\\node_modules\\bun\\bin\\bun.exe",
+          "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.24.0\\node_modules\\bun\\bin\\bun.exe",
           "D:\\nvm4w\\nodejs\\node_modules\\@oh-my-pi\\pi-coding-agent\\dist\\cli.js"
         ],
         "source": "locally selected installed OMP"
       },
       "source": {
-        "repoRoot": "C:\\Users\\hugos\\AppData\\Local\\Temp\\hyper-ticket-D1g6EG",
-        "head": "15b11cfe6827398e597606efa508120a6e1e3458",
-        "status": [],
-        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
+        "head": "0a474dff10e91b060145f359693f76a46ba9a284",
+        "status": [
+          " M docs/agents/testing.md",
+          " M scripts/omp-dock-tests.ts",
+          " M tests/connect-bot/history-interop.test.ts",
+          " M tests/connect-bot/support/herdr-bot.ts",
+          " M tests/harness-dock/env.ts",
+          " M tests/harness-dock/rust-suite.test.ts",
+          " M tests/harness-dock/rust-terminal.test.ts",
+          " M tests/harness-dock/support/rust-dock.ts",
+          " M tests/pi-suite/pi-acceptance.test.ts",
+          " M tests/workflow-chat/support/backend.ts"
+        ],
+        "diffSha256": "d04a1aaac377f4c13b54d78c98f386491e09062fa42fb8a3acbe20aee234797f",
         "untrackedFiles": [],
-        "sha256": "a2d775ac665d2813afd96a07f8821f2782d14d6c607a6c3d8216f213e2341d5c"
+        "sha256": "067ff45c76d90e42b412e7cab4fe939f1b8c0ff54325a7e8d2d1329d0e22be5f"
       },
       "lockfiles": [
         {
           "path": "bun.lock",
-          "bytes": 11550,
-          "sha256": "28ce4c0d7b7d1d45a44e335a6647b0959c333875af42ca87ba63c87bcf4c2168"
+          "bytes": 37264,
+          "sha256": "aa937fd2eb4b18c1386ba72b77534458f20df8b88d099f215869b7ca81344602"
         }
       ],
       "runtime": {
         "driver": {
-          "executable": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.18.0\\node_modules\\bun\\bin\\bun.exe",
+          "executable": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.24.0\\node_modules\\bun\\bin\\bun.exe",
           "node": "26.3.0",
           "bun": "1.4.4"
         },
         "cli": {
-          "execPath": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.18.0\\node_modules\\bun\\bin\\bun.exe",
+          "execPath": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.24.0\\node_modules\\bun\\bin\\bun.exe",
           "node": "26.3.0",
           "bun": "1.4.4"
         },
         "artifact": {
           "path": "D:\\nvm4w\\nodejs\\node_modules\\@oh-my-pi\\pi-coding-agent\\dist\\cli.js",
-          "bytes": 19021514,
-          "sha256": "dc99fbfed5ee3275efee2e3f441549f8863ff9da5a8d4f0740754033180597c9"
+          "bytes": 21708391,
+          "sha256": "ad1c102c297984578743b3fd8bb64f451b246c8b1e4fd168e91bc42d531c59a4"
         },
         "platform": "win32",
         "arch": "x64"
       },
-      "reportedVersion": "omp/18.20.0",
-      "version": "18.20.0",
+      "reportedVersion": "omp/19.7.0",
+      "version": "19.7.0",
       "status": "passed",
       "complete": true,
       "checks": [
         "test --parallel=4"
       ],
       "detail": "Suite exit 0. JUnit confirms nonempty, unskipped execution of every expected file.",
-      "finishedAt": "2026-11-17T17:04:29.072Z",
+      "finishedAt": "2026-12-17T18:13:13.372Z",
       "finishedSource": {
-        "repoRoot": "C:\\Users\\hugos\\AppData\\Local\\Temp\\hyper-ticket-D1g6EG",
-        "head": "15b11cfe6827398e597606efa508120a6e1e3458",
-        "status": [],
-        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
+        "head": "0a474dff10e91b060145f359693f76a46ba9a284",
+        "status": [
+          " M docs/agents/testing.md",
+          " M scripts/omp-dock-tests.ts",
+          " M tests/connect-bot/history-interop.test.ts",
+          " M tests/connect-bot/support/herdr-bot.ts",
+          " M tests/harness-dock/env.ts",
+          " M tests/harness-dock/rust-suite.test.ts",
+          " M tests/harness-dock/rust-terminal.test.ts",
+          " M tests/harness-dock/support/rust-dock.ts",
+          " M tests/pi-suite/pi-acceptance.test.ts",
+          " M tests/workflow-chat/support/backend.ts"
+        ],
+        "diffSha256": "d04a1aaac377f4c13b54d78c98f386491e09062fa42fb8a3acbe20aee234797f",
         "untrackedFiles": [],
-        "sha256": "a2d775ac665d2813afd96a07f8821f2782d14d6c607a6c3d8216f213e2341d5c"
+        "sha256": "067ff45c76d90e42b412e7cab4fe939f1b8c0ff54325a7e8d2d1329d0e22be5f"
       },
       "finishedLockfiles": [
         {
           "path": "bun.lock",
-          "bytes": 11550,
-          "sha256": "28ce4c0d7b7d1d45a44e335a6647b0959c333875af42ca87ba63c87bcf4c2168"
+          "bytes": 37264,
+          "sha256": "aa937fd2eb4b18c1386ba72b77534458f20df8b88d099f215869b7ca81344602"
         }
       ],
-      "acceptedAt": "2026-11-17T17:04:29.072Z"
+      "acceptedAt": "2026-12-17T18:13:13.372Z"
     }
   }
 }

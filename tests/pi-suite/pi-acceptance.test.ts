@@ -247,6 +247,35 @@ test("TypeScript host argv records its actual Bun interpreter", async () => {
 	expect((await evidence())[0]!.runtime.cli.execPath).toBe(process.execPath);
 });
 
+test("OMP runner isolates the parent Herdr launch but preserves the paired backend", async () => {
+	const inherited = {
+		HERDR_BOT_LAUNCH_ID: "parent-launch",
+		HERDR_BOT_LAUNCH_TARGET_ID: "parent-target",
+		HERDR_BOT_CONNECT_BOT_ENTRYPOINT: "parent-entrypoint.ts",
+		HERDR_BOT_REPO: root,
+	};
+	await writeFile(path.join(root, "launch.test.ts"), `
+		import { expect, test } from "bun:test";
+		test("independent test process", () => {
+			expect(process.env.HERDR_BOT_LAUNCH_ID).toBeUndefined();
+			expect(process.env.HERDR_BOT_LAUNCH_TARGET_ID).toBeUndefined();
+			expect(process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT).toBeUndefined();
+			expect(process.env.HERDR_BOT_REPO).toBe(${JSON.stringify(root)});
+		});
+	`);
+	const previous = Object.keys(inherited).map(key => [key, process.env[key]] as const);
+	Object.assign(process.env, inherited);
+	try {
+		expect(await runOmpTests([], { ...options, all: true, cli: await cli("18.5.0") })).toBe(0);
+		for (const [key, value] of Object.entries(inherited)) expect(process.env[key]).toBe(value);
+	} finally {
+		for (const [key, value] of previous) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+	}
+});
+
 test("OMP runner records actual Bun suite failures and refuses filtered promotion", async () => {
 	const directory = path.join(root, "tests/harness-dock");
 	await mkdir(directory, { recursive: true });
