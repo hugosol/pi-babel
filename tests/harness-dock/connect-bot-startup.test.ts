@@ -38,7 +38,7 @@ const PROVIDER_FIXTURE = path.join(REPO_ROOT, "tests", "harness-dock", "fixtures
 /** The framework's one marker area, as the host's UI reports it. */
 const MARKER_AREA_KEY = "semantic-extensions";
 /** The line connect-bot's declaration renders while its value holds. */
-const MARKER_TEXT = "◐ connectBot";
+const MARKER_TEXT = "🤖 connectBot";
 /** What the operator hears when the panel accepted the startup register. */
 const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
 /** What the operator hears when the panel did not answer as a register. */

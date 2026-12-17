@@ -13,7 +13,7 @@ const suite = resolve(import.meta.dir, "../../pstack-suite");
 const modeSource = join(suite, "generated", "skills", "poteto-mode", "SKILL.md");
 const coreRule = "First message → restate the user's goal and the smallest change that meets it, then proceed.";
 const hiddenBody = "Restate in your own words what you think the user's goals are and what problem they're trying to solve.";
-const modeMarker = "◈ Poteto mode";
+const modeMarker = "🥔 Poteto mode";
 
 function isMarker(frame: RpcFrame): boolean {
   return frame.type === "extension_ui_request" && frame.method === "setWidget" && frame.widgetKey === "semantic-extensions";

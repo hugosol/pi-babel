@@ -19,5 +19,5 @@ export const PSTACK_MODE = defineExtension({
 			content: `Poteto mode remains active. Follow the engineering rules from ${ruleSource}; read only the matching playbook or leaf skill.`,
 		},
 	],
-	marker: { text: "◈ Poteto mode" },
+	marker: { text: "🥔 Poteto mode" },
 });

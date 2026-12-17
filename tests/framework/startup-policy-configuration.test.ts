@@ -38,7 +38,7 @@ const START = { event: { kind: "session_start", reason: "initial" } } as const;
 
 /** The lines each real consumer's declaration renders while its value holds. */
 const CODEBASE_TOOLS_MARKER = "◈ codeBaseTools";
-const CONNECT_BOT_MARKER = "◐ connectBot";
+const CONNECT_BOT_MARKER = "🤖 connectBot";
 
 /** The prompt slot codebase-tools' enabled State selects on the first run. */
 const CODEBASE_TOOLS_INIT = `${CODEBASE_TOOLS.id}:init`;

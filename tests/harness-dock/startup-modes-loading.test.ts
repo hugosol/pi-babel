@@ -49,7 +49,7 @@ const PROVIDER_FIXTURE = path.join(REPO_ROOT, "tests", "harness-dock", "fixtures
 /** The framework's one marker area, and the lines each real consumer declares. */
 const MARKER_AREA_KEY = "semantic-extensions";
 const CODEBASE_TOOLS_LINE = "◈ codeBaseTools";
-const CONNECT_BOT_LINE = "◐ connectBot";
+const CONNECT_BOT_LINE = "🤖 connectBot";
 
 /** The commands each consumer declares, and the notices their own operation renders. */
 const CODEBASE_TOOLS_COMMAND = "codebase-tools";

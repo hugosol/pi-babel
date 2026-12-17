@@ -32,7 +32,7 @@ const MARKER_AREA_KEY = "semantic-extensions";
  * them by extension id, and "codebase-tools" sorts before "connect-bot".
  */
 const CODEBASE_TOOLS_LINE = "◈ codeBaseTools";
-const CONNECT_BOT_LINE = "◐ connectBot";
+const CONNECT_BOT_LINE = "🤖 connectBot";
 
 /** The two commands whose own State the area projects, and model-cost's own command beside them. */
 const CODEBASE_TOOLS_COMMAND = "codebase-tools";

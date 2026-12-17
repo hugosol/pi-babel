@@ -34,7 +34,7 @@ import { ControlledClock } from "./support/controlled-clock";
 import { type OmpDouble, ompDouble } from "./support/omp-double";
 
 /** The connect-bot marker line, as its definition declares it. */
-const CONNECT_BOT_MARKER = "◐ connectBot";
+const CONNECT_BOT_MARKER = "🤖 connectBot";
 /** Arm success, verbatim, for one online session. */
 const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
 /** The heartbeat period the extension schedules. */

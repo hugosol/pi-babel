@@ -34,7 +34,7 @@ import { type OmpDouble, ompDouble } from "./support/omp-double";
 const MARKER_AREA_KEY = "semantic-extensions";
 const MARKER_AREA_PLACEMENT = "aboveEditor";
 /** The extension's marker text: what the area shows while `enabled`. */
-const MARKER_TEXT = "◐ connectBot";
+const MARKER_TEXT = "🤖 connectBot";
 /** What the operator is told when the panel did not answer as a register. */
 const ARM_FAILED = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
 /** What the operator is told when a registered session is connected. */

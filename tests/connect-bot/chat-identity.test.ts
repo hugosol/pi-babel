@@ -407,7 +407,7 @@ test("session-identity-fork-groups P30/P58: Pi replacement reuses Chat with fres
 		expect(replacement).not.toBe(authority);
 		expect(replacement?.chatId).toBe("persistent-chat");
 		expect(authority?.signal.aborted).toBe(true);
-		expect(second.widgets[second.widgets.length - 1]?.content).toEqual(["◐ connectBot"]);
+		expect(second.widgets[second.widgets.length - 1]?.content).toEqual(["🤖 connectBot"]);
 		expect(observations.events.map(event => [event.kind, event.sessionId ?? event.chatId])).toEqual([
 			["register", "pi-original-native"], ["state", "persistent-chat"],
 			["unregister", "persistent-chat"], ["register", "pi-fork-native"], ["state", "persistent-chat"],

@@ -26,7 +26,7 @@ export const RUST_MODE = defineExtension({
 		{ type: "free", name: "cache-clean", description: "Clear expired, selected or all cached Rust documentation" },
 	],
 	prompts: [{ tag: "router", strategy: "every-enabled-run", condition: "rust", content: routing }],
-	marker: { text: "◈ Rust mode" },
+	marker: { text: "🦀 Rust mode" },
 });
 
 const auditModes = ["security", "safety", "concurrency", "full"];

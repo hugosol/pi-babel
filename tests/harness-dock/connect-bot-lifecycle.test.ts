@@ -39,7 +39,7 @@ const PROVIDER_FIXTURE = path.join(REPO_ROOT, "tests", "harness-dock", "fixtures
 const MARKER_AREA_KEY = "semantic-extensions";
 /** Each consumer's own line, as its definition declares it. The area orders by extension id. */
 const CODEBASE_TOOLS_LINE = "◈ codeBaseTools";
-const CONNECT_BOT_LINE = "◐ connectBot";
+const CONNECT_BOT_LINE = "🤖 connectBot";
 
 /** What the operator hears from connect-bot's own success and its transfer notice. */
 const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
