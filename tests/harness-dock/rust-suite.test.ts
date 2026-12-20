@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type CapturedRequest, type ControlledSession, customMessages, spawnedSessionFiles } from ".";
 import { providerMessages } from "../workflow-chat/support/prompt-dock";
-import { generated, lastTool, read, tool, watchCargo, withRustDock } from "./support/rust-dock";
+import { generated, lastTool, read, rustModeMarker, tool, watchCargo, withRustDock } from "./support/rust-dock";
 
 const guidance = "Rust mode routing.";
 const ownerQuestion = "Who should own this data, and for how long?";
@@ -34,7 +34,7 @@ test("Rust P3–P8: matching adds one fresh instruction, off retains manual comm
 			expect(next).toHaveLength(history.length + Number(added));
 			if (added) expect(next[next.length - 1]).toMatchObject({ display: false, content: expect.stringContaining(route) });
 			expect(request.raw.split(guidance).length - 1).toBe(next.length);
-			expect(request.raw).not.toContain("◈ Rust mode");
+			expect(request.raw).not.toContain(rustModeMarker);
 			const expected = input.startsWith("/") ? input.slice(input.indexOf(" ") + 1) : input;
 			expect(providerMessages(request).some(m => m.role === "user" && m.content.includes(expected))).toBe(true);
 			return request;

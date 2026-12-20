@@ -31,7 +31,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	const root = createRunRoot("workflow-backend");
 	const cli = join(root.path, basename(fixture));
 	copyFileSync(fixture, cli);
-	for (const dir of ["maps", "bots", "runs"]) mkdirSync(join(root.path, dir));
+	for (const dir of ["maps", "bots"]) mkdirSync(join(root.path, dir));
 	const catalog = readFileSync(join(source, "meta-data/task-options.toml"), "utf8");
 	// All catalog file-existence checks target the actual delivered node entrypoint; the controlled
 	// Herdr fixture does not load these files or pretend to be the manager extension.
@@ -46,16 +46,16 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	writeFileSync(join(root.path, "auth.json"), "{}");
 	writeFileSync(config, [
 		`core.roots.project = ${tomlPath(root.path)}`,
-		`core.chat.pi-durable.node = ${tomlPath(node)}`,
+		"core.roots.data = '.'",
+		`core.node = ${tomlPath(node)}`,
 		`core.chat.pi-durable.auth_file = ${tomlPath(join(root.path, "auth.json"))}`,
-		`core.chat.pi-durable.data_directory = ${tomlPath(join(root.path, "durable"))}`,
 		`core.chat.pi-durable.native_workflow = { module = ${tomlPath(peer)} }`,
 		"[core.server]", 'listen_addr = "127.0.0.1:0"',
-		"[core.herdr]", `workspace_name = '${basename(root.path)}'`, `executable = ${tomlPath(cli)}`,
+		"[core.agent_host]", "active = 'tui'",
+		`implementations.tui.entry = ${tomlPath(join(source, "agent-host/herdr-tui/index.mts"))}`,
+		`implementations.tui.config = { workspace_name = '${basename(root.path)}', executable = ${tomlPath(cli)} }`,
 		"[tasks]", `metadata_file = ${tomlPath(join(root.path, "options.toml"))}`, `storage_file = ${tomlPath(join(root.path, "tasks.json"))}`,
-		"[zones]", `registry_file = ${tomlPath(join(root.path, "zones.json"))}`,
-		"[sessions]", `history_file = ${tomlPath(join(root.path, "session-history.json"))}`,
-		"[scheduler]", ...["map_directory", "bot_directory", "run_directory"].map((key, index) => `${key} = ${tomlPath(join(root.path, ["maps", "bots", "runs"][index]!))}`),
+		"[scheduler]", "map_directory = 'maps'", "bot_directory = 'bots'",
 		`run_instructions = ${tomlPath(join(source, "docs/workflow-runtime.md"))}`, `collect_wait_seconds = ${collectWaitSeconds}`,
 		"[operations.start]", "script = 'unused.bat'", "working_directory = '.'",
 		"[operations.stop]", "script = 'unused.bat'", "working_directory = '.'", "[mdns]", "enabled = false", "",

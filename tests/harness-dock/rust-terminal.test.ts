@@ -3,11 +3,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { terminalScreen } from "../../scripts/support/terminal-screen";
 import { customEntries, listSessionFiles, readSessionLog } from ".";
-import { watchCargo, withRustDock } from "./support/rust-dock";
+import { rustModeMarker, watchCargo, withRustDock } from "./support/rust-dock";
 
 const cols = 120;
 const rows = 32;
-const marker = "◈ Rust mode";
 
 // Preserve the actual fixed-size terminal rows. The accompanying PTY recording
 // retains the host's colors and cursor movements, which the cell reader strips.
@@ -43,13 +42,13 @@ test("Rust P4/P6: the real OMP terminal shows one mode line above the editor onl
 				for (;;) {
 					const lines = screen.lines();
 					const editor = lines.findIndex(line => line.includes("╰─"));
-					const visible = lines.filter(line => line.includes(marker));
+					const visible = lines.filter(line => line.includes(rustModeMarker));
 					const received = !feedback || Bun.stripANSI(recording.slice(start)).includes(feedback);
 					const moved = !cwd || lines.some(line => line.includes("Dock Model") && line.includes(`${cwd} `));
 					if (editor >= 0 && received && moved && (visible.length > 0) === active) {
 						dock.save(`${name}.svg`, snapshot(lines));
 						observations.push({ name, active, feedback, lines });
-						expect(visible.map(line => line.trim())).toEqual(active ? [marker] : []);
+						expect(visible.map(line => line.trim())).toEqual(active ? [rustModeMarker] : []);
 						if (active) expect(lines.indexOf(visible[0])).toBeLessThan(editor);
 						expect(lines.join("\n")).not.toMatch(/sync-crate-skills|unsynced dependencies/i);
 						return;

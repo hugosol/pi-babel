@@ -11,6 +11,7 @@ import { VIEWED_CAPTURE_BASE_URL_ENV, VIEWED_PROVIDER } from "../fixtures/viewed
 
 const suite = join(import.meta.dir, "../../../rust-suite");
 export const generated = join(suite, "generated");
+export const rustModeMarker = "🦀 Rust mode";
 export const tool = (name: string, args: object) => ({ toolCall: { name, arguments: JSON.stringify(args) } });
 export const read = (path: string) => tool("read", { i: "Reading Rust resource", path });
 

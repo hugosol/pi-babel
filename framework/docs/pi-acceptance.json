@@ -5,7 +5,7 @@
       "schemaVersion": 1,
       "harness": "pi",
       "scope": "workflow-chat",
-      "startedAt": "2026-12-08T15:03:07.297Z",
+      "startedAt": "2026-12-17T18:10:52.027Z",
       "cli": {
         "command": [
           "node",
@@ -16,16 +16,22 @@
       },
       "source": {
         "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
-        "head": "e4d6e9b808f76e04aaa1ca45aebae7cf7d6bb536",
+        "head": "0a474dff10e91b060145f359693f76a46ba9a284",
         "status": [
-          " M extensions/durable-workflow/harnesses/native.ts",
-          " M extensions/durable-workflow/shared-logic/model.ts",
-          " M extensions/durable-workflow/shared-logic/tools.ts",
-          " M tests/workflow-chat/native-workflow.test.ts"
+          " M docs/agents/testing.md",
+          " M scripts/omp-dock-tests.ts",
+          " M tests/connect-bot/history-interop.test.ts",
+          " M tests/connect-bot/support/herdr-bot.ts",
+          " M tests/harness-dock/env.ts",
+          " M tests/harness-dock/rust-suite.test.ts",
+          " M tests/harness-dock/rust-terminal.test.ts",
+          " M tests/harness-dock/support/rust-dock.ts",
+          " M tests/pi-suite/pi-acceptance.test.ts",
+          " M tests/workflow-chat/support/backend.ts"
         ],
-        "diffSha256": "2c9d17131c758a349e0c40ed389816de1f13f2b5a2bc50c18fd02dfa7974d266",
+        "diffSha256": "d04a1aaac377f4c13b54d78c98f386491e09062fa42fb8a3acbe20aee234797f",
         "untrackedFiles": [],
-        "sha256": "fdf852cf7892f15030b01eb28288df449c15b33d4a4d882f115fc71b6029566c"
+        "sha256": "067ff45c76d90e42b412e7cab4fe939f1b8c0ff54325a7e8d2d1329d0e22be5f"
       },
       "lockfiles": [
         {
@@ -36,13 +42,13 @@
       ],
       "runtime": {
         "driver": {
-          "executable": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.18.0\\node_modules\\bun\\bin\\bun.exe",
+          "executable": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v24.24.0\\node_modules\\bun\\bin\\bun.exe",
           "node": "26.3.0",
           "bun": "1.4.4"
         },
         "cli": {
           "execPath": "D:\\nvm4w\\nodejs\\node.exe",
-          "node": "24.18.0",
+          "node": "24.24.0",
           "bun": null
         },
         "artifact": {
@@ -53,30 +59,32 @@
         "platform": "win32",
         "arch": "x64"
       },
-      "reportedVersion": "1.8.0",
-      "version": "1.8.0",
+      "reportedVersion": "1.10.0",
+      "version": "1.10.0",
       "status": "passed",
       "checks": [
-        "Pi Suite only keeps collect visible exclusively as a direct native tool",
-        "Pi manager: native tools, first Prompt identity, strict parameters and original results",
-        "Pi node: native tools, first Prompt identity, strict parameters and original results",
-        "Pi collect owns a complete-body budget independent of ordinary requests",
-        "Pi tool AbortSignal releases transport, switch preserves auto startup, and shutdown releases active collect"
+        "Pi node: native tools, first Prompt identity, strict parameters and original results"
       ],
       "complete": true,
-      "finishedAt": "2026-12-08T15:03:18.102Z",
+      "finishedAt": "2026-12-17T18:10:54.071Z",
       "finishedSource": {
         "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
-        "head": "e4d6e9b808f76e04aaa1ca45aebae7cf7d6bb536",
+        "head": "0a474dff10e91b060145f359693f76a46ba9a284",
         "status": [
-          " M extensions/durable-workflow/harnesses/native.ts",
-          " M extensions/durable-workflow/shared-logic/model.ts",
-          " M extensions/durable-workflow/shared-logic/tools.ts",
-          " M tests/workflow-chat/native-workflow.test.ts"
+          " M docs/agents/testing.md",
+          " M scripts/omp-dock-tests.ts",
+          " M tests/connect-bot/history-interop.test.ts",
+          " M tests/connect-bot/support/herdr-bot.ts",
+          " M tests/harness-dock/env.ts",
+          " M tests/harness-dock/rust-suite.test.ts",
+          " M tests/harness-dock/rust-terminal.test.ts",
+          " M tests/harness-dock/support/rust-dock.ts",
+          " M tests/pi-suite/pi-acceptance.test.ts",
+          " M tests/workflow-chat/support/backend.ts"
         ],
-        "diffSha256": "2c9d17131c758a349e0c40ed389816de1f13f2b5a2bc50c18fd02dfa7974d266",
+        "diffSha256": "d04a1aaac377f4c13b54d78c98f386491e09062fa42fb8a3acbe20aee234797f",
         "untrackedFiles": [],
-        "sha256": "fdf852cf7892f15030b01eb28288df449c15b33d4a4d882f115fc71b6029566c"
+        "sha256": "067ff45c76d90e42b412e7cab4fe939f1b8c0ff54325a7e8d2d1329d0e22be5f"
       },
       "finishedLockfiles": [
         {
@@ -85,7 +93,7 @@
           "sha256": "aa937fd2eb4b18c1386ba72b77534458f20df8b88d099f215869b7ca81344602"
         }
       ],
-      "acceptedAt": "2026-12-08T15:03:18.102Z"
+      "acceptedAt": "2026-12-17T18:10:54.071Z"
     },
     "close-out": {
       "schemaVersion": 1,

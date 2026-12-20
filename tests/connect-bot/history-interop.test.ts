@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, rmdirSync } from "node:fs";
 import type { PiExtensionContext } from "../../adapters/pi";
 import connectBot from "../../extensions/connect-bot/harnesses/omp";
 import connectBotPi from "../../extensions/connect-bot/harnesses/pi";
@@ -78,11 +77,11 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 
 		// Never request shutdown monitoring against a real power-off backend.
 		expect(panel.diagnostics.join("\n")).toContain("安全壳");
-		mkdirSync(panel.historyFile);
-		expect(await runCommand("")).toMatch(/保存失败，未接入/);
-		expect(double.notificationLevels).toEqual(["error"]);
-		expect(await panel.snapshot()).toEqual([]);
-		rmdirSync(panel.historyFile);
+		await panel.withHistoryInsertBlocked(async () => {
+			expect(await runCommand("")).toMatch(/保存失败，未接入/);
+			expect(double.notificationLevels).toEqual(["error"]);
+			expect(await panel.snapshot()).toEqual([]);
+		});
 		await clock.advanceBy(10_000);
 		expect(kinds).toEqual(["register"]);
 		expect(await runCommand("")).toContain("已接入");
@@ -137,11 +136,11 @@ test("actual Pi connect refuses admission until history storage is restored", as
 			ui: { notify: (message: string, level: string) => refused.resolve({ message, level }), setWidget: () => {} },
 		} as unknown as PiExtensionContext;
 		const command = surface.commands.get("connect-bot")!;
-		mkdirSync(panel.historyFile);
-		await command.handler("", ctx);
-		expect(await refused.promise).toEqual({ message: expect.stringMatching(/保存失败，未接入/), level: "error" });
-		expect(await panel.snapshot()).toEqual([]);
-		rmdirSync(panel.historyFile);
+		await panel.withHistoryInsertBlocked(async () => {
+			await command.handler("", ctx);
+			expect(await refused.promise).toEqual({ message: expect.stringMatching(/保存失败，未接入/), level: "error" });
+			expect(await panel.snapshot()).toEqual([]);
+		});
 		await command.handler("", ctx);
 		await panel.waitFor(frame => frame.event === "upsert" && isUpsertData(frame.data) &&
 			frame.data.session.sessionId === sessionId && frame.data.session.state === "idle", "Pi's initial state", 5_000);

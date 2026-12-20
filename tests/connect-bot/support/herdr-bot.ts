@@ -20,6 +20,7 @@
  * only the power-off action replaced by the panel's own recording implementation. A missing
  * example fails with build instructions; the production executable is never a fallback.
  */
+import { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
@@ -53,8 +54,8 @@ export interface PanelSessionView {
 
 /** The isolated panel one interop run drives. */
 export interface HerdrBotPanel {
-	/** Isolated storage and process output for real storage fault injection. */
-	readonly historyFile: string;
+	/** Reject new session records in this panel's database until the check finishes. */
+	withHistoryInsertBlocked(check: () => Promise<void>): Promise<void>;
 	readonly diagnostics: readonly string[];
 	/** Base URL of this instance, e.g. `http://127.0.0.1:53412`. */
 	readonly endpoint: string;
@@ -134,6 +135,7 @@ function writePanelConfig(directory: string): string {
 		file,
 		[
 			`core.node = 'node'`,
+			`core.roots.data = '.'`,
 			`[core.server]`,
 			`listen_addr = "127.0.0.1:0"`,
 			``,
@@ -143,7 +145,6 @@ function writePanelConfig(directory: string): string {
 			`implementations.tui.config = { workspace_name = 'unused', executable = 'unused-herdr.exe' }`,
 			``,
 			`[sessions]`,
-			`history_file = '${path.join(directory, "session-history.json")}'`,
 			`online_timeout_seconds = 30`,
 			`offline_retention_seconds = 30`,
 			``,
@@ -352,7 +353,17 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 		});
 
 	const panel: HerdrBotPanel = {
-		historyFile: path.join(directory, "session-history.json"),
+		async withHistoryInsertBlocked(check) {
+			using db = new Database(path.join(directory, "herdr-bot.db"), { readwrite: true });
+			// The backend writes through a different connection, so the trigger cannot be TEMP.
+			db.run(`CREATE TRIGGER block_session_insert BEFORE INSERT ON sessions
+				BEGIN SELECT RAISE(ABORT, 'blocked history write'); END`);
+			try {
+				await check();
+			} finally {
+				db.run("DROP TRIGGER block_session_insert");
+			}
+		},
 		diagnostics: output,
 		endpoint,
 		frames,
