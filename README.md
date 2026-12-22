@@ -18,8 +18,6 @@ Pi (`pi`) and OMP (`oh-my-pi`) support interactive extensions such as `codebase-
 for [durable workflows](extensions/durable-workflow/README.md). Its adapter does not provide
 the interactive Session, Round, or Provider capabilities.
 
-Upgrading an existing installation? Follow the [repository migration guide](docs/rename-repository.md).
-
 ## Extension layout
 
 The shared source lives under [`framework/`](framework). Each interactive adapter keeps
