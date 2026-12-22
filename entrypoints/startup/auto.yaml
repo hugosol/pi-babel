@@ -23,7 +23,7 @@ codebase-tools:
   enabled: true
 connect-bot:
   enabled: true
-node-chat:
+node-agent:
   enabled: true
 chief-report:
   enabled: true

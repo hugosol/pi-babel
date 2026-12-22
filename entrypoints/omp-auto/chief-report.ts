@@ -1,2 +1,2 @@
 /** Automatic report capability for actual chief-delegated standalone executors. */
-export { default } from "../../extensions/workflow-chat/chief-report/harnesses/omp";
+export { default } from "../../extensions/workflow-agent/chief-report/harnesses/omp";

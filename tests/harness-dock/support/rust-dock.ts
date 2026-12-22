@@ -5,7 +5,7 @@ import {
 	buildSessionEnv, type CapturedRequest, type CaptureStep, ControlledSession, createRunRoot, listSessionFiles,
 	resolveInstalledOmp, type RunRoot, spawnedSessionFiles, startCaptureServer, startSessionDaemon,
 } from "..";
-import { providerMessages } from "../../workflow-chat/support/prompt-dock";
+import { providerMessages } from "../../workflow-agent/support/prompt-dock";
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "../fixtures/extension-root/provider";
 import { VIEWED_CAPTURE_BASE_URL_ENV, VIEWED_PROVIDER } from "../fixtures/viewed-session/provider";
 

@@ -18,7 +18,7 @@ function deployConnectBot(root: RunRoot, entry: "omp" | "pi-auto", endpoint: str
 	const repo = path.resolve(import.meta.dir, "../..");
 	const deployment = path.join(root.path, "toolkit");
 	mkdirSync(deployment);
-	for (const source of ["package.json", "adapters", "framework", "extensions/connect-bot", "extensions/chat-connection.ts", `entrypoints/${entry}`, ...(entry === "pi-auto" ? ["entrypoints/pi"] : []), "entrypoints/startup", "node_modules/yaml"]) {
+	for (const source of ["package.json", "adapters", "framework", "extensions/connect-bot", "extensions/agent-connection.ts", `entrypoints/${entry}`, ...(entry === "pi-auto" ? ["entrypoints/pi"] : []), "entrypoints/startup", "node_modules/yaml"]) {
 		cpSync(path.join(repo, source), path.join(deployment, source), {
 			recursive: true, dereference: true,
 			filter: file => path.basename(file) !== ".runtime",
@@ -142,7 +142,7 @@ test("AH31 installed OMP keeps a selected cwd despite a live different header", 
 		const event = await request.json() as PanelMessage;
 		messages.push(event);
 		return Response.json(event.kind === "register"
-			? { outcome: "registered", chatId: "omp-resume", token: crypto.randomUUID(), onlineCount: 1, historySaved: true }
+			? { outcome: "registered", agentId: "omp-resume", token: crypto.randomUUID(), onlineCount: 1, historySaved: true }
 			: { outcome: "accepted" });
 	} });
 	try {
@@ -189,7 +189,7 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 		if (request.method !== "POST" || new URL(request.url).pathname !== "/api/sessions/events") return new Response(null, { status: 404 });
 		const event = await request.json() as PanelMessage;
 		messages.push(event);
-		if (event.kind === "register") return Response.json({ outcome: "registered", chatId: "omp-managed", token: "omp-dock-admission", onlineCount: 1, historySaved: true });
+		if (event.kind === "register") return Response.json({ outcome: "registered", agentId: "omp-managed", token: "omp-dock-admission", onlineCount: 1, historySaved: true });
 		return Response.json({ outcome: "accepted" });
 	} });
 	try {
@@ -211,7 +211,7 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 				if (process.platform === "win32") confirmExit = trackRuntime(native.pid);
 			}
 			const identity = await run.until("production launch identity", () => messages.find(message => message.kind === "launch_identity"));
-			const expected = { ...launch, agentType: "omp", pid: native.pid, cwd: root.workDir, ...(native.file ? { sessionFile: native.file } : {}) };
+			const expected = { ...launch, harness: "omp", pid: native.pid, cwd: root.workDir, ...(native.file ? { sessionFile: native.file } : {}) };
 			expect(identity).toEqual({ kind: "launch_identity", sessionId: native.session, data: expected });
 			const ready = await run.until("public session_ready", () => run.observations().find(event => event.kind === "session_ready"));
 			expect(ready.session).toBe(native.session);
@@ -225,13 +225,13 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 			const input = await run.until("native command admission", () => run.observations().find(event => event.kind === "native-command-input"));
 			expect(input.session).toBe("omp-readiness-native-input");
 			const registration = await run.until("managed admission", () => messages.find(message => message.kind === "register"));
-			expect(registration).toMatchObject({ sessionId: native.session, data: { launch, agentType: "omp", pid: native.pid } });
+			expect(registration).toMatchObject({ sessionId: native.session, data: { launch, harness: "omp", pid: native.pid } });
 			await run.until("confirmed registration", () => messages.find(message => message.kind === "state"));
 			const data = registration.data;
 			if (!data || typeof data !== "object" || !("inputPort" in data) || typeof data.inputPort !== "number") throw new Error("Missing OMP receiver");
 			const marker = "omp-managed-owner-native-input";
 			expect(await deliver(data.inputPort, "omp-dock-admission", {
-				agentType: "omp", chatId: "omp-managed", sessionId: native.session, input: marker,
+				harness: "omp", agentId: "omp-managed", sessionId: native.session, input: marker,
 			})).toEqual({ status: "submitted" });
 			await run.until("managed OMP input at provider", () => capture.requests().find(request => request.raw.includes(marker)));
 			// A panel state can arrive before the TUI has returned to its composer.
@@ -243,7 +243,7 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 			expect(run.observations().filter(event => event.kind === "session_ready")).toEqual([ready]);
 			expect(messages.filter(message => message.kind === "launch_ready")).toEqual([reported]);
 			run.type("/connect-bot off\r");
-			await run.until("managed OMP unregister", () => messages.find(message => message.kind === "unregister" && "chatId" in message && message.chatId === "omp-managed"));
+			await run.until("managed OMP unregister", () => messages.find(message => message.kind === "unregister" && "agentId" in message && message.agentId === "omp-managed"));
 			await run.until("OMP disconnect receipt", () => run.outputContains("已断开 herdr-bot 面板") || undefined);
 		} finally {
 			exit = await run.close().finally(confirmExit);
@@ -273,7 +273,7 @@ test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on firs
 		const event = await request.json() as PanelMessage;
 		reports.push(event);
 		return Response.json(event.kind === "register"
-			? { outcome: "registered", chatId: "pi-resume", token: crypto.randomUUID(), onlineCount: 1, historySaved: true }
+			? { outcome: "registered", agentId: "pi-resume", token: crypto.randomUUID(), onlineCount: 1, historySaved: true }
 			: { outcome: "accepted" });
 	} });
 	try {
@@ -315,14 +315,14 @@ test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on firs
 				expect(log.unparsed).toEqual([]);
 				if (native === undefined) native = { id, file: log.file };
 				else expect({ id, file: log.file }).toEqual(native);
-				const data = { ...launch, agentType: "pi", pid: run.pid, cwd: root.workDir, sessionFile: log.file };
+				const data = { ...launch, harness: "pi", pid: run.pid, cwd: root.workDir, sessionFile: log.file };
 				for (const kind of ["launch_identity", "launch_ready", "register"]) {
 					const events = await run.until(kind, () => {
 						const matching = reports.slice(mark).filter(event => event.kind === kind);
 						return matching.length ? matching : undefined;
 					});
 					expect(events).toEqual([{ kind, sessionId: id, data: kind === "register"
-						? expect.objectContaining({ launch, agentType: "pi", pid: run.pid, sessionFile: log.file }) : data }]);
+						? expect.objectContaining({ launch, harness: "pi", pid: run.pid, sessionFile: log.file }) : data }]);
 				}
 				expect(run.observations().filter(event => event.kind === "session_ready")).toEqual([ready]);
 			} finally {
@@ -344,8 +344,8 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 	const { root, capture, selector } = startPiRun(cli, "pi-launch-reports", { provider: "readiness-dock", model: "local", endpoint: {
 		respond: request => request.raw.includes("pi-offline-owner-input") ? { replyText: "offline owner reply" } : undefined,
 	} });
-	const messages: Array<{ kind: string; sessionId?: string; chatId?: string; data?: unknown }> = [];
-	const authenticated: Array<{ kind: string; chatId: string; authorization: string | null }> = [];
+	const messages: Array<{ kind: string; sessionId?: string; agentId?: string; data?: unknown }> = [];
+	const authenticated: Array<{ kind: string; agentId: string; authorization: string | null }> = [];
 	const releaseRegistration = Promise.withResolvers<void>();
 	let registrations = 0;
 	const panel = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
@@ -355,14 +355,14 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 		if (report.kind === "register") {
 			const ordinal = ++registrations;
 			await releaseRegistration.promise;
-			return Response.json({ outcome: "registered", chatId: `pi-chat-${ordinal}`, token: `pi-test-token-${ordinal}`, onlineCount: 1, historySaved: true });
+			return Response.json({ outcome: "registered", agentId: `pi-agent-${ordinal}`, token: `pi-test-token-${ordinal}`, onlineCount: 1, historySaved: true });
 		}
 		if (!report.kind.startsWith("launch_")) {
 			const authorization = request.headers.get("authorization");
-			if (!report.chatId || report.chatId !== request.headers.get("x-herdr-chat-id") || authorization !== `Bearer pi-test-token-${registrations}`) {
-				return Response.json({ code: "invalid-chat-credentials" }, { status: 401 });
+			if (!report.agentId || report.agentId !== request.headers.get("x-herdr-agent-id") || authorization !== `Bearer pi-test-token-${registrations}`) {
+				return Response.json({ code: "invalid-agent-credentials" }, { status: 401 });
 			}
-			authenticated.push({ kind: report.kind, chatId: report.chatId, authorization });
+			authenticated.push({ kind: report.kind, agentId: report.agentId, authorization });
 		}
 		return Response.json({ outcome: "accepted" });
 	} });
@@ -381,13 +381,13 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 			expect(registration.data).toMatchObject({ launch, business: false });
 			expect(messages.some(message => message.kind === "state")).toBe(false);
 			releaseRegistration.resolve();
-			await run.until("registered Chat state", () => authenticated.find(event => event.kind === "state" && event.chatId === "pi-chat-1"));
+			await run.until("registered Agent state", () => authenticated.find(event => event.kind === "state" && event.agentId === "pi-agent-1"));
 			const input = "pi-production-owner-native-input";
 			run.type(`${input}\r`);
 			const log = await run.until("native history for reported owner", () => nativeUserMessage(root, input));
 			const nativeId = log.entries.find(entry => entry.type === "session")?.id;
 			if (typeof nativeId !== "string" || !nativeId) throw new Error("The Pi journal carried no native session ID");
-			const expected = { ...launch, agentType: "pi", pid: run.pid, cwd: root.workDir, sessionFile: log.file };
+			const expected = { ...launch, harness: "pi", pid: run.pid, cwd: root.workDir, sessionFile: log.file };
 			expect(identity).toEqual({ kind: "launch_identity", sessionId: nativeId, data: expected });
 			expect(ready).toEqual({ kind: "launch_ready", sessionId: nativeId, data: expected });
 			await run.until("settled initial Pi request", () => run.outputContains("dock-capture-reply") || undefined);
@@ -396,24 +396,24 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 			const withdrawal = await run.until("production launch withdrawal", () => messages.find(message => message.kind === "launch_ended"));
 			expect(withdrawal).toEqual({ kind: "launch_ended", sessionId: nativeId, data: expected });
 			expect(messages.filter(message => message.kind.startsWith("launch_")).map(message => message.sessionId)).toEqual([nativeId, nativeId, nativeId]);
-			await run.until("replacement admission confirmed", () => authenticated.find(event => event.kind === "state" && event.chatId === "pi-chat-2"));
+			await run.until("replacement admission confirmed", () => authenticated.find(event => event.kind === "state" && event.agentId === "pi-agent-2"));
 			const changed = messages.filter(message => message.kind === "register")[1];
-			expect(changed).toMatchObject({ sessionId: replacement.session, data: { agentType: "pi", pid: run.pid } });
+			expect(changed).toMatchObject({ sessionId: replacement.session, data: { harness: "pi", pid: run.pid } });
 			expect(changed?.data).not.toHaveProperty("launch");
-			expect(authenticated).toContainEqual({ kind: "unregister", chatId: "pi-chat-1", authorization: "Bearer pi-test-token-1" });
+			expect(authenticated).toContainEqual({ kind: "unregister", agentId: "pi-agent-1", authorization: "Bearer pi-test-token-1" });
 			expect(messages.filter(message => message.kind === "register" || message.kind === "unregister").map(message => message.kind)).toEqual(["register", "unregister", "register"]);
 
 			run.type("/connect-bot off\r");
-			await run.until("authenticated off", () => authenticated.find(event => event.kind === "unregister" && event.chatId === "pi-chat-2"));
+			await run.until("authenticated off", () => authenticated.find(event => event.kind === "unregister" && event.agentId === "pi-agent-2"));
 			await run.until("local off receipt", () => run.outputContains("已断开 herdr-bot 面板") || undefined);
 			run.type("/new\r");
 			const disconnectedOwner = await run.until("native owner changes after off", () => run.observations().find(event => event.kind === "session_start" && event.session !== nativeId && event.session !== replacement.session));
 			const offlineInput = "pi-offline-owner-input";
 			run.type(`${offlineInput}\r`);
-			await run.until("native session still accepts input without a Chat", () => run.outputContains("offline owner reply") || undefined);
+			await run.until("native session still accepts input without an Agent", () => run.outputContains("offline owner reply") || undefined);
 			expect(registrations).toBe(2);
 			run.type("/connect-bot\r");
-			await run.until("fresh admission state", () => authenticated.find(event => event.kind === "state" && event.chatId === "pi-chat-3"));
+			await run.until("fresh admission state", () => authenticated.find(event => event.kind === "state" && event.agentId === "pi-agent-3"));
 			const next = messages.filter(message => message.kind === "register")[2];
 			expect(next?.sessionId).toBe(disconnectedOwner.session);
 			expect(next?.data).not.toHaveProperty("launch");

@@ -24,7 +24,7 @@ type ConnectBotPiContext = PiExtensionContext & {
 function sessionFactsOf(ctx: ConnectBotPiContext, managed = false): SessionFacts {
 	const sessionId = ctx.sessionManager.getSessionId();
 	return {
-		agentType: "pi",
+		harness: "pi",
 		sessionId,
 		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),

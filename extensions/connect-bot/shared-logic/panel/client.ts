@@ -13,7 +13,7 @@
  */
 import { type HttpRequestFailure, type HttpRequestOptions, type HttpRequestResult, request } from "../../../../framework/interface/general/http";
 
-import type { ChatCredentials } from "../../../chat-connection";
+import type { AgentCredentials } from "../../../agent-connection";
 
 export type PushKind = PushEnvelope["kind"];
 
@@ -23,13 +23,13 @@ export type BootstrapEvent = {
 	readonly data: Record<string, unknown>;
 };
 
-export type ChatEvent = {
+export type AgentEvent = {
 	readonly kind: "heartbeat" | "state" | "unregister";
-	readonly chatId: string;
+	readonly agentId: string;
 	readonly data?: Record<string, unknown>;
 };
 
-export type PushEnvelope = BootstrapEvent | ChatEvent;
+export type PushEnvelope = BootstrapEvent | AgentEvent;
 
 /** The single session-event route. Protocol constant, never configuration. */
 export const EVENTS_PATH = "/api/sessions/events";
@@ -86,18 +86,18 @@ export function eventRejection(outcome: PushOutcome): string | undefined {
  * included. The framework returns an already-buffered response for parsing here.
  */
 export function pushEvent(endpoint: string, envelope: BootstrapEvent, timeoutMs: number, signal?: AbortSignal): Promise<PushOutcome>;
-export function pushEvent(endpoint: string, envelope: ChatEvent, timeoutMs: number, connection: ChatCredentials, signal?: AbortSignal): Promise<PushOutcome>;
+export function pushEvent(endpoint: string, envelope: AgentEvent, timeoutMs: number, connection: AgentCredentials, signal?: AbortSignal): Promise<PushOutcome>;
 export async function pushEvent(
 	endpoint: string,
 	envelope: PushEnvelope,
 	timeoutMs: number,
-	authority?: ChatCredentials | AbortSignal,
-	signal = "chatId" in envelope ? undefined : authority as AbortSignal | undefined,
+	authority?: AgentCredentials | AbortSignal,
+	signal = "agentId" in envelope ? undefined : authority as AbortSignal | undefined,
 ): Promise<PushOutcome> {
 	const headers = { "content-type": "application/json" };
 	const result = await panelRequest(`${endpoint}${EVENTS_PATH}`, {
 		method: "POST",
-		headers: "chatId" in envelope ? { ...headers, ...(authority as ChatCredentials).headers() } : headers,
+		headers: "agentId" in envelope ? { ...headers, ...(authority as AgentCredentials).headers() } : headers,
 		body: JSON.stringify(envelope),
 		timeoutMs,
 		...(signal === undefined ? {} : { signal }),
@@ -120,9 +120,9 @@ export async function pushEvent(
  * this session). `undefined` for anything else — a non-2xx answer, or a 2xx answer whose body
  * is not the registered receipt. HTTP rejection and invalid receipts keep distinct diagnostics.
  */
-export function readRegisterOutcome(outcome: PushOutcome): { readonly chatId: string; readonly token: string; readonly onlineCount: number } | undefined {
+export function readRegisterOutcome(outcome: PushOutcome): { readonly agentId: string; readonly token: string; readonly onlineCount: number } | undefined {
 	if (!outcome.ok || outcome.body === null || typeof outcome.body !== "object") return undefined;
-	const { outcome: kind, chatId, token, onlineCount, historySaved } = outcome.body as Record<string, unknown>;
-	if (kind !== "registered" || typeof chatId !== "string" || !chatId || typeof token !== "string" || !token || typeof onlineCount !== "number" || historySaved !== true) return undefined;
-	return { chatId, token, onlineCount };
+	const { outcome: kind, agentId, token, onlineCount, historySaved } = outcome.body as Record<string, unknown>;
+	if (kind !== "registered" || typeof agentId !== "string" || !agentId || typeof token !== "string" || !token || typeof onlineCount !== "number" || historySaved !== true) return undefined;
+	return { agentId, token, onlineCount };
 }

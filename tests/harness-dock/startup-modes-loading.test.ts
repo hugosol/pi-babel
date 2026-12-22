@@ -137,7 +137,7 @@ class RecordingPanel {
 					// A push this endpoint cannot read is still a request it received.
 				}
 				return Response.json(
-					kind === "register" ? { outcome: "registered", onlineCount: 1, chatId: "loader-chat", token: "loader-test-token", historySaved: true } : { outcome: "accepted" },
+					kind === "register" ? { outcome: "registered", onlineCount: 1, agentId: "loader-agent", token: "loader-test-token", historySaved: true } : { outcome: "accepted" },
 				);
 			},
 		});

@@ -1,8 +1,8 @@
 /**
- * The agent-state machine: the semantic edge that moves a session's value, and the one `state`
+ * The session-state machine: the semantic edge that moves a session's value, and the one `state`
  * report a real move makes.
  *
- * The vocabulary is `./agent-state`'s. What lives here is when the value moves. Two edges move
+ * The vocabulary is `./session-state`'s. What lives here is when the value moves. Two edges move
  * it, and they are the framework's own semantic round axis rather than any harness's event:
  * `round_start` is the agent taking up a prompt, `round_end` is that round reaching quiescence —
  * whether it ended on an ordinary answer, an error or an abort. `idle` is not a destination of
@@ -22,7 +22,7 @@
  * from the extension's own record.
  */
 import type { OwnerReference } from "../../../../framework/interface/state";
-import type { AgentState } from "./agent-state";
+import type { SessionState } from "./session-state";
 import type { BotSession } from "./session";
 
 /** The semantic round edges that move an armed session's state. */
@@ -35,8 +35,8 @@ export type RoundEdge = "round_start" | "round_end";
  * The caller decides *whether* the value is worth reporting (arm always is, a round edge only
  * when it moved); this member only carries it to the panel.
  */
-export function reportState(session: BotSession, value: AgentState): void {
-	session.outbox.enqueue({ chatId: session.connection.chatId, kind: "state", data: { value, roundSequence: session.roundSequence } });
+export function reportState(session: BotSession, value: SessionState): void {
+	session.outbox.enqueue({ agentId: session.connection.agentId, kind: "state", data: { value, roundSequence: session.roundSequence } });
 }
 
 /**
@@ -52,7 +52,7 @@ export function applyRoundEdge(session: BotSession | undefined, owner: OwnerRefe
 	if (owner.kind !== "owner" || session?.ownerKey !== owner.key || session.connection.signal.aborted) return;
 	// Taking up input is 工作中; reaching quiescence is 等待用户输入 whatever ended the round —
 	// an ordinary answer, an error or an abort all leave the agent waiting for the operator.
-	const value: AgentState = edge === "round_start" ? "working" : "awaiting-input";
+	const value: SessionState = edge === "round_start" ? "working" : "awaiting-input";
 	if (edge === "round_start") session.roundSequence++;
 	else if (value === session.state) return;
 	session.state = value;

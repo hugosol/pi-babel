@@ -51,8 +51,8 @@ const DEPLOYED_TREES = [
 	"framework",
 	path.join("extensions", "connect-bot"),
 	path.join("extensions", "codebase-tools"),
-	path.join("extensions", "chat-connection.ts"),
-	path.join("extensions", "workflow-chat"),
+	path.join("extensions", "agent-connection.ts"),
+	path.join("extensions", "workflow-agent"),
 	path.join("entrypoints", "startup"),
 	path.join("entrypoints", "omp"),
 	path.join("entrypoints", "omp-auto"),
@@ -64,11 +64,11 @@ const DEPLOYMENT_ROOT = path.join(REPO_ROOT, ".cache", `connect-bot-lifecycle-${
 /** One push the run's panel endpoint received, as connect-bot's own wire envelope states it. */
 interface PanelEvent {
 	readonly sessionId?: string;
-	readonly chatId?: string;
+	readonly agentId?: string;
 	readonly kind: string;
 	readonly data?: { readonly value?: string; readonly business?: boolean };
 	readonly authorization: string | null;
-	readonly chatHeader: string | null;
+	readonly agentHeader: string | null;
 }
 
 /**
@@ -81,8 +81,8 @@ interface PanelEvent {
  */
 class PanelDouble {
 	readonly #events: PanelEvent[] = [];
-	readonly #protected = new Map<string, { readonly sessionId: string; readonly chatId: string; readonly authorization: string }>();
-	readonly businessRequests: { readonly chatId: string | null; readonly authorization: string | null }[] = [];
+	readonly #protected = new Map<string, { readonly sessionId: string; readonly agentId: string; readonly authorization: string }>();
+	readonly businessRequests: { readonly agentId: string | null; readonly authorization: string | null }[] = [];
 
 	protectedAdmission(sessionId: string) {
 		for (const admission of this.#protected.values()) if (admission.sessionId === sessionId) return admission;
@@ -90,8 +90,8 @@ class PanelDouble {
 	}
 
 	#authorizedBusiness(request: Request) {
-		const chatId = request.headers.get("x-herdr-chat-id");
-		const admission = chatId === null ? undefined : this.#protected.get(chatId);
+		const agentId = request.headers.get("x-herdr-agent-id");
+		const admission = agentId === null ? undefined : this.#protected.get(agentId);
 		return admission?.authorization === request.headers.get("authorization") ? admission : undefined;
 	}
 	#server: Server<undefined> | undefined;
@@ -107,18 +107,18 @@ class PanelDouble {
 				const path = new URL(request.url).pathname;
 				if ((path === "/api/workflow/node/context" || path === "/api/workflow/node/report") && request.method === "POST") {
 					const admission = panel.#authorizedBusiness(request);
-					const body = await request.json() as { chatId?: string };
-					if (!admission || body.chatId !== admission.chatId) return Response.json({ code: "invalid-chat-credentials" }, { status: 401 });
-					if (path.endsWith("/context")) return Response.json({ runId: admission.chatId, nodeId: "controlled-node", executionId: "controlled-execution" });
-					panel.businessRequests.push({ chatId: admission.chatId, authorization: admission.authorization });
+					const body = await request.json() as { agentId?: string };
+					if (!admission || body.agentId !== admission.agentId) return Response.json({ code: "invalid-agent-credentials" }, { status: 401 });
+					if (path.endsWith("/context")) return Response.json({ runId: admission.agentId, nodeId: "controlled-node", executionId: "controlled-execution" });
+					panel.businessRequests.push({ agentId: admission.agentId, authorization: admission.authorization });
 					return Response.json({ saved: true, report: { id: "controlled-report" } });
 				}
 				if (path !== "/api/sessions/events" || request.method !== "POST") return new Response(null, { status: 404 });
 				const body = await request.text();
 				let event: PanelEvent | undefined;
 				try {
-					const envelope = JSON.parse(body) as Omit<PanelEvent, "authorization" | "chatHeader">;
-					event = { ...envelope, authorization: request.headers.get("authorization"), chatHeader: request.headers.get("x-herdr-chat-id") };
+					const envelope = JSON.parse(body) as Omit<PanelEvent, "authorization" | "agentHeader">;
+					event = { ...envelope, authorization: request.headers.get("authorization"), agentHeader: request.headers.get("x-herdr-agent-id") };
 					panel.#events.push(event);
 				} catch {
 					// A push this endpoint cannot read is still a request it received.
@@ -131,18 +131,18 @@ class PanelDouble {
 						await held.promise;
 					}
 					const ordinal = panel.kinds("register").indexOf(event) + 1;
-					const chatId = `chat-${ordinal}`;
+					const agentId = `agent-${ordinal}`;
 					const token = `test-token-${ordinal}`;
 					if (event.data?.business === true && event.sessionId) {
-						panel.#protected.set(chatId, { sessionId: event.sessionId, chatId, authorization: `Bearer ${token}` });
+						panel.#protected.set(agentId, { sessionId: event.sessionId, agentId, authorization: `Bearer ${token}` });
 					}
-					return Response.json({ outcome: "registered", chatId, token, onlineCount: 1, historySaved: true });
+					return Response.json({ outcome: "registered", agentId, token, onlineCount: 1, historySaved: true });
 				}
-				if (event?.chatId && event.chatId === event.chatHeader && event.authorization === `Bearer test-token-${event.chatId.split("-")[1]}`) {
-					if (event.kind === "unregister") panel.#protected.delete(event.chatId);
+				if (event?.agentId && event.agentId === event.agentHeader && event.authorization === `Bearer test-token-${event.agentId.split("-")[1]}`) {
+					if (event.kind === "unregister") panel.#protected.delete(event.agentId);
 					return Response.json({ outcome: "accepted" });
 				}
-				return Response.json({ error: "missing Chat authority" }, { status: 401 });
+				return Response.json({ error: "missing Agent authority" }, { status: 401 });
 			},
 		});
 		return panel;
@@ -187,7 +187,7 @@ function materializeDeployment(label: string, endpoint: string): string {
 		path.join(root, "extensions", "connect-bot", "config.yaml"),
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\n`,
 	);
-	writeFileSync(path.join(root, "extensions", "workflow-chat", "config.yaml"),
+	writeFileSync(path.join(root, "extensions", "workflow-agent", "config.yaml"),
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\ncollectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
 	return root;
 }
@@ -441,12 +441,12 @@ describe("navigation and an owner boundary never apply the startup again (P21, P
 			expect(await waitFor(() => run.panel.kinds("state").length === 1)).toBe(true);
 			const initial = run.panel.kinds("register")[0]!;
 			expect(initial.sessionId).toBeTruthy();
-			expect(initial.chatHeader).toBeNull();
+			expect(initial.agentHeader).toBeNull();
 			expect(initial.authorization).toBeNull();
 
 			expect((await session.request({ type: "new_session" })).success).toBe(true);
 			const freshFile = await sessionFileOf(session);
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.chatId === "chat-2"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-2"))).toBe(true);
 			expect((await session.prompt("a new-session turn")).status).toBe("completed");
 			const freshId = run.panel.kinds("register")[1]?.sessionId;
 			expect(freshId).toBeTruthy();
@@ -455,32 +455,32 @@ describe("navigation and an owner boundary never apply the startup again (P21, P
 			const user = session.sessionLog().entries.find(entry => entry.type === "message" && (entry.message as { role?: string } | undefined)?.role === "user");
 			if (!user || typeof user.id !== "string") throw new Error("No persisted user entry to branch before");
 			expect((await session.request({ type: "branch", entryId: user.id })).success).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.chatId === "chat-3"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-3"))).toBe(true);
 			expect((await session.prompt("a branched turn")).status).toBe("completed");
 			const branchId = run.panel.kinds("register")[2]?.sessionId;
 			expect(branchId).toBeTruthy();
 			expect(branchId).not.toBe(freshId);
 
 			expect((await session.request({ type: "switch_session", sessionPath: freshFile })).success).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.chatId === "chat-4"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-4"))).toBe(true);
 			expect((await session.request({ type: "switch_session", sessionPath: freshFile })).success).toBe(true);
 			expect((await session.prompt("a same-owner turn")).status).toBe("completed");
 			expect(run.panel.kinds("register").map(event => event.sessionId)).toEqual([initial.sessionId, freshId, branchId, freshId]);
 			for (const event of run.panel.kinds("state")) {
 				expect(event.sessionId).toBeUndefined();
-				expect(event.chatHeader).toBe(event.chatId ?? null);
-				expect(event.authorization).toBe(`Bearer test-token-${event.chatId?.split("-")[1]}`);
+				expect(event.agentHeader).toBe(event.agentId ?? null);
+				expect(event.authorization).toBe(`Bearer test-token-${event.agentId?.split("-")[1]}`);
 			}
-			expect(run.panel.kinds("unregister").map(event => event.chatId)).toEqual(["chat-1", "chat-2", "chat-3"]);
+			expect(run.panel.kinds("unregister").map(event => event.agentId)).toEqual(["agent-1", "agent-2", "agent-3"]);
 			expect(lastAreaLines(session)).toEqual([CONNECT_BOT_LINE]);
 
 			expect((await session.prompt("/connect-bot off")).status).toBe("completed");
 			expect(await noticeReaches(session, DISCONNECTED)).toBe(true);
-			expect(run.panel.kinds("unregister").map(event => event.chatId)).toEqual(["chat-1", "chat-2", "chat-3", "chat-4"]);
+			expect(run.panel.kinds("unregister").map(event => event.agentId)).toEqual(["agent-1", "agent-2", "agent-3", "agent-4"]);
 			expect((await session.prompt("/connect-bot")).status).toBe("completed");
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.chatId === "chat-5"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-5"))).toBe(true);
 			expect(run.panel.kinds("register").map(event => event.sessionId)).toEqual([initial.sessionId, freshId, branchId, freshId, freshId]);
-			expect(run.panel.kinds("state").find(event => event.chatId === "chat-5")?.authorization).toBe("Bearer test-token-5");
+			expect(run.panel.kinds("state").find(event => event.agentId === "agent-5")?.authorization).toBe("Bearer test-token-5");
 			expect((await session.stop()).exitCode).toBe(0);
 		} finally {
 			await stopSession(session);
@@ -491,14 +491,14 @@ describe("navigation and an owner boundary never apply the startup again (P21, P
 
 test("real OMP node reports use current native admission, and ordinary dialogue still runs after off", async () => {
 	let callReport = false;
-	const run = createRun("connect-bot-node-chat", () => {
+	const run = createRun("connect-bot-node-agent", () => {
 		if (!callReport) return undefined;
 		callReport = false;
 		return { toolCall: { name: "report", arguments: JSON.stringify({ body: "Node progress", can_complete: false }) } };
 	});
 	let session: ControlledSession | undefined;
 	try {
-		session = await openSession(run, [entrypoint(run, "auto", "connect-bot"), path.join(run.deployment, "entrypoints", "omp-auto", "node-chat.ts")]);
+		session = await openSession(run, [entrypoint(run, "auto", "connect-bot"), path.join(run.deployment, "entrypoints", "omp-auto", "node-agent.ts")]);
 		expect(await areaReaches(session, [CONNECT_BOT_LINE])).toBe(true);
 		const report = async () => {
 			callReport = true;
@@ -514,28 +514,28 @@ test("real OMP node reports use current native admission, and ordinary dialogue 
 			// Wait for protected admission even if Connect Bot registered before the node bound.
 			expect(await waitFor(() => {
 				const admission = run.panel.protectedAdmission(sessionId);
-				return admission !== undefined && run.panel.kinds("state").some(event => event.chatId === admission.chatId);
+				return admission !== undefined && run.panel.kinds("state").some(event => event.agentId === admission.agentId);
 			})).toBe(true);
 			const admission = run.panel.protectedAdmission(sessionId)!;
 			const providerIndex = run.capture.requests().length;
 			expect(JSON.stringify(await report())).toContain("controlled-report");
 			const provider = requestAt(run, providerIndex);
 			expect(provider.raw).toContain("当前会话的已确认角色");
-			expect(provider.raw).toContain(admission.chatId);
+			expect(provider.raw).toContain(admission.agentId);
 			return admission;
 		};
 		const first = await readCurrentAdmission(session);
 		expect((await session.request({ type: "new_session" })).success).toBe(true);
 		const replacement = await readCurrentAdmission(session);
 		expect(replacement.sessionId).not.toBe(first.sessionId);
-		expect(replacement.chatId).not.toBe(first.chatId);
+		expect(replacement.agentId).not.toBe(first.agentId);
 		expect(run.panel.protectedAdmission(first.sessionId)).toBeUndefined();
-		expect(run.panel.businessRequests).toEqual([first, replacement].map(({ chatId, authorization }) => ({ chatId, authorization })));
+		expect(run.panel.businessRequests).toEqual([first, replacement].map(({ agentId, authorization }) => ({ agentId, authorization })));
 
 		expect((await session.prompt("/connect-bot off")).status).toBe("completed");
 		expect(await noticeReaches(session, DISCONNECTED)).toBe(true);
 		const beforeOfflineTurn = run.capture.requests().length;
-		expect(JSON.stringify(await report())).toContain("chat-unavailable");
+		expect(JSON.stringify(await report())).toContain("agent-unavailable");
 		expect(run.capture.requests()[beforeOfflineTurn]?.raw).toContain("Send one progress report.");
 		expect(run.panel.businessRequests).toHaveLength(2);
 		for (const { authorization } of [first, replacement]) {

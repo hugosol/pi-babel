@@ -53,7 +53,7 @@ const ROWS: readonly Row[] = [
 	},
 	{
 		letter: "G",
-		label: "the backend revoked the current Chat connection",
+		label: "the backend revoked the current Agent connection",
 		input: { trigger: "connection-revoked" },
 		says: { level: "error", message: "herdr-bot 接入已失效；如需重新接入，请运行 /connect-bot" },
 	},

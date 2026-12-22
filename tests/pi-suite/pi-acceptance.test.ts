@@ -179,7 +179,7 @@ test("Pi and OMP publications do not invalidate each other's source evidence", a
 // checked-out acceptance ledger, and must still enforce its version floor.
 test("evidence-only regression honors the checked-in version floor without publishing", async () => {
 	const ledger = path.join(root, "framework/docs/pi-acceptance.json");
-	const baseline = '{"schemaVersion":1,"scopes":{"workflow-chat":{"scope":"workflow-chat","version":"2.0.0"}}}\n';
+	const baseline = '{"schemaVersion":1,"scopes":{"workflow-agent":{"scope":"workflow-agent","version":"2.0.0"}}}\n';
 	await mkdir(path.dirname(ledger), { recursive: true });
 	await writeFile(ledger, baseline);
 	await git("add", "framework/docs/pi-acceptance.json");
@@ -189,8 +189,8 @@ test("evidence-only regression honors the checked-in version floor without publi
 	process.env.HARNESS_ACCEPTANCE_EVIDENCE_DIR = archive;
 	try {
 		const isolated = { repoRoot: root };
-		await expect(beginHarnessAcceptance("pi", "workflow-chat", await cli("1.9.0"), isolated)).rejects.toThrow("highest passed version 2.0.0");
-		const run = await beginHarnessAcceptance("pi", "workflow-chat", await cli("2.1.0"), isolated);
+		await expect(beginHarnessAcceptance("pi", "workflow-agent", await cli("1.9.0"), isolated)).rejects.toThrow("highest passed version 2.0.0");
+		const run = await beginHarnessAcceptance("pi", "workflow-agent", await cli("2.1.0"), isolated);
 		await run.finish({ status: "passed", complete: true, checks: ["actual regression"] });
 		expect(await readFile(ledger, "utf8")).toBe(baseline);
 		const entries = await evidence();

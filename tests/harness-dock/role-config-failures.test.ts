@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { promptDock } from "../workflow-chat/support/prompt-dock";
+import { promptDock } from "../workflow-agent/support/prompt-dock";
 
 // S1/P8. Independent outcome: explicit binding/configuration failure, not an empty
 // tool set treated as success. Violation: fall back to valid cwd/ID-derived config.
@@ -20,10 +20,10 @@ for (const role of ["node", "chief-report"] as const) {
 				try {
 					expect((await dock.session.prompt("CONFIGURATION-FAILURE-ACCEPTANCE")).status).toBe("completed");
 					const diagnostics = `${dock.session.stderr()}\n${JSON.stringify(dock.session.frames())}`;
-					expect(diagnostics).toContain(role === "node" ? "node-chat" : role);
+					expect(diagnostics).toContain(role === "node" ? "node-agent" : role);
 					expect(diagnostics).toContain("configuration");
 					expect(diagnostics).toContain("extensions");
-					expect(diagnostics).toContain("workflow-chat");
+					expect(diagnostics).toContain("workflow-agent");
 					expect(diagnostics).toContain(failure === "missing" ? "does not exist" : failure === "yaml" ? "not valid YAML" : 'requestTimeoutMs');
 					if (failure === "business") expect(diagnostics).toContain("milliseconds");
 					const first = dock.capture.requests()[0]!.json as { tools: { function: { name: string } }[] };

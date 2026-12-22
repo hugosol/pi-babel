@@ -14,7 +14,7 @@
  * the heartbeat's own periodicity makes unreachable) falls back to dropping its oldest event,
  * because a newer event always supersedes an older one of the same kind.
  */
-import type { ChatEvent, PushOutcome } from "./client";
+import type { AgentEvent, PushOutcome } from "./client";
 
 /** The outbound queue's bound; a full queue drops its oldest heartbeat rather than growing. */
 export const OUTBOX_LIMIT = 16;
@@ -27,14 +27,14 @@ export const OUTBOX_LIMIT = 16;
  */
 export class Outbox {
 	readonly #limit: number;
-	readonly #pending: ChatEvent[] = [];
+	readonly #pending: AgentEvent[] = [];
 
 	constructor(limit: number = OUTBOX_LIMIT) {
 		this.#limit = limit;
 	}
 
 	/** Shed the oldest heartbeat first, or the oldest queued state when there are no beats. */
-	push(envelope: ChatEvent): void {
+	push(envelope: AgentEvent): void {
 		if (this.#pending.length >= this.#limit) {
 			const heartbeat = this.#pending.findIndex(item => item.kind === "heartbeat");
 			this.#pending.splice(Math.max(0, heartbeat), 1);
@@ -43,7 +43,7 @@ export class Outbox {
 	}
 
 	/** Takes the next event to send; `undefined` when nothing is pending. */
-	shift(): ChatEvent | undefined {
+	shift(): AgentEvent | undefined {
 		return this.#pending.shift();
 	}
 
@@ -57,7 +57,7 @@ export class Outbox {
  * Sends one queued event. It resolves for any HTTP answer and rejects when the request itself
  * fails or runs out of budget — the wire client's own contract.
  */
-export type QueuedSender = (envelope: ChatEvent) => Promise<PushOutcome>;
+export type QueuedSender = (envelope: AgentEvent) => Promise<PushOutcome>;
 
 /**
  * What one queued push settled to, as the flusher observed it: the panel's answer, or `undefined`
@@ -91,7 +91,7 @@ export class OutboxFlusher {
 	}
 
 	/** Enqueues one event and makes sure the one drain loop is running. */
-	enqueue(envelope: ChatEvent): void {
+	enqueue(envelope: AgentEvent): void {
 		if (this.#stopped) return;
 		this.#outbox.push(envelope);
 		this.#flush();

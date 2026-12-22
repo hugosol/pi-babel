@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CaptureStep, ControlledSession } from ".";
-import { providerMessages } from "../workflow-chat/support/prompt-dock";
+import { providerMessages } from "../workflow-agent/support/prompt-dock";
 import { generated, lastTool, read, tool, useInstalledCargo, withRustDock } from "./support/rust-dock";
 
 function file(path: string, text: string) {

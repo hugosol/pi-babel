@@ -374,7 +374,7 @@ describe("a push the panel takes resets the segment (E10, P31)", () => {
 		expect(botSessions.get(ownerKey("budget-reset"))).toBeUndefined();
 	});
 
-	test("repeat connect does not reset the active Chat's outage budget", async () => {
+	test("repeat connect does not reset the active Agent's outage budget", async () => {
 		const sent = panel(answers.gone);
 		const double = await armed(sent.request, "budget-rearm");
 		fireTimer(double);

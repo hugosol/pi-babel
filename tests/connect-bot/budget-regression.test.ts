@@ -82,7 +82,7 @@ interface PanelRequest {
 	readonly path: string;
 	readonly kind: string;
 	readonly sessionId?: string | undefined;
-	readonly chatId?: string | undefined;
+	readonly agentId?: string | undefined;
 	readonly body: string;
 	readonly receivedAt: number;
 }
@@ -90,19 +90,19 @@ interface PanelRequest {
 /** The envelope fields this suite reads off one request body, narrowed before anything is read. */
 interface WireEnvelope {
 	readonly sessionId?: string | undefined;
-	readonly chatId?: string | undefined;
+	readonly agentId?: string | undefined;
 	readonly kind: string;
 }
 
-/** Registration names the native session; subsequent events name the admitted Chat. */
+/** Registration names the native session; subsequent events name the admitted Agent. */
 function envelopeOf(body: string): WireEnvelope {
 	const parsed: unknown = JSON.parse(body);
 	if (parsed === null || typeof parsed !== "object") throw new Error("the body is not an envelope");
 	if (!("kind" in parsed) || typeof parsed.kind !== "string") throw new Error("the envelope carries no kind");
 	const sessionId = "sessionId" in parsed && typeof parsed.sessionId === "string" ? parsed.sessionId : undefined;
-	const chatId = "chatId" in parsed && typeof parsed.chatId === "string" ? parsed.chatId : undefined;
-	if (parsed.kind === "register" ? !sessionId || chatId !== undefined : !chatId || sessionId !== undefined) throw new Error("the envelope carries the wrong identity");
-	return { ...(sessionId ? { sessionId } : {}), ...(chatId ? { chatId } : {}), kind: parsed.kind };
+	const agentId = "agentId" in parsed && typeof parsed.agentId === "string" ? parsed.agentId : undefined;
+	if (parsed.kind === "register" ? !sessionId || agentId !== undefined : !agentId || sessionId !== undefined) throw new Error("the envelope carries the wrong identity");
+	return { ...(sessionId ? { sessionId } : {}), ...(agentId ? { agentId } : {}), kind: parsed.kind };
 }
 
 /**
@@ -134,7 +134,7 @@ interface PanelScript {
  * recorded with its own body, and answers scripted per kind — a register that reports one online
  * session, an accepted answer for everything else, and for the beats exactly the sequence the case
  * under test names. A `rejected` beat simulates temporary service unavailability, not revocation
- * of the Chat's credentials, which would disconnect immediately.
+ * of the Agent's credentials, which would disconnect immediately.
  */
 function startPanel(script: PanelScript = {}): Panel {
 	const requests: PanelRequest[] = [];
@@ -150,7 +150,7 @@ function startPanel(script: PanelScript = {}): Panel {
 				path: new URL(request.url).pathname,
 				kind: envelope.kind,
 				sessionId: envelope.sessionId,
-				chatId: envelope.chatId,
+				agentId: envelope.agentId,
 				body,
 				receivedAt: performance.now(),
 			});
@@ -160,7 +160,7 @@ function startPanel(script: PanelScript = {}): Panel {
 					: undefined;
 			if (delayed !== undefined) await Bun.sleep(delayed);
 			if (envelope.kind === "register") {
-				return Response.json(registered(1, "budget-chat", "budget-test-token"));
+				return Response.json(registered(1, "budget-agent", "budget-test-token"));
 			}
 			if (envelope.kind === "heartbeat") {
 				const scripted = script.beatAnswers ?? [];
@@ -243,13 +243,13 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 		// the protocol answers it, with each beat carrying the state the session holds.
 		expect(panel.requests.map(request => request.kind)).toEqual(kindsOf(report));
 		expect(envelopesOf(report).slice(1)).toEqual([
-			{ chatId: "budget-chat", kind: "state", data: { value: "idle", roundSequence: 0 } },
-			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-			{ chatId: "budget-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-			{ chatId: "budget-chat", kind: "unregister" },
+			{ agentId: "budget-agent", kind: "state", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "unregister" },
 		]);
-		expect(ofKind(report, "register")[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, chatId: "budget-chat", historySaved: true });
+		expect(ofKind(report, "register")[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, agentId: "budget-agent", historySaved: true });
 		expect(ofKind(report, "heartbeat").map(beat => beat.answerBody)).toEqual([
 			{ outcome: "accepted" },
 			{ outcome: "accepted" },
@@ -320,7 +320,7 @@ describe("a failed or timed-out request is never retried, backed off or compensa
 		expect(report.sent[2]?.outcome).toBe("timed-out");
 		expect(report.sent[2]?.stateWhenSent).toEqual({ armed: false, beatsRunning: 0 });
 		expect(report.notifications).toEqual([CONNECTED, PANEL_SILENT]);
-		expect(received(panel, "unregister").map(event => event.chatId)).toEqual(["budget-chat"]);
+		expect(received(panel, "unregister").map(event => event.agentId)).toEqual(["budget-agent"]);
 	});
 
 	test("a beat the panel answers too late is dropped, and the next beat is a new event one period later", async () => {
@@ -406,10 +406,10 @@ describe("the protocol the actual herdr-bot panel receives is the frozen one (P2
 			expect(report.sent.map(request => request.url)).toEqual(report.sent.map(() => `${panel.endpoint}${EVENTS_PATH}`));
 			expect(report.sent.map(request => request.method)).toEqual(report.sent.map(() => "POST"));
 			const receipt = report.sent[0]?.answerBody;
-			if (!receipt || typeof receipt !== "object" || !("chatId" in receipt) || typeof receipt.chatId !== "string") throw new Error("panel omitted Chat identity in register receipt");
-			const { chatId } = receipt;
+			if (!receipt || typeof receipt !== "object" || !("agentId" in receipt) || typeof receipt.agentId !== "string") throw new Error("panel omitted Agent identity in register receipt");
+			const { agentId } = receipt;
 			expect(report.sent[0]?.headers).toEqual({ "content-type": "application/json" });
-			expect(report.sent.slice(1).map(request => request.headers)).toEqual(report.sent.slice(1).map(() => ({ "content-type": "application/json", "x-herdr-chat-id": chatId, authorization: "Bearer [redacted]" })));
+			expect(report.sent.slice(1).map(request => request.headers)).toEqual(report.sent.slice(1).map(() => ({ "content-type": "application/json", "x-herdr-agent-id": agentId, authorization: "Bearer [redacted]" })));
 			expect(report.sent.map(request => request.proxy)).toEqual(report.sent.map(() => false));
 
 			// The envelopes: the register carrying the session facts the harness read, the arm's own
@@ -420,21 +420,21 @@ describe("the protocol the actual herdr-bot panel receives is the frozen one (P2
 					sessionId: "budget-interop",
 					kind: "register",
 					data: {
-						cwd: "E:/work/interop", agentType: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false, inputPort: expect.any(Number),
+						cwd: "E:/work/interop", harness: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false, inputPort: expect.any(Number),
 						forkSources: [{ kind: "root", sessionId: "budget-interop" }],
 					},
 				},
-				{ chatId, kind: "state", data: { value: "idle", roundSequence: 0 } },
-				{ chatId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-				{ chatId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-				{ chatId, kind: "state", data: { value: "working", roundSequence: 1 } },
-				{ chatId, kind: "state", data: { value: "awaiting-input", roundSequence: 1 } },
-				{ chatId, kind: "unregister" },
+				{ agentId, kind: "state", data: { value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "state", data: { value: "working", roundSequence: 1 } },
+				{ agentId, kind: "state", data: { value: "awaiting-input", roundSequence: 1 } },
+				{ agentId, kind: "unregister" },
 			]);
 
 			// The panel's receipts, as the real server wrote them.
 			expect(report.sent[0]?.status).toBe(200);
-			expect(report.sent[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, chatId, historySaved: true });
+			expect(report.sent[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, agentId, historySaved: true });
 			expect(report.sent.slice(1).map(request => request.answerBody)).toEqual(
 				report.sent.slice(1).map(() => ({ outcome: "accepted" })),
 			);
@@ -449,17 +449,17 @@ describe("the protocol the actual herdr-bot panel receives is the frozen one (P2
 			expect(panel.frames.map(frame => frame.event)).toEqual(["snapshot", "upsert", "upsert", "upsert", "upsert", "remove"]);
 			const views = publishedViews(panel);
 			expect(views[0]).toMatchObject({
-				chatId,
+				agentId,
 				sessionId: "budget-interop",
 				sessionName: "interop",
-				agentType: "omp",
+				harness: "omp",
 				cwd: "E:/work/interop",
 				model: "interop-model",
 				online: true,
 			});
 			expect(views.map(view => view.state)).toEqual([undefined, "idle", "working", "awaiting-input"]);
 			const frames = panel.frames;
-			expect(frames[frames.length - 1]?.data).toEqual({ chatId, agentType: "omp", sessionId: "budget-interop" });
+			expect(frames[frames.length - 1]?.data).toEqual({ agentId, harness: "omp", sessionId: "budget-interop" });
 			expect(await panel.snapshot()).toEqual([]);
 
 			// The cadence in wall-clock time, from the harness's own interval: the two beats the real

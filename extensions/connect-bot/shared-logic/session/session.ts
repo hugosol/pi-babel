@@ -1,6 +1,6 @@
 import type { OwnerCapabilityHandle } from "../../../../framework/interface/state";
-import type { ChatConnection } from "../../../chat-connection";
-import type { AgentState } from "./agent-state";
+import type { AgentConnection } from "../../../agent-connection";
+import type { SessionState } from "./session-state";
 import type { ConnectionHealth } from "../panel/failure-budget";
 import type { TimerCancel } from "../managed-timer";
 import type { OutboxFlusher } from "../panel/outbox";
@@ -14,7 +14,7 @@ import type { OutboxFlusher } from "../panel/outbox";
  */
 export interface SessionFacts {
 	/** The native harness assembling this extension; never inferred from session metadata. */
-	readonly agentType: "pi" | "omp";
+	readonly harness: "pi" | "omp";
 	readonly sessionId: string;
 	readonly sessionFile?: string | undefined;
 	/** The session's working directory. */
@@ -29,7 +29,7 @@ export interface SessionFacts {
 export interface BotSession {
 	readonly ownerKey: string;
 	readonly sessionId: string;
-	readonly connection: ChatConnection;
+	readonly connection: AgentConnection;
 	readonly closeConnection: () => void;
 	/**
 	 * The owner-scoped capability the arm delivery handed out, kept for the effects that run
@@ -38,10 +38,10 @@ export interface BotSession {
 	 */
 	readonly capability: OwnerCapabilityHandle;
 	/**
-	 * The agent state this owner reports now. The heartbeat carries it verbatim, so what the panel
+	 * The session state this owner reports now. The heartbeat carries it verbatim, so what the panel
 	 * reads on the wire is what the extension holds and nothing is derived twice.
 	 */
-	state: AgentState;
+	state: SessionState;
 	/** Observed starts during this admission, independent of delivery receipts. */
 	roundSequence: number;
 	/**

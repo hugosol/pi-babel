@@ -16,7 +16,7 @@ async function until(label: string, check: () => boolean) {
 }
 
 function deploy(base: string, host: string, endpoint: string) {
-	for (const tree of ["framework", "adapters", "entrypoints", "extensions/chat-connection.ts", "extensions/connect-bot"]) {
+	for (const tree of ["framework", "adapters", "entrypoints", "extensions/agent-connection.ts", "extensions/connect-bot"]) {
 		cpSync(join(REPO_ROOT, tree), join(base, tree), { recursive: true, filter: path => path !== join(REPO_ROOT, "framework/.runtime") });
 	}
 	cpSync(join(REPO_ROOT, "node_modules/yaml"), join(base, "node_modules/yaml"), { recursive: true, dereference: true });
@@ -29,18 +29,18 @@ function deploy(base: string, host: string, endpoint: string) {
 test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-shot local input only while connected", async host => {
 	const root = createRunRoot("receiver-" + host);
 	const token = crypto.randomUUID();
-	const chatId = "receiver-chat";
-	let registration: { sessionId: string; data: { inputPort: number; pid: number; agentType: string } } | undefined;
+	const agentId = "receiver-agent";
+	let registration: { sessionId: string; data: { inputPort: number; pid: number; harness: string } } | undefined;
 	let released = false;
 	const states: { value: string; roundSequence: number }[] = [];
 	const panel = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 		if (new URL(request.url).pathname !== "/api/sessions/events") return new Response(null, { status: 404 });
-		const event = await request.json() as { kind: string; sessionId: string; data: { inputPort: number; pid: number; agentType: string; value: string; roundSequence: number } };
+		const event = await request.json() as { kind: string; sessionId: string; data: { inputPort: number; pid: number; harness: string; value: string; roundSequence: number } };
 		if (event.kind === "register") {
 			registration = event;
-			return Response.json({ outcome: "registered", chatId, token, onlineCount: 1, historySaved: true });
+			return Response.json({ outcome: "registered", agentId, token, onlineCount: 1, historySaved: true });
 		}
-		if (request.headers.get("authorization") !== "Bearer " + token || request.headers.get("x-herdr-chat-id") !== chatId) return new Response(null, { status: 403 });
+		if (request.headers.get("authorization") !== "Bearer " + token || request.headers.get("x-herdr-agent-id") !== agentId) return new Response(null, { status: 403 });
 		if (event.kind === "state") states.push(event.data);
 		if (event.kind === "unregister") released = true;
 		return Response.json({ outcome: "accepted" });
@@ -77,7 +77,7 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 		}
 		await until("initial state", () => states.length > 0);
 		const { sessionId, data } = registration!;
-		expect(data.agentType).toBe(host);
+		expect(data.harness).toBe(host);
 		expect(data.inputPort).toBeGreaterThan(0);
 		if (process.platform === "win32") {
 			const query = Bun.spawn(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
@@ -86,7 +86,7 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 			expect(await query.exited).toBe(0);
 			expect(address.trim()).toBe("127.0.0.1");
 		}
-		const target = { sessionId, agentType: host, chatId };
+		const target = { sessionId, harness: host, agentId };
 		const send = (input: string | typeof skill) => deliver(data.inputPort, token, { ...target, input });
 
 		const text = "/skill:dock-review literal 雪\nAH04-TEXT";

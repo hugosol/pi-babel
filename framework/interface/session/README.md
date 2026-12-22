@@ -21,7 +21,7 @@ engineering encapsulation, not a security sandbox for arbitrary code in the same
 session in the adapter's harness. It returns `fork` with the source `sessionId`, `root` when native
 facts establish no source, or `unknown` with a reason. Missing, unreadable or ambiguous records are
 not roots. The query does not switch the binding, require the original fork event, or infer an agent
-parent, State Owner, ancestry root or shared Chat identity. Native records own persistence; the
+parent, State Owner, ancestry root or shared Agent identity. Native records own persistence; the
 framework creates no provenance store. An adapter without this outlet returns `unknown`.
 
 OMP reads the requested session's native header through its live registry or read-only SDK storage.

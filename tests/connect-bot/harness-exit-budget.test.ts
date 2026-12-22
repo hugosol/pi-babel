@@ -71,7 +71,7 @@ function materializeDeployment(label: string, endpoint: string, requestTimeoutMs
 		"adapters",
 		"framework",
 		path.join("extensions", "connect-bot"),
-		path.join("extensions", "chat-connection.ts"),
+		path.join("extensions", "agent-connection.ts"),
 		// The manual assembly this deployment binds resolves its startup policy from this directory by
 		// the repository layout, so the deployment carries it beside the copied extension.
 		path.join("entrypoints", "startup"),

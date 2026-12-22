@@ -19,7 +19,7 @@ interface LaunchOwner {
 }
 
 type LaunchKind = "launch_identity" | "launch_ready" | "launch_ended";
-type NativeLaunchFacts = Pick<SessionFacts, "agentType" | "sessionId" | "cwd"> & { readonly sessionFile?: string | undefined };
+type NativeLaunchFacts = Pick<SessionFacts, "harness" | "sessionId" | "cwd"> & { readonly sessionFile?: string | undefined };
 
 /** One managed invocation can claim its initial owner, never an in-process replacement. */
 export class LaunchReports {
@@ -52,12 +52,12 @@ export class LaunchReports {
 		claims.add(launchId);
 		const native = readNative();
 		if (native === undefined) return;
-		const { sessionId, agentType, sessionFile, cwd } = native;
+		const { sessionId, harness, sessionFile, cwd } = native;
 		if (sessionId !== delivery.session.sessionId || !sessionId || !cwd) return;
 
 		const owner: LaunchOwner = {
 			ownerKey: delivery.owner.key, sessionId,
-			data: { ...this.#wire, agentType, pid: process.pid, cwd, ...(sessionFile ? { sessionFile } : {}) },
+			data: { ...this.#wire, harness, pid: process.pid, cwd, ...(sessionFile ? { sessionFile } : {}) },
 			publications: new AbortController(), ready: false,
 		};
 		this.#active = owner;

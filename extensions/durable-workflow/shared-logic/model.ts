@@ -1,4 +1,4 @@
-import type { ChiefDelegateArguments } from "../../workflow-chat/common/chief-tool-contract";
+import type { ChiefDelegateArguments } from "../../workflow-agent/common/chief-tool-contract";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
 
@@ -77,13 +77,15 @@ export type AutoCloseFact = { status: "closing" } | { status: "closed" }
 	| { status: "failed"; code?: string; message: string }
 	| { status: "skipped"; reason: string };
 
-export type NodeDispatch = {
+type AgentIdentity = { agentId?: string };
+
+export type NodeDispatch<Identity = AgentIdentity> = {
 	attemptId: string;
 	taskId: number;
 	execution: { kind: "native"; conversationId: number; childCallId?: string }
-		| { kind: "external"; chatId?: string }
+		| ({ kind: "external" } & Identity)
 		| { kind: "script"; pid?: number }
-		| { kind: "end"; chatId?: string };
+		| ({ kind: "end" } & Identity);
 	approved: null | "auto" | "manual";
 	collected: boolean;
 	latestReportIndex?: number;
@@ -112,7 +114,7 @@ export type MapOrigin = { kind: "chief"; conversationId: number; zoneId: string;
 	| { kind: "scheduler"; launchId: string; instructions?: string; thinkingLevel?: WorkflowThinking }
 	| { kind: "parent"; parent: ParentNode; zoneId?: string };
 
-export type MapInvocation = {
+export type MapInvocation<Identity = AgentIdentity> = {
 	id: string;
 	origin: MapOrigin;
 	map: string;
@@ -122,7 +124,7 @@ export type MapInvocation = {
 	request: string;
 	parameters?: JsonObject;
 	files?: FileBinding[];
-	nodes: Record<string, NodeDispatch>;
+	nodes: Record<string, NodeDispatch<Identity>>;
 	reports: WorkflowReport[];
 	checked: number;
 	waiter: null | { taskId: number; key: string };
@@ -138,8 +140,8 @@ export type WorkflowApproval = ApprovalOperation & {
 };
 export type PendingApproval = WorkflowApproval & { status: "pending" };
 
-export type WorkflowSnapshot = {
-	calls: Record<string, MapInvocation>;
+export type WorkflowSnapshot<Identity = AgentIdentity> = {
+	calls: Record<string, MapInvocation<Identity>>;
 	roles: Record<string, WorkflowRole>;
 	approvals: Record<string, WorkflowApproval>;
 };
@@ -291,7 +293,7 @@ export function sameConfig(left: unknown, right: unknown): boolean {
 		&& Object.keys(left).every(key => Object.prototype.hasOwnProperty.call(right, key) && sameConfig(left[key], right[key]));
 }
 
-export function occupied(call: MapInvocation): number {
+export function occupied<Identity>(call: MapInvocation<Identity>): number {
 	let count = 0;
 	for (const node of Object.values(call.nodes)) if (node.execution.kind !== "end" && !node.collected) count++;
 	return count;

@@ -16,7 +16,7 @@ describe("integration command contract", () => {
 		expect(result.status).toBe(0);
 		const report = JSON.parse(result.stdout);
 		expect(report.behaviorTestsRun).toBe(false);
-		expect(report.contributionAdapters).toEqual([{ adapter: "pi-durable", entrypoint: "entrypoints/pi-durable/durable-workflow.ts", regression: "bun test tests/workflow-chat/native-workflow.test.ts" }]);
+		expect(report.contributionAdapters).toEqual([{ adapter: "pi-durable", entrypoint: "entrypoints/pi-durable/durable-workflow.ts", regression: "bun test tests/workflow-agent/native-workflow.test.ts" }]);
 		for (const role of ["chief", "manager", "node"]) {
 			const checks = report.results.filter((item: { extension: string }) => item.extension === `durable-workflow-${role}`);
 			expect(checks.map((item: { adapter: string }) => item.adapter)).toEqual(["omp", "pi"]);

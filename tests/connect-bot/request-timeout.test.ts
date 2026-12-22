@@ -80,7 +80,7 @@ interface PanelRequest {
 	readonly path: string;
 	readonly kind: string;
 	readonly sessionId?: string;
-	readonly chatId?: string;
+	readonly agentId?: string;
 	readonly receivedAt: number;
 	answeredAt?: number;
 }
@@ -124,13 +124,13 @@ function startDelayedPanel(delayedKind: "register" | "unregister" | "heartbeat")
 		port: 0,
 		async fetch(request) {
 			const raw = await request.text();
-			const envelope = JSON.parse(raw) as { readonly sessionId?: string; readonly chatId?: string; readonly kind: string };
+			const envelope = JSON.parse(raw) as { readonly sessionId?: string; readonly agentId?: string; readonly kind: string };
 			const record: PanelRequest = {
 				method: request.method,
 				path: new URL(request.url).pathname,
 				kind: envelope.kind,
 				...(envelope.sessionId ? { sessionId: envelope.sessionId } : {}),
-				...(envelope.chatId ? { chatId: envelope.chatId } : {}),
+				...(envelope.agentId ? { agentId: envelope.agentId } : {}),
 				receivedAt: performance.now(),
 			};
 			requests.push(record);
@@ -143,7 +143,7 @@ function startDelayedPanel(delayedKind: "register" | "unregister" | "heartbeat")
 			}
 			record.answeredAt = performance.now();
 			answered.resolve();
-			const body = envelope.kind === "register" ? { outcome: "registered", onlineCount: 1, chatId: "timeout-chat", token: "timeout-test-token", historySaved: true } : { outcome: "accepted" };
+			const body = envelope.kind === "register" ? { outcome: "registered", onlineCount: 1, agentId: "timeout-agent", token: "timeout-test-token", historySaved: true } : { outcome: "accepted" };
 			return Response.json(body);
 		},
 	});
@@ -312,7 +312,7 @@ describe("`/connect-bot off` waits the same budget, locally first (P17)", () => 
 		await panel.settled();
 		const unregisters = received(panel, "unregister");
 		expect(unregisters).toHaveLength(1);
-		expect(unregisters[0]?.chatId).toBe("timeout-chat");
+		expect(unregisters[0]?.agentId).toBe("timeout-agent");
 		expect((unregisters[0]?.answeredAt ?? 0) - (unregisters[0]?.receivedAt ?? 0)).toBeGreaterThanOrEqual(
 			PANEL_DELAY_MS - 100,
 		);
@@ -407,7 +407,7 @@ describe("a background push waits the same budget, not one of its own (P19)", ()
 		expect(beats).toHaveLength(1);
 		expect(beats[0]?.method).toBe("POST");
 		expect(beats[0]?.path).toBe(EVENTS_PATH);
-		expect(beats[0]?.chatId).toBe("timeout-chat");
+		expect(beats[0]?.agentId).toBe("timeout-agent");
 		expect((beats[0]?.answeredAt ?? 0) - (beats[0]?.receivedAt ?? 0)).toBeGreaterThanOrEqual(
 			PANEL_DELAY_MS - 100,
 		);

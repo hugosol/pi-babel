@@ -106,10 +106,10 @@ function upsertOf(frame: HerdrBotFrame, sessionId: string, online: boolean): boo
 /** The session id one removal frame names, narrowed before anything is read from it. */
 function removedSession(frame: HerdrBotFrame): string | undefined {
 	const data = frame.data;
-	if (data === null || typeof data !== "object" || !("chatId" in data) || typeof data.chatId !== "string") {
+	if (data === null || typeof data !== "object" || !("agentId" in data) || typeof data.agentId !== "string") {
 		return undefined;
 	}
-	return data.chatId;
+	return data.agentId;
 }
 
 /** The one request of a kind a probe run made, failing when it made none or more than one. */
@@ -142,7 +142,7 @@ describe("a server-processed unregister deletes the panel's row (P24)", () => {
 		// deletion itself rather than a word about it.
 		await panel.waitFor(frame => frame.event === "remove", "the removal the unregister performed");
 		const removed = panel.frames.filter(frame => frame.event === "remove");
-		expect(removed.map(removedSession)).toEqual([JSON.parse(single(report, "unregister")!.requestBody).chatId]);
+		expect(removed.map(removedSession)).toEqual([JSON.parse(single(report, "unregister")!.requestBody).agentId]);
 
 		// And the record is really gone, not marked: the row was never published as an offline view — a
 		// connection that stopped beating and waited out the panel's window could not produce a removal
@@ -239,7 +239,7 @@ describe("a client's timeout is not a statement about the panel (P26)", () => {
 		// The panel's half: the row is gone, which its read side publishes as a removal and which a
 		// connection opened now confirms — the deletion the client could not read from its own timeout.
 		await panel.waitFor(frame => frame.event === "remove", "the removal the held-back answer belonged to");
-		expect(panel.frames.filter(frame => frame.event === "remove").map(removedSession)).toEqual([JSON.parse(single(report, "unregister")!.requestBody).chatId]);
+		expect(panel.frames.filter(frame => frame.event === "remove").map(removedSession)).toEqual([JSON.parse(single(report, "unregister")!.requestBody).agentId]);
 		expect((await panel.snapshot()).map(view => view.sessionId)).toEqual([]);
 
 		// Nothing here claims the client could have learned any of it: no request it made after the

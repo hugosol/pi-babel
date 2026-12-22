@@ -8,7 +8,7 @@ import { ControlledSession } from "../tests/harness-dock/session";
 import { PiSession, resolvePiCli } from "../tests/harness-dock/pi-session";
 import { resolveInstalledOmp } from "../tests/harness-dock/installed-omp";
 import { createRunRoot } from "../tests/harness-dock/run-root";
-import { connectNativeChat } from "../tests/workflow-chat/support/connect-native";
+import { connectNativeAgent } from "../tests/workflow-agent/support/connect-native";
 
 const configPath = process.argv[2];
 if (!configPath) throw new Error("Supply the owned identity fault configuration");
@@ -50,7 +50,7 @@ let session: ControlledSession | PiSession | undefined;
 const evidence: Record<string, unknown> = { passed: false, scope: "Controlled provider supplies only malformed arguments; actual installed native adapter/tool and backend remain real. Not model judgment or recovery acceptance.",
   sessionId: config.sessionId, header, cleanupErrors: [] };
 try {
-  const entries = [join(config.deployment, `entrypoints/${config.host}/connect-bot.ts`), join(config.deployment, `entrypoints/${config.host}-auto/node-chat.ts`)];
+  const entries = [join(config.deployment, `entrypoints/${config.host}/connect-bot.ts`), join(config.deployment, `entrypoints/${config.host}-auto/node-agent.ts`)];
   session = config.host === "omp"
     ? await ControlledSession.start({ harness: await resolveInstalledOmp(), runRoot: root, extensions: entries, model: config.model, env })
     : await PiSession.start({ cli: resolvePiCli(), runRoot: root, entrypoint: entries, selector: config.model, env });
@@ -58,7 +58,7 @@ try {
   if (!switched.success || (switched.data as { cancelled?: boolean } | undefined)?.cancelled) throw new Error("Actual owned Session switch refused");
   const state = await session.request({ type: "get_state" });
   if ((state.data as { sessionId?: string } | undefined)?.sessionId !== config.sessionId) throw new Error("Actual Session identity changed");
-  await connectNativeChat(session);
+  await connectNativeAgent(session);
   evidence.state = state;
   evidence.argv = session.argv;
   const prompt = "TICKET12-IDENTITY-FAULT: explicit controlled mechanical malformed-argument observation once; no business selection or retry.";

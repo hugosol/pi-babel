@@ -10,7 +10,7 @@ import { cleanupPanelTest, envelopeOf, registered, setPanelRequestForTest, type 
 
 afterEach(cleanupPanelTest);
 
-const target = { chatId: "chat", sessionId: "native", agentType: "omp" };
+const target = { agentId: "agent", sessionId: "native", harness: "omp" };
 function fixture(setup?: (host: ReturnType<typeof ompDouble>) => void) {
 	const host = ompDouble();
 	const calls: unknown[] = [];
@@ -32,9 +32,9 @@ function fixture(setup?: (host: ReturnType<typeof ompDouble>) => void) {
 		events.push(event);
 		if (event.kind === "state") transferred?.();
 		if (revoked && event.kind === "heartbeat") {
-			return { ok: true, response: Response.json({ code: "invalid-chat-credentials" }, { status: 403 }) };
+			return { ok: true, response: Response.json({ code: "invalid-agent-credentials" }, { status: 403 }) };
 		}
-		const result = event.kind === "register" ? registered(1, target.chatId, token) : { outcome: "accepted" };
+		const result = event.kind === "register" ? registered(1, target.agentId, token) : { outcome: "accepted" };
 		return { ok: true, response: Response.json(result) };
 	});
 	async function command(args: string) {
@@ -89,7 +89,7 @@ test("AH04 binds each one-shot request to its admission, exact target and explic
 		const wrongKey = await sealInput("old", body);
 		expect((await wrongKey.post(port)).status).toBe(403);
 		expect((await valid.post(port, { origin: "https://example.org" })).status).toBe(403);
-		for (const wrong of [{ chatId: "other" }, { agentType: "pi" }, { sessionId: "other" }, { mode: "unsupported" }]) {
+		for (const wrong of [{ agentId: "other" }, { harness: "pi" }, { sessionId: "other" }, { mode: "unsupported" }]) {
 			expect(await deliver(port, "current", { ...body, ...wrong })).toMatchObject({ status: "rejected", reason: expect.any(String) });
 		}
 		expect(peer.calls).toEqual([]);

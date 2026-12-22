@@ -22,15 +22,15 @@ contain credentials. Existing occupancy, history-save, and unresolved-group noti
 A timeout or cancellation does not prove that the backend rejected the registration. Failure
 leaves connect-bot disabled and does not schedule a retry.
 
-## Chat connection and native sessions
+## Agent connection and native sessions
 
-One successful registration admits one concrete native session. The backend supplies its Chat ID
-and a fresh token, kept only in memory and sent only through authenticated HTTP headers. The Chat
+One successful registration admits one concrete native session. The backend supplies the persistent `agentId`
+and a fresh token, kept only in memory and sent only through authenticated HTTP headers. The Agent
 is a persistent group: its role, memo and history do not depend on which session is connected.
 The panel refuses duplicate registrations of the same native session. Different native sessions
-can share a Chat; only one at a time can hold a business admission. A registration reports
+can share an Agent; only one at a time can hold a business admission. A registration reports
 `data.business` based on the workflow tools actually registered for that native session, not
-its Chat’s saved role. A plain panel connection never authorizes business tools.
+its Agent’s saved role. A plain panel connection never authorizes business tools.
 
 When OMP or Pi enters another native session, connect-bot stops the old heartbeat and business
 requests, ends the old admission and then requests a new one. The backend reuses an existing
@@ -51,7 +51,7 @@ remote row expires under the backend's policy.
 
 Each new process (including Resume) receives its own `HERDR_BOT_LAUNCH_ID`. On startup,
 connect-bot publishes through the existing `POST /api/sessions/events` interface. The envelope is
-`{sessionId, kind, data: {launchId, agentType, pid, cwd, sessionFile?}}`. `sessionId` and the
+`{sessionId, kind, data: {launchId, harness, pid, cwd, sessionFile?}}`. `sessionId` and the
 optional `sessionFile` are native session manager readings; a native path need not have been
 persisted yet. `launchId` is only a correlation value, not proof of ownership. The receiver
 must independently bind it to the live target in the selected host instance and validate the
@@ -86,7 +86,7 @@ binds. The selected wrapper admits the first managed startup even if its ordinar
 A Pi replacement runtime uses the same wrapper but cannot reuse the consumed launch proof.
 
 The first managed admission includes `data.launch: {launchId}`. The backend uses
-that correlation with verified native identity, the resolved Chat and the current admission to
+that correlation with verified native identity, the resolved Agent and the current admission to
 confirm the managed role. An explicit retry can use the same correlation while still entering
 that original session; success, off or transfer retires it. A later fork, replacement session or
 reconnection after off cannot reuse it. Launch observations cannot authenticate business requests
@@ -94,7 +94,7 @@ or prove that initial input was submitted.
 
 ## History and unknown provenance
 
-A session with unknown fork provenance can be recorded without a Chat. It gains no business
+A session with unknown fork provenance can be recorded without an Agent. It gains no business
 authority until the backend can determine its group. Run `/connect-bot` again to re-read the
 available source evidence and request admission explicitly. A storage refusal also leaves the
 session disconnected; check the panel's storage before retrying. Neither outcome triggers an
@@ -230,13 +230,13 @@ included. Every event uses `POST /api/sessions/events`.
 
 | Event | Envelope |
 | --- | --- |
-| `register` | `{kind,sessionId,data:{agentType,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
+| `register` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
 | `launch_identity`, `launch_ready`, `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
-| `heartbeat`, `state`, `unregister` | `{kind,chatId,data?}` |
+| `heartbeat`, `state`, `unregister` | `{kind,agentId,data?}` |
 
 Only register and launch observations are unauthenticated bootstrap events. Other events carry
-`x-herdr-chat-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
-offline retained Chat. An invalid token ends local reporting without attempting to register.
+`x-herdr-agent-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
+offline retained Agent. An invalid token ends local reporting without attempting to register.
 
 Pi and OMP report the current native session name in `register.data.sessionName`. A string gives
 its name, `null` clears it, and an omitted field leaves the panel's name unchanged when the host
@@ -262,7 +262,7 @@ concatenated as raw bytes. Key: the 32 bytes of SHA-256 over UTF-8 of the curren
 `connect-bot/result/v1` followed by the **request** nonce bytes. Neither a stale listener nor a
 plain HTTP success can authenticate the result. A new admission requires a fresh token.
 
-- Request: `{chatId:string,agentType:"pi"|"omp",sessionId:string,input,mode?:"followUp"|"steer"}`.
+- Request: `{agentId:string,harness:"pi"|"omp",sessionId:string,input,mode?:"followUp"|"steer"}`.
   All three identities must match. Supply a literal string or a Skill object
   `{name:string,args:string,instructions:string}`. Use empty strings for absent arguments or
   instructions. The default is `followUp`; Skill steering is refused, never approximated.
@@ -273,7 +273,7 @@ plain HTTP success can authenticate the result. A new admission requires a fresh
 Interoperability example (test token `fixture-only`, fixed test nonces only; hex shows all wire bytes):
 
 ```text
-{"chatId":"c","agentType":"pi","sessionId":"s","input":"hello"}
+{"agentId":"c","harness":"pi","sessionId":"s","input":"hello"}
 000102030405060708090a0bae67f89bbd06cc305efb44f0808ca584206e5caab6161160cc0e36348772889cb38e3ead5f52aa641175735e1d5aab3f064e45148b9745aefb0b0fa4a48332ccb4beac8e5b9604f495bac5a25106bb
 {"status":"submitted"}
 0c0d0e0f1011121314151617f34d07c941eb6ad3cd034926372ced957d1f0f371e62c29be9c2cbd1f2a97092b9790069c217
@@ -404,7 +404,7 @@ automatic entrypoint again in a fresh process. The terminal shows
 `无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态`, no marker and no enabled notice. Type a prompt: the
 input is refused without reaching the model. Restart the panel, then run `/connect-bot`; the marker
 and connected notice appear. Submit a new prompt and verify only that prompt runs. Alternatively,
-use `/connect-bot off` to continue ordinary conversation without Chat authority.
+use `/connect-bot off` to continue ordinary conversation without Agent authority.
 
 Until the user confirms these rendered observations, the visual part of P18/P19 stays
 **unverified**; the automated results prove the protocol, State latch and order, not how the

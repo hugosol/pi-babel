@@ -90,7 +90,7 @@ _Avoid_: native agent run, turn (one model-response cycle), per-message interact
 
 **Fork source（分叉来源）**:
 The direct source session whose history a session was forked from. It is distinct from an agent's spawning parent and from the session a binding previously served; an unknown source is not proof of no source.
-_Avoid_: parent agent, previous session, shared Chat identity
+_Avoid_: parent agent, previous session, shared Agent identity
 
 **Session transfer（会话切换）**:
 A binding leaving one native session and entering another without renaming either identity or reassigning previously admitted work. The session entered need not have been forked from the session left.

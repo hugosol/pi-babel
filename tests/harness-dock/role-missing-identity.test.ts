@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { promptDock } from "../workflow-chat/support/prompt-dock";
-import { nativeIdentity, roleCall } from "../workflow-chat/support/role-tools";
+import { promptDock } from "../workflow-agent/support/prompt-dock";
+import { nativeIdentity, roleCall } from "../workflow-agent/support/role-tools";
 
 // Fault only OMP's tool context. The ordinary native Session observation still has a real ID.
 test("P6 node refuses missing native tool identity without guessing name, Owner or cwd", async () => {

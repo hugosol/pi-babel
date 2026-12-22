@@ -1,6 +1,6 @@
 # Rust Suite for OMP
 
-在 herdr-bot 的 OMP Task 中选择 **Rust**。让 `core.chat.toolkit` 指向已准备好依赖的 pi-pidgin 根目录。无需安装 pstack 或 Claude Code。仅启动不会调用 Skill 或提出问题。
+在 herdr-bot 的 OMP Task 中选择 **Rust**。让 `core.agent.toolkit` 指向已准备好依赖的 pi-pidgin 根目录。无需安装 pstack 或 Claude Code。仅启动不会调用 Skill 或提出问题。
 
 独立启动时，在项目目录把以下参数交给已安装的 `omp`，将 `<suite>` 换成本目录的绝对路径。如果项目技能源还不存在，省略最后一项。
 

@@ -177,12 +177,12 @@ describe("an armed session beats on its one managed interval with the state it h
 
 		// One beat: the protocol's route, a fixed envelope, and the state this idle session holds.
 		expect(requests.slice(1).map(envelopeOf)).toEqual([
-			{ chatId: "test-chat", kind: "state", data: { value: "idle", roundSequence: 0 } },
-			{ chatId: "test-chat", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "test-agent", kind: "state", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "test-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
 		]);
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
-		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-herdr-chat-id": "test-chat", authorization: "Bearer test-token" });
+		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-herdr-agent-id": "test-agent", authorization: "Bearer test-token" });
 		expect(requests[2]?.init.proxy).toBe(false);
 		// A queued push declares the extension's own configured budget — never the register's, and
 		// never an endless one. How long that wait really is, against a panel that answers late, is

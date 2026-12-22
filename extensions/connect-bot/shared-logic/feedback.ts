@@ -19,10 +19,10 @@ export type RegistrationFailure =
 const REGISTRATION_REJECTIONS: Readonly<Record<string, string>> = {
 	forbidden: "登记仅接受本机来源，请检查连接地址与转发配置",
 	"invalid-native-session": "原生会话信息无效，请核对扩展与后端版本",
-	"invalid-chat-credentials": "登记携带了无效接入凭据",
+	"invalid-agent-credentials": "登记携带了无效接入凭据",
 	"launch-mismatch": "启动目标与原生会话不匹配",
-	"chat-role-conflict": "Chat 业务角色与本次发起冲突",
-	"chat-role-unverified": "后端无法核实 Chat 业务角色，请检查后端日志",
+	"agent-role-conflict": "Agent 业务角色与本次发起冲突",
+	"agent-role-unverified": "后端无法核实 Agent 业务角色，请检查后端日志",
 	"entropy-unavailable": "后端无法签发接入凭据，请检查后端日志",
 };
 
@@ -78,10 +78,10 @@ export function selectFeedback(input: FeedbackInput): ExtensionFeedback | undefi
 			return { level: "error", message: "原生会话记录保存失败，未接入 herdr-bot；请检查面板存储后重试" };
 
 		case "ungrouped":
-			return { level: "warning", message: "原生会话记录已保留，但未确定 Chat 分组；可重新运行 /connect-bot 重试" };
+			return { level: "warning", message: "原生会话记录已保留，但未确定 Agent 分组；可重新运行 /connect-bot 重试" };
 
 		case "occupied":
-			return { level: "error", message: "当前 Chat 已由另一业务会话占用，未接入 herdr-bot" };
+			return { level: "error", message: "当前 Agent 已由另一业务会话占用，未接入 herdr-bot" };
 
 		case "session-occupied":
 			return { level: "error", message: "当前原生会话已被占用，未接入 herdr-bot" };

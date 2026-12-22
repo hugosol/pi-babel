@@ -130,7 +130,7 @@ export function startResponseTimingAdapter(options: ResponseTimingAdapterOptions
 				headers: {
 					"content-type": "application/json",
 					...(request.headers.has("authorization") ? { authorization: request.headers.get("authorization")! } : {}),
-					...(request.headers.has("x-herdr-chat-id") ? { "x-herdr-chat-id": request.headers.get("x-herdr-chat-id")! } : {}),
+					...(request.headers.has("x-herdr-agent-id") ? { "x-herdr-agent-id": request.headers.get("x-herdr-agent-id")! } : {}),
 				},
 				body,
 			});

@@ -1,5 +1,5 @@
 import type { OmpExtensionApi, OmpSessionContext } from "../../../../adapters/omp";
-import node from "../../../../entrypoints/omp-auto/node-chat";
+import node from "../../../../entrypoints/omp-auto/node-agent";
 
 interface NativeTool {
 	readonly name: string;

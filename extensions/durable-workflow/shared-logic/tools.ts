@@ -1,8 +1,8 @@
 import type { ToolExecutionDelivery, ToolExecutionResult, ToolParameterSchema } from "../../../framework/interface/tool";
 import { only, record, refuse, text, WorkflowRefusal } from "./model";
 import type { OutputBinding } from "./model";
-import { chiefArgumentErrors, isChiefDefinitionsArguments, isChiefDelegateArguments, isChiefReadReportArguments } from "../../workflow-chat/common/chief-tool-contract";
-import type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../workflow-chat/common/chief-tool-contract";
+import { chiefArgumentErrors, isChiefDefinitionsArguments, isChiefDelegateArguments, isChiefReadReportArguments } from "../../workflow-agent/common/chief-tool-contract";
+import type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../workflow-agent/common/chief-tool-contract";
 
 export type RunArguments = { action: "status" }
 	| { action: "dispatch"; nodeId: string }

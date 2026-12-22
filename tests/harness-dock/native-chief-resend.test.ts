@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { roleContractDock, type RoleContractDock } from "../workflow-chat/support/role-contract-dock";
-import { headlessTool } from "../workflow-chat/support/headless-tool";
+import { roleContractDock, type RoleContractDock } from "../workflow-agent/support/role-contract-dock";
+import { headlessTool } from "../workflow-agent/support/headless-tool";
 
 const report = { id: "immutable/resend-18", from: "persisted-sender-18", delegationId: "actual-delegation-18", at: 1700000000000,
 	body: { background: "Create reusable invoice capability", execution: "Create Task Bot", result: "blocked", summary: "Template saved; publication denied", deliverables: ["template.md"], pendingDecisions: ["Approve publication access?"] } };
@@ -52,7 +52,7 @@ for (const host of ["omp", "pi"] as const) {
 			const state = await dock.state();
 			const data = state.data;
 			if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Actual native sender Session unavailable");
-			const chatId = `fixture-chat-${data.sessionId}`;
+			const agentId = `fixture-agent-${data.sessionId}`;
 			for (let attempt = 0; attempt < 2; attempt++) {
 				pending = dock.call({ id: report.id });
 				const dialog = await dock.confirmation();
@@ -62,8 +62,8 @@ for (const host of ["omp", "pi"] as const) {
 				expect(dock.lastResult()).toMatchObject({ details: { body: { saved: true, report, received: true, notification: { status: "not-attempted" } } } });
 			}
 			expect(calls).toEqual(Array.from({ length: 2 }, () => [
-				{ method: "GET", path: "/api/agent/chief/reports/immutable%2Fresend-18" },
-				{ method: "POST", path: "/api/chief/reports/immutable%2Fresend-18/resend", body: { chatId } },
+				{ method: "GET", path: "/api/tools/chief/reports/immutable%2Fresend-18" },
+				{ method: "POST", path: "/api/chief/reports/immutable%2Fresend-18/resend", body: { agentId } },
 			]).flat());
 		} catch (error) { console.error(`${host} native resend failure before cleanup`, error); throw error; }
 		finally { try { if (pending) { await dock?.cancel(); await pending; } } finally { try { await dock?.close(); } finally { peer.stop(true); } } }

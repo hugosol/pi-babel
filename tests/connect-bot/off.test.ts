@@ -171,10 +171,10 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		// the extension's own configured best-effort budget.
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
-		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-herdr-chat-id": "test-chat", authorization: "Bearer test-token" });
+		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-herdr-agent-id": "test-agent", authorization: "Bearer test-token" });
 		expect(requests[2]?.init.proxy).toBe(false);
 		expect(requests[2]?.init.timeoutMs).toBe(connectBotConfig().requestTimeoutMs);
-		expect(requests[2]?.init.body).toBe(JSON.stringify({ chatId: "test-chat", kind: "unregister" }));
+		expect(requests[2]?.init.body).toBe(JSON.stringify({ agentId: "test-agent", kind: "unregister" }));
 
 		releaseUnregister();
 		await announced;
@@ -185,7 +185,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 	const replies = [
 		{ status: 200, body: { outcome: "accepted" }, message: DISCONNECTED, level: "info" },
 		{ status: 200, body: {}, message: UNREACHABLE, level: "error" },
-		{ status: 401, body: { code: "invalid-chat-credentials" }, message: UNREACHABLE, level: "error" },
+		{ status: 401, body: { code: "invalid-agent-credentials" }, message: UNREACHABLE, level: "error" },
 	];
 
 	for (const [index, { status, body, message, level }] of replies.entries()) {

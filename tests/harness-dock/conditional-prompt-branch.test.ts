@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { providerMessages } from "../workflow-chat/support/prompt-dock";
+import { providerMessages } from "../workflow-agent/support/prompt-dock";
 import { DEFAULT_CAPTURE_REPLY_TEXT, startCaptureServer } from "./capture-server";
 import { first } from "./fixtures/conditional-prompt-branch/first";
 import { repeat } from "./fixtures/conditional-prompt-branch/repeat";

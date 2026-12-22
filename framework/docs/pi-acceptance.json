@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "scopes": {
-    "workflow-chat": {
+    "workflow-agent": {
       "schemaVersion": 1,
       "harness": "pi",
-      "scope": "workflow-chat",
-      "startedAt": "2026-12-17T18:10:52.027Z",
+      "scope": "workflow-agent",
+      "startedAt": "2026-12-22T09:11:57.902Z",
       "cli": {
         "command": [
           "node",
@@ -16,22 +16,437 @@
       },
       "source": {
         "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
-        "head": "0a474dff10e91b060145f359693f76a46ba9a284",
+        "head": "4bbcb04a917e2765702bca26863872cf90f64e04",
         "status": [
+          " M DOCS-MAP.md",
+          " M GLOSSARY-MAP.md",
+          " M README.md",
           " M docs/agents/testing.md",
-          " M scripts/omp-dock-tests.ts",
+          " M entrypoints/omp-auto/chief-report.ts",
+          " D entrypoints/omp-auto/node-chat.ts",
+          " M entrypoints/pi-auto/chief-report.ts",
+          " D entrypoints/pi-auto/node-chat.ts",
+          " M entrypoints/startup/auto.yaml",
+          " D extensions/chat-connection.ts",
+          " M extensions/connect-bot/GLOSSARY.md",
+          " M extensions/connect-bot/README.md",
+          " M extensions/connect-bot/harnesses/omp-assembly.ts",
+          " M extensions/connect-bot/harnesses/pi-assembly.ts",
+          " M extensions/connect-bot/shared-logic/feedback.ts",
+          " M extensions/connect-bot/shared-logic/panel/client.ts",
+          " M extensions/connect-bot/shared-logic/panel/failure-budget.ts",
+          " M extensions/connect-bot/shared-logic/panel/heartbeat.ts",
+          " M extensions/connect-bot/shared-logic/panel/input.ts",
+          " M extensions/connect-bot/shared-logic/panel/launch-reports.ts",
+          " M extensions/connect-bot/shared-logic/panel/outbox.ts",
+          " M extensions/connect-bot/shared-logic/panel/registration.ts",
+          " D extensions/connect-bot/shared-logic/session/agent-state.ts",
+          " M extensions/connect-bot/shared-logic/session/session.ts",
+          " M extensions/connect-bot/shared-logic/session/state-machine.ts",
+          " M extensions/durable-workflow/GLOSSARY.md",
+          " M extensions/durable-workflow/README.md",
+          " M extensions/durable-workflow/harnesses/native.ts",
+          " M extensions/durable-workflow/shared-logic/chief.ts",
+          " M extensions/durable-workflow/shared-logic/manager.ts",
+          " M extensions/durable-workflow/shared-logic/model.ts",
+          " M extensions/durable-workflow/shared-logic/tools.ts",
+          " D extensions/workflow-chat/GLOSSARY.md",
+          " D extensions/workflow-chat/OPERATIONS.md",
+          " D extensions/workflow-chat/README.md",
+          " D extensions/workflow-chat/chief-report/definition.ts",
+          " D extensions/workflow-chat/chief-report/harnesses/omp.ts",
+          " D extensions/workflow-chat/chief-report/harnesses/pi-auto.ts",
+          " D extensions/workflow-chat/chief-report/shared-logic/implementation.ts",
+          " D extensions/workflow-chat/chief-report/shared-logic/prompts/index.ts",
+          " D extensions/workflow-chat/chief-report/shared-logic/prompts/init.md",
+          " D extensions/workflow-chat/common/chief-report.ts",
+          " D extensions/workflow-chat/common/chief-tool-contract.ts",
+          " D extensions/workflow-chat/common/config.ts",
+          " D extensions/workflow-chat/common/report-result.ts",
+          " D extensions/workflow-chat/common/requests.ts",
+          " D extensions/workflow-chat/common/role-readiness.ts",
+          " D extensions/workflow-chat/common/tool-result.ts",
+          " D extensions/workflow-chat/config.yaml",
+          " D extensions/workflow-chat/node-chat/definition.ts",
+          " D extensions/workflow-chat/node-chat/harnesses/omp.ts",
+          " D extensions/workflow-chat/node-chat/harnesses/pi-auto.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/implementation.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/prompts/index.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/prompts/init.md",
+          " D extensions/workflow-chat/node-chat/shared-logic/report.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/tools/index.ts",
+          " M framework/GLOSSARY.md",
+          " M framework/behaviors/input-readiness.ts",
+          " M framework/docs/framework-capabilities.md",
+          " M framework/docs/harness-support.md",
+          " M framework/docs/integration-check.md",
+          " M framework/interface/session/README.md",
+          " M rust-suite/README.md",
+          " M scripts/integrations/check.ts",
+          " M scripts/node-approval-concurrent.ts",
+          " M scripts/node-approval-identity-fault.ts",
+          " M tests/connect-bot/arm.test.ts",
+          " M tests/connect-bot/budget-regression.test.ts",
+          " D tests/connect-bot/chat-identity.test.ts",
+          " M tests/connect-bot/failure-budget.test.ts",
+          " M tests/connect-bot/feedback.test.ts",
+          " M tests/connect-bot/guards.test.ts",
+          " M tests/connect-bot/harness-exit-budget.test.ts",
+          " M tests/connect-bot/heartbeat.test.ts",
           " M tests/connect-bot/history-interop.test.ts",
+          " M tests/connect-bot/loopback-receiver.test.ts",
+          " M tests/connect-bot/off.test.ts",
+          " M tests/connect-bot/outbox.test.ts",
+          " M tests/connect-bot/panel-registration-lifecycle.test.ts",
+          " M tests/connect-bot/registration-lifecycle.test.ts",
+          " M tests/connect-bot/request-timeout.test.ts",
+          " M tests/connect-bot/session-switch.test.ts",
+          " M tests/connect-bot/startup-lifecycle.test.ts",
+          " M tests/connect-bot/startup-modes.test.ts",
+          " M tests/connect-bot/state-machine.test.ts",
           " M tests/connect-bot/support/herdr-bot.ts",
-          " M tests/harness-dock/env.ts",
+          " M tests/connect-bot/support/panel-protocol.ts",
+          " M tests/connect-bot/support/response-timing-adapter.ts",
+          " M tests/framework/import-boundary.test.ts",
+          " M tests/framework/input-compaction.test.ts",
+          " M tests/framework/user-input.test.ts",
+          " M tests/harness-dock/chief-report-backend-faults.test.ts",
+          " M tests/harness-dock/conditional-prompt-branch.test.ts",
+          " M tests/harness-dock/conditional-prompt-input.test.ts",
+          " M tests/harness-dock/connect-bot-lifecycle.test.ts",
+          " M tests/harness-dock/connect-bot-startup.test.ts",
+          " M tests/harness-dock/consumer-regression.test.ts",
+          " M tests/harness-dock/fixtures/workflow-missing-identity/entrypoint.ts",
+          " M tests/harness-dock/loopback-receiver.test.ts",
+          " M tests/harness-dock/native-chief-report.test.ts",
+          " M tests/harness-dock/native-chief-resend.test.ts",
+          " M tests/harness-dock/native-node-report.test.ts",
+          " M tests/harness-dock/role-config-failures.test.ts",
+          " M tests/harness-dock/role-missing-identity.test.ts",
+          " M tests/harness-dock/role-prompts.test.ts",
+          " M tests/harness-dock/role-session-isolation.test.ts",
+          " M tests/harness-dock/role-stable-config.test.ts",
+          " M tests/harness-dock/rust-project.test.ts",
           " M tests/harness-dock/rust-suite.test.ts",
-          " M tests/harness-dock/rust-terminal.test.ts",
+          " M tests/harness-dock/session-ready.test.ts",
+          " M tests/harness-dock/startup-modes-loading.test.ts",
+          " M tests/harness-dock/structured-skill.test.ts",
           " M tests/harness-dock/support/rust-dock.ts",
+          " M tests/harness-dock/workflow-commands.test.ts",
+          " M tests/integrations/cli.test.ts",
+          " M tests/integrations/dual-definition-cli.test.ts",
           " M tests/pi-suite/pi-acceptance.test.ts",
-          " M tests/workflow-chat/support/backend.ts"
+          " D tests/workflow-chat/chief-report-recovery.test.ts",
+          " D tests/workflow-chat/free-report.test.ts",
+          " D tests/workflow-chat/input-readiness.test.ts",
+          " D tests/workflow-chat/native-collect-crash.test.ts",
+          " D tests/workflow-chat/native-workflow.test.ts",
+          " D tests/workflow-chat/node-approval.test.ts",
+          " D tests/workflow-chat/node-report.test.ts",
+          " D tests/workflow-chat/node-shared-logic.test.ts",
+          " D tests/workflow-chat/pi-native.test.ts",
+          " D tests/workflow-chat/report-body.test.ts",
+          " D tests/workflow-chat/report-diagnostic-failure.test.ts",
+          " D tests/workflow-chat/report-notification-failure.test.ts",
+          " D tests/workflow-chat/report-parameters.test.ts",
+          " D tests/workflow-chat/report-save-failure.test.ts",
+          " D tests/workflow-chat/support/backend.ts",
+          " D tests/workflow-chat/support/business-roles.ts",
+          " D tests/workflow-chat/support/collect-crash-worker.ts",
+          " D tests/workflow-chat/support/connect-native.ts",
+          " D tests/workflow-chat/support/effects-transport.ts",
+          " D tests/workflow-chat/support/headless-tool.ts",
+          " D tests/workflow-chat/support/native-chat-fixture.ts",
+          " D tests/workflow-chat/support/node-dock.ts",
+          " D tests/workflow-chat/support/prompt-dock.ts",
+          " D tests/workflow-chat/support/refusing-chief.mjs",
+          " D tests/workflow-chat/support/role-contract-dock.ts",
+          " D tests/workflow-chat/support/role-tools.ts",
+          "?? entrypoints/omp-auto/node-agent.ts",
+          "?? entrypoints/pi-auto/node-agent.ts",
+          "?? extensions/agent-connection.ts",
+          "?? extensions/connect-bot/shared-logic/session/session-state.ts",
+          "?? extensions/workflow-agent/GLOSSARY.md",
+          "?? extensions/workflow-agent/OPERATIONS.md",
+          "?? extensions/workflow-agent/README.md",
+          "?? extensions/workflow-agent/chief-report/definition.ts",
+          "?? extensions/workflow-agent/chief-report/harnesses/omp.ts",
+          "?? extensions/workflow-agent/chief-report/harnesses/pi-auto.ts",
+          "?? extensions/workflow-agent/chief-report/shared-logic/implementation.ts",
+          "?? extensions/workflow-agent/chief-report/shared-logic/prompts/index.ts",
+          "?? extensions/workflow-agent/chief-report/shared-logic/prompts/init.md",
+          "?? extensions/workflow-agent/common/chief-report.ts",
+          "?? extensions/workflow-agent/common/chief-tool-contract.ts",
+          "?? extensions/workflow-agent/common/config.ts",
+          "?? extensions/workflow-agent/common/report-result.ts",
+          "?? extensions/workflow-agent/common/requests.ts",
+          "?? extensions/workflow-agent/common/role-readiness.ts",
+          "?? extensions/workflow-agent/common/tool-result.ts",
+          "?? extensions/workflow-agent/config.yaml",
+          "?? extensions/workflow-agent/node-agent/definition.ts",
+          "?? extensions/workflow-agent/node-agent/harnesses/omp.ts",
+          "?? extensions/workflow-agent/node-agent/harnesses/pi-auto.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/implementation.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/prompts/index.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/prompts/init.md",
+          "?? extensions/workflow-agent/node-agent/shared-logic/report.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/tools/index.ts",
+          "?? tests/connect-bot/agent-identity.test.ts",
+          "?? tests/workflow-agent/chief-report-recovery.test.ts",
+          "?? tests/workflow-agent/free-report.test.ts",
+          "?? tests/workflow-agent/input-readiness.test.ts",
+          "?? tests/workflow-agent/native-collect-crash.test.ts",
+          "?? tests/workflow-agent/native-workflow.test.ts",
+          "?? tests/workflow-agent/node-approval.test.ts",
+          "?? tests/workflow-agent/node-report.test.ts",
+          "?? tests/workflow-agent/node-shared-logic.test.ts",
+          "?? tests/workflow-agent/pi-native.test.ts",
+          "?? tests/workflow-agent/report-body.test.ts",
+          "?? tests/workflow-agent/report-diagnostic-failure.test.ts",
+          "?? tests/workflow-agent/report-notification-failure.test.ts",
+          "?? tests/workflow-agent/report-parameters.test.ts",
+          "?? tests/workflow-agent/report-save-failure.test.ts",
+          "?? tests/workflow-agent/support/backend.ts",
+          "?? tests/workflow-agent/support/business-roles.ts",
+          "?? tests/workflow-agent/support/collect-crash-worker.ts",
+          "?? tests/workflow-agent/support/connect-native.ts",
+          "?? tests/workflow-agent/support/effects-transport.ts",
+          "?? tests/workflow-agent/support/headless-tool.ts",
+          "?? tests/workflow-agent/support/native-agent-fixture.ts",
+          "?? tests/workflow-agent/support/node-dock.ts",
+          "?? tests/workflow-agent/support/prompt-dock.ts",
+          "?? tests/workflow-agent/support/refusing-chief.mjs",
+          "?? tests/workflow-agent/support/role-contract-dock.ts",
+          "?? tests/workflow-agent/support/role-tools.ts"
         ],
-        "diffSha256": "d04a1aaac377f4c13b54d78c98f386491e09062fa42fb8a3acbe20aee234797f",
-        "untrackedFiles": [],
-        "sha256": "067ff45c76d90e42b412e7cab4fe939f1b8c0ff54325a7e8d2d1329d0e22be5f"
+        "diffSha256": "9c7523f58e5778f9fd04067438efdc2fb05171fec74e57970acf87b08a65fcbb",
+        "untrackedFiles": [
+          {
+            "path": "entrypoints/omp-auto/node-agent.ts",
+            "sha256": "ace108cef98ab78ccfe2308eb18ae79e08dfb669dfe2e8b9754a34dcc2fdb3c3"
+          },
+          {
+            "path": "entrypoints/pi-auto/node-agent.ts",
+            "sha256": "7f5a8411c0eb5957e9e315628405cfc5a1add9997f499c3796fdff667652642d"
+          },
+          {
+            "path": "extensions/agent-connection.ts",
+            "sha256": "9ebf04cd715f7bbdecacb6e2c0f7881792b49c764de3afa26745999f22750f85"
+          },
+          {
+            "path": "extensions/connect-bot/shared-logic/session/session-state.ts",
+            "sha256": "8128b20c7c1409c03cff108d0c7cf691ececc546a70a2c3a4ff8554cdd80ac43"
+          },
+          {
+            "path": "extensions/workflow-agent/GLOSSARY.md",
+            "sha256": "fa08296de67095413f5990cc908a510ca9a707f9c138d30ab3a78a0c082e01dd"
+          },
+          {
+            "path": "extensions/workflow-agent/OPERATIONS.md",
+            "sha256": "22777719a0815abbb4ea5efbf6fa2f0ea8458ec9826b0f5b78c9c69fc0ea9798"
+          },
+          {
+            "path": "extensions/workflow-agent/README.md",
+            "sha256": "453794981264f581e942e8cd612cebffff82eeae0a5e3fe276802e19f04ae8b5"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/definition.ts",
+            "sha256": "a1059376f8fbb6d284d9df35249a1ce63af2e7de25ee86920d9949012a893d63"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/harnesses/omp.ts",
+            "sha256": "9bd52bd0a6d86b1a913cb1c999697126e39b0c90a94d6ecc061fddd8dc6d7686"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/harnesses/pi-auto.ts",
+            "sha256": "a365c55220f6e269bb97cf1600732832af06ab9f4cdeab28d09cac4774a56345"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/shared-logic/implementation.ts",
+            "sha256": "e0bcbed63bad1fd6c7c770d4187f2bf0db2936046d760e1808c66e63f13ed5c7"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/shared-logic/prompts/index.ts",
+            "sha256": "5959751a71bda9f98e9515a0bf2d8bfbc3fbec21738fb936b2bc39bc39c80c47"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/shared-logic/prompts/init.md",
+            "sha256": "7222432340cfd3f5419796c7e9b31c80ce596cfd6e7be531a239a6350e1512c6"
+          },
+          {
+            "path": "extensions/workflow-agent/common/chief-report.ts",
+            "sha256": "d889bf5573df73620db465936876b834f0cef886c1c24d2e20e5edf0d5c523ad"
+          },
+          {
+            "path": "extensions/workflow-agent/common/chief-tool-contract.ts",
+            "sha256": "4e86d693a44f269a0e047f5c130308a7a7e0e8c2680c40d56550dfdd7b801b98"
+          },
+          {
+            "path": "extensions/workflow-agent/common/config.ts",
+            "sha256": "58369cfb429fcd53aeed104d8041fd5848df1d46e51eab27a30aa1cc9232ca6b"
+          },
+          {
+            "path": "extensions/workflow-agent/common/report-result.ts",
+            "sha256": "abc74f7135346b7bdfb48bff8b19425bc0f1bcfc4a66d936c5d3cdbc028432f0"
+          },
+          {
+            "path": "extensions/workflow-agent/common/requests.ts",
+            "sha256": "abda712dfdf276042275cf5fee2ef3db7cf12418566c5dddb6573ef42c486188"
+          },
+          {
+            "path": "extensions/workflow-agent/common/role-readiness.ts",
+            "sha256": "e97f7d6c7100a3823125723012df44444c65ef67d0a11a8c71a1e6aa8011f363"
+          },
+          {
+            "path": "extensions/workflow-agent/common/tool-result.ts",
+            "sha256": "7049e1be9dc41e5561d4d186427a436fac4ed8382fa134940ac4372e44b9829d"
+          },
+          {
+            "path": "extensions/workflow-agent/config.yaml",
+            "sha256": "e8bb4f07a0215cacc9e1c8580a04aed27e449b733967bd7e7501e91af590dbb8"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/definition.ts",
+            "sha256": "ec72ce60e86f759e6d8a4e71f6a18c5e053987275e1776ca20676766a29623fc"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/harnesses/omp.ts",
+            "sha256": "bbc6ac0518cd0d36647abee2485d58fb4b2a5ac5bc9a05f3498a96fb9b4db362"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/harnesses/pi-auto.ts",
+            "sha256": "93ddccaeff71240768254036ec3655b626031940d46f387ec48f27a3bca122b1"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/implementation.ts",
+            "sha256": "ef5999ade675c01540c63cf8950057e3fbd6346576d45db6a80f5dad6cd1f14c"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/prompts/index.ts",
+            "sha256": "9568a8f6e0f29b4354976db84a13b00d20fd88a35f6ef70731c368fa93f51834"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/prompts/init.md",
+            "sha256": "5d74f2156ac4566938e7a5584aad0459b62fe2c188fcc7f46023f819c9062bf7"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/report.ts",
+            "sha256": "1d07d8bc0a8ac880153d2e330e88d974a62cb957d128c362e8c570c298dfc815"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/tools/index.ts",
+            "sha256": "8778d4c321d3f6ea52e280aacc2d5ac0c4c3265c4e4c76bdacbac53daa2b160f"
+          },
+          {
+            "path": "tests/connect-bot/agent-identity.test.ts",
+            "sha256": "7762feb9998374c83a7e197b560b3ea601eee7b29f4a3f6c4c09f9120052cddf"
+          },
+          {
+            "path": "tests/workflow-agent/chief-report-recovery.test.ts",
+            "sha256": "223711f5ef4ef0aacafde421f66153b7caf4cd1e3cc0b27d1ab4611871f52b47"
+          },
+          {
+            "path": "tests/workflow-agent/free-report.test.ts",
+            "sha256": "6137532e1966e33d55d93f3eabb422461419c43a3124516de7ffdbd4c07a0749"
+          },
+          {
+            "path": "tests/workflow-agent/input-readiness.test.ts",
+            "sha256": "ae5928b4530b588060ec8bd98827a7f4c6eaa74a1da37cd370e2f08048bd38f9"
+          },
+          {
+            "path": "tests/workflow-agent/native-collect-crash.test.ts",
+            "sha256": "ad8dd0dd873c3f0041488e2e5b11de89c4e0b054a304aeb9c31942d533d8fe99"
+          },
+          {
+            "path": "tests/workflow-agent/native-workflow.test.ts",
+            "sha256": "9de25f1b026ae1dfcb8c5e8450c4c03cb5c342bc13e7bdc399a8f6c141987955"
+          },
+          {
+            "path": "tests/workflow-agent/node-approval.test.ts",
+            "sha256": "e6a141f5cdfdb2ca2ab89b0e4625832c934656c53b2a29c7519b29159b889098"
+          },
+          {
+            "path": "tests/workflow-agent/node-report.test.ts",
+            "sha256": "03705f3020cc495f1acb2f171cf2fab9c5d61de34bc684c37d784b0c3cd70b96"
+          },
+          {
+            "path": "tests/workflow-agent/node-shared-logic.test.ts",
+            "sha256": "4d30c6251538c1f6cb31a37e01366faa4575aaea92544b3bc8b949385e42d655"
+          },
+          {
+            "path": "tests/workflow-agent/pi-native.test.ts",
+            "sha256": "24f4118301f2df9a5c6f0583dbbc78909a4426e9fc647e42cd9b938ef91f3a28"
+          },
+          {
+            "path": "tests/workflow-agent/report-body.test.ts",
+            "sha256": "d188d656f71a7abc05db648724d53ffb07dac4af0055c9fb348ce5e7d3360164"
+          },
+          {
+            "path": "tests/workflow-agent/report-diagnostic-failure.test.ts",
+            "sha256": "c58136c455a2f81facc45bca99cf5c8e90f09bdceb98ae5cd4a99ea5537af8f2"
+          },
+          {
+            "path": "tests/workflow-agent/report-notification-failure.test.ts",
+            "sha256": "036ad06861572640beaf63c2afdf3d202a3bab3b052d917d3a658fec6e486c46"
+          },
+          {
+            "path": "tests/workflow-agent/report-parameters.test.ts",
+            "sha256": "f34f624657c1254c525c10d90a3f1630ec2922b396cfa04fe0f887303e5cd9a5"
+          },
+          {
+            "path": "tests/workflow-agent/report-save-failure.test.ts",
+            "sha256": "f1d3af70c93ab3de7e2811f060427eaf94d098f43f3e1dbdd9a9d361bdcf4216"
+          },
+          {
+            "path": "tests/workflow-agent/support/backend.ts",
+            "sha256": "cd5cd0b70d6a97c7ce1c4564089561efe5f18e17fd2ecac03a38f2d763e4a29b"
+          },
+          {
+            "path": "tests/workflow-agent/support/business-roles.ts",
+            "sha256": "5ffde87b343f4af7641fa46b35505874cf7ea2adc6452b482620e291046c075a"
+          },
+          {
+            "path": "tests/workflow-agent/support/collect-crash-worker.ts",
+            "sha256": "5f955ec0c3e6285ad20e9380ca457a5118a29cfce5c8ed8f1e9b53e481de7484"
+          },
+          {
+            "path": "tests/workflow-agent/support/connect-native.ts",
+            "sha256": "bdff2121533e48c027efbdb701d1a14b2754dfc3c6daae9b30c8641756e01164"
+          },
+          {
+            "path": "tests/workflow-agent/support/effects-transport.ts",
+            "sha256": "c2dac9193f46083ab81a3b4c331ab4ca165c7c740d3ca1aa8ca6bb1ca650b219"
+          },
+          {
+            "path": "tests/workflow-agent/support/headless-tool.ts",
+            "sha256": "9df4cdf95b947b1ec9189ca0c57ef730eedfba7c4c9911e8d9206e388b2b3a2a"
+          },
+          {
+            "path": "tests/workflow-agent/support/native-agent-fixture.ts",
+            "sha256": "beba676a0455f40f60efa7ad17649869b9bf11157042fd768bd364df03ce75ec"
+          },
+          {
+            "path": "tests/workflow-agent/support/node-dock.ts",
+            "sha256": "534327d6fb9ca9e34631a6efb67905ac2150c0e6d788f13e19ff42e1eeafb682"
+          },
+          {
+            "path": "tests/workflow-agent/support/prompt-dock.ts",
+            "sha256": "f27bcb41859d846e7f79a0a60f8b449b14b5b02ac6b48f58cf8471521557b698"
+          },
+          {
+            "path": "tests/workflow-agent/support/refusing-chief.mjs",
+            "sha256": "076c2944cbc11417df144cdf8e8030d1bdf1560ad6a8037787b2a4487765c8f6"
+          },
+          {
+            "path": "tests/workflow-agent/support/role-contract-dock.ts",
+            "sha256": "72091f6bfdb474c736bbc97ec7f52936c90eb4eabb3476fa34e310bd75963792"
+          },
+          {
+            "path": "tests/workflow-agent/support/role-tools.ts",
+            "sha256": "4148037955d9d9eab0d0ee2e04eaaead823bf5f892590fc3c1102c78fa86ce2f"
+          }
+        ],
+        "sha256": "1696945400433fbc64ee6274a13b10c0039b896a606c20090986225445e9e98b"
       },
       "lockfiles": [
         {
@@ -66,25 +481,440 @@
         "Pi node: native tools, first Prompt identity, strict parameters and original results"
       ],
       "complete": true,
-      "finishedAt": "2026-12-17T18:10:54.071Z",
+      "finishedAt": "2026-12-22T09:12:02.962Z",
       "finishedSource": {
         "repoRoot": "E:\\Developer\\myhub\\pi-pidgin",
-        "head": "0a474dff10e91b060145f359693f76a46ba9a284",
+        "head": "4bbcb04a917e2765702bca26863872cf90f64e04",
         "status": [
+          " M DOCS-MAP.md",
+          " M GLOSSARY-MAP.md",
+          " M README.md",
           " M docs/agents/testing.md",
-          " M scripts/omp-dock-tests.ts",
+          " M entrypoints/omp-auto/chief-report.ts",
+          " D entrypoints/omp-auto/node-chat.ts",
+          " M entrypoints/pi-auto/chief-report.ts",
+          " D entrypoints/pi-auto/node-chat.ts",
+          " M entrypoints/startup/auto.yaml",
+          " D extensions/chat-connection.ts",
+          " M extensions/connect-bot/GLOSSARY.md",
+          " M extensions/connect-bot/README.md",
+          " M extensions/connect-bot/harnesses/omp-assembly.ts",
+          " M extensions/connect-bot/harnesses/pi-assembly.ts",
+          " M extensions/connect-bot/shared-logic/feedback.ts",
+          " M extensions/connect-bot/shared-logic/panel/client.ts",
+          " M extensions/connect-bot/shared-logic/panel/failure-budget.ts",
+          " M extensions/connect-bot/shared-logic/panel/heartbeat.ts",
+          " M extensions/connect-bot/shared-logic/panel/input.ts",
+          " M extensions/connect-bot/shared-logic/panel/launch-reports.ts",
+          " M extensions/connect-bot/shared-logic/panel/outbox.ts",
+          " M extensions/connect-bot/shared-logic/panel/registration.ts",
+          " D extensions/connect-bot/shared-logic/session/agent-state.ts",
+          " M extensions/connect-bot/shared-logic/session/session.ts",
+          " M extensions/connect-bot/shared-logic/session/state-machine.ts",
+          " M extensions/durable-workflow/GLOSSARY.md",
+          " M extensions/durable-workflow/README.md",
+          " M extensions/durable-workflow/harnesses/native.ts",
+          " M extensions/durable-workflow/shared-logic/chief.ts",
+          " M extensions/durable-workflow/shared-logic/manager.ts",
+          " M extensions/durable-workflow/shared-logic/model.ts",
+          " M extensions/durable-workflow/shared-logic/tools.ts",
+          " D extensions/workflow-chat/GLOSSARY.md",
+          " D extensions/workflow-chat/OPERATIONS.md",
+          " D extensions/workflow-chat/README.md",
+          " D extensions/workflow-chat/chief-report/definition.ts",
+          " D extensions/workflow-chat/chief-report/harnesses/omp.ts",
+          " D extensions/workflow-chat/chief-report/harnesses/pi-auto.ts",
+          " D extensions/workflow-chat/chief-report/shared-logic/implementation.ts",
+          " D extensions/workflow-chat/chief-report/shared-logic/prompts/index.ts",
+          " D extensions/workflow-chat/chief-report/shared-logic/prompts/init.md",
+          " D extensions/workflow-chat/common/chief-report.ts",
+          " D extensions/workflow-chat/common/chief-tool-contract.ts",
+          " D extensions/workflow-chat/common/config.ts",
+          " D extensions/workflow-chat/common/report-result.ts",
+          " D extensions/workflow-chat/common/requests.ts",
+          " D extensions/workflow-chat/common/role-readiness.ts",
+          " D extensions/workflow-chat/common/tool-result.ts",
+          " D extensions/workflow-chat/config.yaml",
+          " D extensions/workflow-chat/node-chat/definition.ts",
+          " D extensions/workflow-chat/node-chat/harnesses/omp.ts",
+          " D extensions/workflow-chat/node-chat/harnesses/pi-auto.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/implementation.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/prompts/index.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/prompts/init.md",
+          " D extensions/workflow-chat/node-chat/shared-logic/report.ts",
+          " D extensions/workflow-chat/node-chat/shared-logic/tools/index.ts",
+          " M framework/GLOSSARY.md",
+          " M framework/behaviors/input-readiness.ts",
+          " M framework/docs/framework-capabilities.md",
+          " M framework/docs/harness-support.md",
+          " M framework/docs/integration-check.md",
+          " M framework/interface/session/README.md",
+          " M rust-suite/README.md",
+          " M scripts/integrations/check.ts",
+          " M scripts/node-approval-concurrent.ts",
+          " M scripts/node-approval-identity-fault.ts",
+          " M tests/connect-bot/arm.test.ts",
+          " M tests/connect-bot/budget-regression.test.ts",
+          " D tests/connect-bot/chat-identity.test.ts",
+          " M tests/connect-bot/failure-budget.test.ts",
+          " M tests/connect-bot/feedback.test.ts",
+          " M tests/connect-bot/guards.test.ts",
+          " M tests/connect-bot/harness-exit-budget.test.ts",
+          " M tests/connect-bot/heartbeat.test.ts",
           " M tests/connect-bot/history-interop.test.ts",
+          " M tests/connect-bot/loopback-receiver.test.ts",
+          " M tests/connect-bot/off.test.ts",
+          " M tests/connect-bot/outbox.test.ts",
+          " M tests/connect-bot/panel-registration-lifecycle.test.ts",
+          " M tests/connect-bot/registration-lifecycle.test.ts",
+          " M tests/connect-bot/request-timeout.test.ts",
+          " M tests/connect-bot/session-switch.test.ts",
+          " M tests/connect-bot/startup-lifecycle.test.ts",
+          " M tests/connect-bot/startup-modes.test.ts",
+          " M tests/connect-bot/state-machine.test.ts",
           " M tests/connect-bot/support/herdr-bot.ts",
-          " M tests/harness-dock/env.ts",
+          " M tests/connect-bot/support/panel-protocol.ts",
+          " M tests/connect-bot/support/response-timing-adapter.ts",
+          " M tests/framework/import-boundary.test.ts",
+          " M tests/framework/input-compaction.test.ts",
+          " M tests/framework/user-input.test.ts",
+          " M tests/harness-dock/chief-report-backend-faults.test.ts",
+          " M tests/harness-dock/conditional-prompt-branch.test.ts",
+          " M tests/harness-dock/conditional-prompt-input.test.ts",
+          " M tests/harness-dock/connect-bot-lifecycle.test.ts",
+          " M tests/harness-dock/connect-bot-startup.test.ts",
+          " M tests/harness-dock/consumer-regression.test.ts",
+          " M tests/harness-dock/fixtures/workflow-missing-identity/entrypoint.ts",
+          " M tests/harness-dock/loopback-receiver.test.ts",
+          " M tests/harness-dock/native-chief-report.test.ts",
+          " M tests/harness-dock/native-chief-resend.test.ts",
+          " M tests/harness-dock/native-node-report.test.ts",
+          " M tests/harness-dock/role-config-failures.test.ts",
+          " M tests/harness-dock/role-missing-identity.test.ts",
+          " M tests/harness-dock/role-prompts.test.ts",
+          " M tests/harness-dock/role-session-isolation.test.ts",
+          " M tests/harness-dock/role-stable-config.test.ts",
+          " M tests/harness-dock/rust-project.test.ts",
           " M tests/harness-dock/rust-suite.test.ts",
-          " M tests/harness-dock/rust-terminal.test.ts",
+          " M tests/harness-dock/session-ready.test.ts",
+          " M tests/harness-dock/startup-modes-loading.test.ts",
+          " M tests/harness-dock/structured-skill.test.ts",
           " M tests/harness-dock/support/rust-dock.ts",
+          " M tests/harness-dock/workflow-commands.test.ts",
+          " M tests/integrations/cli.test.ts",
+          " M tests/integrations/dual-definition-cli.test.ts",
           " M tests/pi-suite/pi-acceptance.test.ts",
-          " M tests/workflow-chat/support/backend.ts"
+          " D tests/workflow-chat/chief-report-recovery.test.ts",
+          " D tests/workflow-chat/free-report.test.ts",
+          " D tests/workflow-chat/input-readiness.test.ts",
+          " D tests/workflow-chat/native-collect-crash.test.ts",
+          " D tests/workflow-chat/native-workflow.test.ts",
+          " D tests/workflow-chat/node-approval.test.ts",
+          " D tests/workflow-chat/node-report.test.ts",
+          " D tests/workflow-chat/node-shared-logic.test.ts",
+          " D tests/workflow-chat/pi-native.test.ts",
+          " D tests/workflow-chat/report-body.test.ts",
+          " D tests/workflow-chat/report-diagnostic-failure.test.ts",
+          " D tests/workflow-chat/report-notification-failure.test.ts",
+          " D tests/workflow-chat/report-parameters.test.ts",
+          " D tests/workflow-chat/report-save-failure.test.ts",
+          " D tests/workflow-chat/support/backend.ts",
+          " D tests/workflow-chat/support/business-roles.ts",
+          " D tests/workflow-chat/support/collect-crash-worker.ts",
+          " D tests/workflow-chat/support/connect-native.ts",
+          " D tests/workflow-chat/support/effects-transport.ts",
+          " D tests/workflow-chat/support/headless-tool.ts",
+          " D tests/workflow-chat/support/native-chat-fixture.ts",
+          " D tests/workflow-chat/support/node-dock.ts",
+          " D tests/workflow-chat/support/prompt-dock.ts",
+          " D tests/workflow-chat/support/refusing-chief.mjs",
+          " D tests/workflow-chat/support/role-contract-dock.ts",
+          " D tests/workflow-chat/support/role-tools.ts",
+          "?? entrypoints/omp-auto/node-agent.ts",
+          "?? entrypoints/pi-auto/node-agent.ts",
+          "?? extensions/agent-connection.ts",
+          "?? extensions/connect-bot/shared-logic/session/session-state.ts",
+          "?? extensions/workflow-agent/GLOSSARY.md",
+          "?? extensions/workflow-agent/OPERATIONS.md",
+          "?? extensions/workflow-agent/README.md",
+          "?? extensions/workflow-agent/chief-report/definition.ts",
+          "?? extensions/workflow-agent/chief-report/harnesses/omp.ts",
+          "?? extensions/workflow-agent/chief-report/harnesses/pi-auto.ts",
+          "?? extensions/workflow-agent/chief-report/shared-logic/implementation.ts",
+          "?? extensions/workflow-agent/chief-report/shared-logic/prompts/index.ts",
+          "?? extensions/workflow-agent/chief-report/shared-logic/prompts/init.md",
+          "?? extensions/workflow-agent/common/chief-report.ts",
+          "?? extensions/workflow-agent/common/chief-tool-contract.ts",
+          "?? extensions/workflow-agent/common/config.ts",
+          "?? extensions/workflow-agent/common/report-result.ts",
+          "?? extensions/workflow-agent/common/requests.ts",
+          "?? extensions/workflow-agent/common/role-readiness.ts",
+          "?? extensions/workflow-agent/common/tool-result.ts",
+          "?? extensions/workflow-agent/config.yaml",
+          "?? extensions/workflow-agent/node-agent/definition.ts",
+          "?? extensions/workflow-agent/node-agent/harnesses/omp.ts",
+          "?? extensions/workflow-agent/node-agent/harnesses/pi-auto.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/implementation.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/prompts/index.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/prompts/init.md",
+          "?? extensions/workflow-agent/node-agent/shared-logic/report.ts",
+          "?? extensions/workflow-agent/node-agent/shared-logic/tools/index.ts",
+          "?? tests/connect-bot/agent-identity.test.ts",
+          "?? tests/workflow-agent/chief-report-recovery.test.ts",
+          "?? tests/workflow-agent/free-report.test.ts",
+          "?? tests/workflow-agent/input-readiness.test.ts",
+          "?? tests/workflow-agent/native-collect-crash.test.ts",
+          "?? tests/workflow-agent/native-workflow.test.ts",
+          "?? tests/workflow-agent/node-approval.test.ts",
+          "?? tests/workflow-agent/node-report.test.ts",
+          "?? tests/workflow-agent/node-shared-logic.test.ts",
+          "?? tests/workflow-agent/pi-native.test.ts",
+          "?? tests/workflow-agent/report-body.test.ts",
+          "?? tests/workflow-agent/report-diagnostic-failure.test.ts",
+          "?? tests/workflow-agent/report-notification-failure.test.ts",
+          "?? tests/workflow-agent/report-parameters.test.ts",
+          "?? tests/workflow-agent/report-save-failure.test.ts",
+          "?? tests/workflow-agent/support/backend.ts",
+          "?? tests/workflow-agent/support/business-roles.ts",
+          "?? tests/workflow-agent/support/collect-crash-worker.ts",
+          "?? tests/workflow-agent/support/connect-native.ts",
+          "?? tests/workflow-agent/support/effects-transport.ts",
+          "?? tests/workflow-agent/support/headless-tool.ts",
+          "?? tests/workflow-agent/support/native-agent-fixture.ts",
+          "?? tests/workflow-agent/support/node-dock.ts",
+          "?? tests/workflow-agent/support/prompt-dock.ts",
+          "?? tests/workflow-agent/support/refusing-chief.mjs",
+          "?? tests/workflow-agent/support/role-contract-dock.ts",
+          "?? tests/workflow-agent/support/role-tools.ts"
         ],
-        "diffSha256": "d04a1aaac377f4c13b54d78c98f386491e09062fa42fb8a3acbe20aee234797f",
-        "untrackedFiles": [],
-        "sha256": "067ff45c76d90e42b412e7cab4fe939f1b8c0ff54325a7e8d2d1329d0e22be5f"
+        "diffSha256": "9c7523f58e5778f9fd04067438efdc2fb05171fec74e57970acf87b08a65fcbb",
+        "untrackedFiles": [
+          {
+            "path": "entrypoints/omp-auto/node-agent.ts",
+            "sha256": "ace108cef98ab78ccfe2308eb18ae79e08dfb669dfe2e8b9754a34dcc2fdb3c3"
+          },
+          {
+            "path": "entrypoints/pi-auto/node-agent.ts",
+            "sha256": "7f5a8411c0eb5957e9e315628405cfc5a1add9997f499c3796fdff667652642d"
+          },
+          {
+            "path": "extensions/agent-connection.ts",
+            "sha256": "9ebf04cd715f7bbdecacb6e2c0f7881792b49c764de3afa26745999f22750f85"
+          },
+          {
+            "path": "extensions/connect-bot/shared-logic/session/session-state.ts",
+            "sha256": "8128b20c7c1409c03cff108d0c7cf691ececc546a70a2c3a4ff8554cdd80ac43"
+          },
+          {
+            "path": "extensions/workflow-agent/GLOSSARY.md",
+            "sha256": "fa08296de67095413f5990cc908a510ca9a707f9c138d30ab3a78a0c082e01dd"
+          },
+          {
+            "path": "extensions/workflow-agent/OPERATIONS.md",
+            "sha256": "22777719a0815abbb4ea5efbf6fa2f0ea8458ec9826b0f5b78c9c69fc0ea9798"
+          },
+          {
+            "path": "extensions/workflow-agent/README.md",
+            "sha256": "453794981264f581e942e8cd612cebffff82eeae0a5e3fe276802e19f04ae8b5"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/definition.ts",
+            "sha256": "a1059376f8fbb6d284d9df35249a1ce63af2e7de25ee86920d9949012a893d63"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/harnesses/omp.ts",
+            "sha256": "9bd52bd0a6d86b1a913cb1c999697126e39b0c90a94d6ecc061fddd8dc6d7686"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/harnesses/pi-auto.ts",
+            "sha256": "a365c55220f6e269bb97cf1600732832af06ab9f4cdeab28d09cac4774a56345"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/shared-logic/implementation.ts",
+            "sha256": "e0bcbed63bad1fd6c7c770d4187f2bf0db2936046d760e1808c66e63f13ed5c7"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/shared-logic/prompts/index.ts",
+            "sha256": "5959751a71bda9f98e9515a0bf2d8bfbc3fbec21738fb936b2bc39bc39c80c47"
+          },
+          {
+            "path": "extensions/workflow-agent/chief-report/shared-logic/prompts/init.md",
+            "sha256": "7222432340cfd3f5419796c7e9b31c80ce596cfd6e7be531a239a6350e1512c6"
+          },
+          {
+            "path": "extensions/workflow-agent/common/chief-report.ts",
+            "sha256": "d889bf5573df73620db465936876b834f0cef886c1c24d2e20e5edf0d5c523ad"
+          },
+          {
+            "path": "extensions/workflow-agent/common/chief-tool-contract.ts",
+            "sha256": "4e86d693a44f269a0e047f5c130308a7a7e0e8c2680c40d56550dfdd7b801b98"
+          },
+          {
+            "path": "extensions/workflow-agent/common/config.ts",
+            "sha256": "58369cfb429fcd53aeed104d8041fd5848df1d46e51eab27a30aa1cc9232ca6b"
+          },
+          {
+            "path": "extensions/workflow-agent/common/report-result.ts",
+            "sha256": "abc74f7135346b7bdfb48bff8b19425bc0f1bcfc4a66d936c5d3cdbc028432f0"
+          },
+          {
+            "path": "extensions/workflow-agent/common/requests.ts",
+            "sha256": "abda712dfdf276042275cf5fee2ef3db7cf12418566c5dddb6573ef42c486188"
+          },
+          {
+            "path": "extensions/workflow-agent/common/role-readiness.ts",
+            "sha256": "e97f7d6c7100a3823125723012df44444c65ef67d0a11a8c71a1e6aa8011f363"
+          },
+          {
+            "path": "extensions/workflow-agent/common/tool-result.ts",
+            "sha256": "7049e1be9dc41e5561d4d186427a436fac4ed8382fa134940ac4372e44b9829d"
+          },
+          {
+            "path": "extensions/workflow-agent/config.yaml",
+            "sha256": "e8bb4f07a0215cacc9e1c8580a04aed27e449b733967bd7e7501e91af590dbb8"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/definition.ts",
+            "sha256": "ec72ce60e86f759e6d8a4e71f6a18c5e053987275e1776ca20676766a29623fc"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/harnesses/omp.ts",
+            "sha256": "bbc6ac0518cd0d36647abee2485d58fb4b2a5ac5bc9a05f3498a96fb9b4db362"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/harnesses/pi-auto.ts",
+            "sha256": "93ddccaeff71240768254036ec3655b626031940d46f387ec48f27a3bca122b1"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/implementation.ts",
+            "sha256": "ef5999ade675c01540c63cf8950057e3fbd6346576d45db6a80f5dad6cd1f14c"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/prompts/index.ts",
+            "sha256": "9568a8f6e0f29b4354976db84a13b00d20fd88a35f6ef70731c368fa93f51834"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/prompts/init.md",
+            "sha256": "5d74f2156ac4566938e7a5584aad0459b62fe2c188fcc7f46023f819c9062bf7"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/report.ts",
+            "sha256": "1d07d8bc0a8ac880153d2e330e88d974a62cb957d128c362e8c570c298dfc815"
+          },
+          {
+            "path": "extensions/workflow-agent/node-agent/shared-logic/tools/index.ts",
+            "sha256": "8778d4c321d3f6ea52e280aacc2d5ac0c4c3265c4e4c76bdacbac53daa2b160f"
+          },
+          {
+            "path": "tests/connect-bot/agent-identity.test.ts",
+            "sha256": "7762feb9998374c83a7e197b560b3ea601eee7b29f4a3f6c4c09f9120052cddf"
+          },
+          {
+            "path": "tests/workflow-agent/chief-report-recovery.test.ts",
+            "sha256": "223711f5ef4ef0aacafde421f66153b7caf4cd1e3cc0b27d1ab4611871f52b47"
+          },
+          {
+            "path": "tests/workflow-agent/free-report.test.ts",
+            "sha256": "6137532e1966e33d55d93f3eabb422461419c43a3124516de7ffdbd4c07a0749"
+          },
+          {
+            "path": "tests/workflow-agent/input-readiness.test.ts",
+            "sha256": "ae5928b4530b588060ec8bd98827a7f4c6eaa74a1da37cd370e2f08048bd38f9"
+          },
+          {
+            "path": "tests/workflow-agent/native-collect-crash.test.ts",
+            "sha256": "ad8dd0dd873c3f0041488e2e5b11de89c4e0b054a304aeb9c31942d533d8fe99"
+          },
+          {
+            "path": "tests/workflow-agent/native-workflow.test.ts",
+            "sha256": "9de25f1b026ae1dfcb8c5e8450c4c03cb5c342bc13e7bdc399a8f6c141987955"
+          },
+          {
+            "path": "tests/workflow-agent/node-approval.test.ts",
+            "sha256": "e6a141f5cdfdb2ca2ab89b0e4625832c934656c53b2a29c7519b29159b889098"
+          },
+          {
+            "path": "tests/workflow-agent/node-report.test.ts",
+            "sha256": "03705f3020cc495f1acb2f171cf2fab9c5d61de34bc684c37d784b0c3cd70b96"
+          },
+          {
+            "path": "tests/workflow-agent/node-shared-logic.test.ts",
+            "sha256": "4d30c6251538c1f6cb31a37e01366faa4575aaea92544b3bc8b949385e42d655"
+          },
+          {
+            "path": "tests/workflow-agent/pi-native.test.ts",
+            "sha256": "24f4118301f2df9a5c6f0583dbbc78909a4426e9fc647e42cd9b938ef91f3a28"
+          },
+          {
+            "path": "tests/workflow-agent/report-body.test.ts",
+            "sha256": "d188d656f71a7abc05db648724d53ffb07dac4af0055c9fb348ce5e7d3360164"
+          },
+          {
+            "path": "tests/workflow-agent/report-diagnostic-failure.test.ts",
+            "sha256": "c58136c455a2f81facc45bca99cf5c8e90f09bdceb98ae5cd4a99ea5537af8f2"
+          },
+          {
+            "path": "tests/workflow-agent/report-notification-failure.test.ts",
+            "sha256": "036ad06861572640beaf63c2afdf3d202a3bab3b052d917d3a658fec6e486c46"
+          },
+          {
+            "path": "tests/workflow-agent/report-parameters.test.ts",
+            "sha256": "f34f624657c1254c525c10d90a3f1630ec2922b396cfa04fe0f887303e5cd9a5"
+          },
+          {
+            "path": "tests/workflow-agent/report-save-failure.test.ts",
+            "sha256": "f1d3af70c93ab3de7e2811f060427eaf94d098f43f3e1dbdd9a9d361bdcf4216"
+          },
+          {
+            "path": "tests/workflow-agent/support/backend.ts",
+            "sha256": "cd5cd0b70d6a97c7ce1c4564089561efe5f18e17fd2ecac03a38f2d763e4a29b"
+          },
+          {
+            "path": "tests/workflow-agent/support/business-roles.ts",
+            "sha256": "5ffde87b343f4af7641fa46b35505874cf7ea2adc6452b482620e291046c075a"
+          },
+          {
+            "path": "tests/workflow-agent/support/collect-crash-worker.ts",
+            "sha256": "5f955ec0c3e6285ad20e9380ca457a5118a29cfce5c8ed8f1e9b53e481de7484"
+          },
+          {
+            "path": "tests/workflow-agent/support/connect-native.ts",
+            "sha256": "bdff2121533e48c027efbdb701d1a14b2754dfc3c6daae9b30c8641756e01164"
+          },
+          {
+            "path": "tests/workflow-agent/support/effects-transport.ts",
+            "sha256": "c2dac9193f46083ab81a3b4c331ab4ca165c7c740d3ca1aa8ca6bb1ca650b219"
+          },
+          {
+            "path": "tests/workflow-agent/support/headless-tool.ts",
+            "sha256": "9df4cdf95b947b1ec9189ca0c57ef730eedfba7c4c9911e8d9206e388b2b3a2a"
+          },
+          {
+            "path": "tests/workflow-agent/support/native-agent-fixture.ts",
+            "sha256": "beba676a0455f40f60efa7ad17649869b9bf11157042fd768bd364df03ce75ec"
+          },
+          {
+            "path": "tests/workflow-agent/support/node-dock.ts",
+            "sha256": "534327d6fb9ca9e34631a6efb67905ac2150c0e6d788f13e19ff42e1eeafb682"
+          },
+          {
+            "path": "tests/workflow-agent/support/prompt-dock.ts",
+            "sha256": "f27bcb41859d846e7f79a0a60f8b449b14b5b02ac6b48f58cf8471521557b698"
+          },
+          {
+            "path": "tests/workflow-agent/support/refusing-chief.mjs",
+            "sha256": "076c2944cbc11417df144cdf8e8030d1bdf1560ad6a8037787b2a4487765c8f6"
+          },
+          {
+            "path": "tests/workflow-agent/support/role-contract-dock.ts",
+            "sha256": "72091f6bfdb474c736bbc97ec7f52936c90eb4eabb3476fa34e310bd75963792"
+          },
+          {
+            "path": "tests/workflow-agent/support/role-tools.ts",
+            "sha256": "4148037955d9d9eab0d0ee2e04eaaead823bf5f892590fc3c1102c78fa86ce2f"
+          }
+        ],
+        "sha256": "1696945400433fbc64ee6274a13b10c0039b896a606c20090986225445e9e98b"
       },
       "finishedLockfiles": [
         {
@@ -93,7 +923,7 @@
           "sha256": "aa937fd2eb4b18c1386ba72b77534458f20df8b88d099f215869b7ca81344602"
         }
       ],
-      "acceptedAt": "2026-12-17T18:10:54.071Z"
+      "acceptedAt": "2026-12-22T09:12:02.962Z"
     },
     "close-out": {
       "schemaVersion": 1,

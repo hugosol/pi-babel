@@ -51,7 +51,7 @@ const DEPLOYED_TREES = [
 	"adapters",
 	"framework",
 	path.join("extensions", "connect-bot"),
-	path.join("extensions", "chat-connection.ts"),
+	path.join("extensions", "agent-connection.ts"),
 	path.join("entrypoints", "startup"),
 	path.join("entrypoints", "omp"),
 	path.join("entrypoints", "omp-auto"),
@@ -99,7 +99,7 @@ class PanelDouble {
 					// The answer is decided after the hold: a case may refuse the attempt while it is
 					// still unanswered, which is exactly what enables a controlled refusal.
 					if (double.#refusing) return Response.json({ error: "refused" }, { status: 503 });
-					return Response.json({ outcome: "registered", onlineCount: 1, chatId: `startup-chat-${double.kinds("register").length}`, token: "startup-test-token", historySaved: true });
+					return Response.json({ outcome: "registered", onlineCount: 1, agentId: `startup-agent-${double.kinds("register").length}`, token: "startup-test-token", historySaved: true });
 				}
 				return Response.json({ outcome: "accepted" });
 			},

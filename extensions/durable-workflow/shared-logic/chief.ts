@@ -1,5 +1,5 @@
 import { defineExtension, defineImplementation } from "../../../framework/interface";
-import { chiefToolContracts } from "../../workflow-chat/common/chief-tool-contract";
+import { chiefToolContracts } from "../../workflow-agent/common/chief-tool-contract";
 import { execute, type Invoke, WORKFLOW_EXTENSION_IDS } from "./tools";
 
 export function chiefTools(invoke: Invoke) {

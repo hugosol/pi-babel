@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type CapturedRequest, type ControlledSession, customMessages, spawnedSessionFiles } from ".";
-import { providerMessages } from "../workflow-chat/support/prompt-dock";
+import { providerMessages } from "../workflow-agent/support/prompt-dock";
 import { generated, lastTool, read, rustModeMarker, tool, watchCargo, withRustDock } from "./support/rust-dock";
 
 const guidance = "Rust mode routing.";

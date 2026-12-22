@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { customMessages } from "./session-log";
-import { promptDock, providerMessages, roleGuidance } from "../workflow-chat/support/prompt-dock";
+import { promptDock, providerMessages, roleGuidance } from "../workflow-agent/support/prompt-dock";
 
 for (const role of ["node", "chief-report"] as const) {
 	test(`P26 ${role} Prompt identity is persisted once and ordinary rounds and switches do not reset it`, async () => {
@@ -9,7 +9,7 @@ for (const role of ["node", "chief-report"] as const) {
 			expect((await dock.session.prompt("FIRST-ENABLED-WORK-26")).status).toBe("completed");
 			const guide = roleGuidance(dock.capture.requests()[0]!, role);
 			const firstLog = dock.session.sessionLog();
-			const identity = role === "node" ? "node-chat:tools" : "chief-report:tools";
+			const identity = role === "node" ? "node-agent:tools" : "chief-report:tools";
 			const first = customMessages(firstLog.entries, identity);
 			expect(first).toHaveLength(1);
 			expect(first[0]).toMatchObject({ content: guide, display: false });

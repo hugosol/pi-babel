@@ -138,7 +138,7 @@ describe("native Pi registration facts", () => {
 			expect(envelopeOf(requests[0]!)).toEqual({
 				sessionId: "pi-native-registration",
 				kind: "register",
-				data: { cwd: "E:/work/pi-native", agentType: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
+				data: { cwd: "E:/work/pi-native", harness: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
 			});
 		} finally {
 			await command.handler("off", ctx);
@@ -172,7 +172,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "arm-1",
 			kind: "register",
-			data: { cwd: "E:/work/alpha", agentType: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
+			data: { cwd: "E:/work/alpha", harness: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
 		});
 
 		// The receipt's online count is what the operator is told, and the area shows the marker.
@@ -198,7 +198,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 
 		const envelope = JSON.parse(requests[0]?.init.body ?? "") as Record<string, unknown>;
 		expect(Object.keys(envelope).sort()).toEqual(["data", "kind", "sessionId"]);
-		expect(envelope.data).toEqual({ cwd: "E:/work/empty", agentType: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
+		expect(envelope.data).toEqual({ cwd: "E:/work/empty", harness: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
 	});
 });
 
@@ -212,9 +212,9 @@ describe("a panel that does not register this session arms nothing (E4, E17)", (
 		["an invalid native session", async () => panelAnswer(400, { code: "invalid-native-session", message: "secret-token" }), "无法连接 herdr-bot，未启用；HTTP 400（invalid-native-session），原生会话信息无效，请核对扩展与后端版本"],
 		["a forbidden source", async () => panelAnswer(403, { code: "forbidden" }), "无法连接 herdr-bot，未启用；HTTP 403（forbidden），登记仅接受本机来源，请检查连接地址与转发配置"],
 		["a launch mismatch", async () => panelAnswer(409, { code: "launch-mismatch" }), "无法连接 herdr-bot，未启用；HTTP 409（launch-mismatch），启动目标与原生会话不匹配"],
-		["a role conflict", async () => panelAnswer(409, { code: "chat-role-conflict" }), "无法连接 herdr-bot，未启用；HTTP 409（chat-role-conflict），Chat 业务角色与本次发起冲突"],
-		["an unverified role", async () => panelAnswer(500, { code: "chat-role-unverified" }), "无法连接 herdr-bot，未启用；HTTP 500（chat-role-unverified），后端无法核实 Chat 业务角色，请检查后端日志"],
-		["a credential refusal", async () => panelAnswer(401, { code: "invalid-chat-credentials" }), "无法连接 herdr-bot，未启用；HTTP 401（invalid-chat-credentials），登记携带了无效接入凭据"],
+		["a role conflict", async () => panelAnswer(409, { code: "agent-role-conflict" }), "无法连接 herdr-bot，未启用；HTTP 409（agent-role-conflict），Agent 业务角色与本次发起冲突"],
+		["an unverified role", async () => panelAnswer(500, { code: "agent-role-unverified" }), "无法连接 herdr-bot，未启用；HTTP 500（agent-role-unverified），后端无法核实 Agent 业务角色，请检查后端日志"],
+		["a credential refusal", async () => panelAnswer(401, { code: "invalid-agent-credentials" }), "无法连接 herdr-bot，未启用；HTTP 401（invalid-agent-credentials），登记携带了无效接入凭据"],
 		["a credential generation failure", async () => panelAnswer(500, { code: "entropy-unavailable" }), "无法连接 herdr-bot，未启用；HTTP 500（entropy-unavailable），后端无法签发接入凭据，请检查后端日志"],
 		["a forbidden source without a code", async () => panelAnswer(403, {}), "无法连接 herdr-bot，未启用；HTTP 403，后端拒绝登记，请检查本机来源限制"],
 		["an unknown server code", async () => panelAnswer(500, { code: "secret-token", message: "secret-token" }), "无法连接 herdr-bot，未启用；HTTP 500，后端拒绝登记，请检查后端日志"],
@@ -339,7 +339,7 @@ describe("running connect while connected keeps the current admission", () => {
 		const envelopes = requests.map(envelopeOf);
 		expect(envelopes.map(envelope => envelope.kind)).toEqual(["register", "state"]);
 		expect(envelopes[0]?.sessionId).toBe("reregister-1");
-		expect(envelopes[1]?.chatId).toBe("test-chat");
+		expect(envelopes[1]?.agentId).toBe("test-agent");
 
 		// This owner keeps exactly the one record, naming the one session it registered.
 		expect(botSessions.get(ownerKey("reregister-1"))?.sessionId).toBe("reregister-1");
@@ -446,7 +446,7 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 		jest.useFakeTimers();
 		const { requests, request } = scriptedPanel([
 			async () => panelAnswer(200, registered(4)),
-			async () => panelAnswer(401, { code: "invalid-chat-credentials" }),
+			async () => panelAnswer(401, { code: "invalid-agent-credentials" }),
 		]);
 		const double = bound(request);
 		const sessionId = "reregister-refused";

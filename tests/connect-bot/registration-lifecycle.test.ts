@@ -30,8 +30,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ompAdapter } from "../../adapters/omp";
 import { defineExtension } from "../../framework/interface";
-import { NODE_CHAT } from "../../extensions/workflow-chat/node-chat/definition";
-import { NODE_IMPLEMENTATION } from "../../extensions/workflow-chat/node-chat/shared-logic/implementation";
+import { NODE_AGENT } from "../../extensions/workflow-agent/node-agent/definition";
+import { NODE_IMPLEMENTATION } from "../../extensions/workflow-agent/node-agent/shared-logic/implementation";
 
 afterEach(cleanupPanelTest);
 
@@ -93,7 +93,7 @@ function nodeRole(host: OmpDouble, associated = () => false) {
 	const root = mkdtempSync(join(tmpdir(), "connect-bot-role-"));
 	const path = join(root, "config.yaml");
 	writeFileSync(path, `endpoint: ${JSON.stringify(server.url.origin)}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
-	const definition = defineExtension({ ...NODE_CHAT, id: `connect-bot-node-fixture-${++roleFixture}`, config: { ...NODE_CHAT.config!, path } });
+	const definition = defineExtension({ ...NODE_AGENT, id: `connect-bot-node-fixture-${++roleFixture}`, config: { ...NODE_AGENT.config!, path } });
 	expect(ompAdapter(definition, { implementation: NODE_IMPLEMENTATION })(host.api).bound).toBe(true);
 	return () => { server.stop(true); rmSync(root, { recursive: true, force: true }); };
 }
@@ -131,7 +131,7 @@ test("session-identity-fork-groups P32 waits for the current panel credential to
 });
 
 // Seam: the native input and slash-command callbacks of the actual panel assembly.
-// S3/S4: a cached local-chat decision is not a business admission or a role grant.
+// S3/S4: a cached local conversation decision is not a business admission or a role grant.
 test.each(["default", "steer"] as const)("AH01 AH02 %s proactive node text requires both a live business receipt and a confirmed role", async delivery => {
 	const mode = delivery === "steer" ? delivery : undefined;
 	const host = bound(async (_url, init = {}) => panelAnswer(200,
@@ -191,9 +191,9 @@ test("session-identity-fork-groups P40/P41/P43 panel commands bypass a pending a
 		await host.submit("/connect-bot", ctx);
 		await arrived[0]!.promise;
 		const first = host.submit("first input must be refused", ctx);
-		receipt[0]!.release(panelAnswer(409, { code: "chat-occupied", diagnostic: "fixture-private-data" }));
+		receipt[0]!.release(panelAnswer(409, { code: "agent-occupied", diagnostic: "fixture-private-data" }));
 		expect(await first).toBe(false);
-		expect(host.notifications).toContainEqual(expect.stringContaining("Chat admission is not ready"));
+		expect(host.notifications).toContainEqual(expect.stringContaining("Agent admission is not ready"));
 		await host.submit("/connect-bot", ctx);
 		await arrived[1]!.promise;
 		const interrupted = host.submit("second pending input must be refused", ctx);
@@ -204,7 +204,7 @@ test("session-identity-fork-groups P40/P41/P43 panel commands bypass a pending a
 		expect(JSON.stringify(host.notifications)).not.toContain("fixture-private-data");
 		expect(attempts).toBe(2);
 	} finally {
-		for (const hold of receipt) hold.release(panelAnswer(409, { code: "chat-occupied" }));
+		for (const hold of receipt) hold.release(panelAnswer(409, { code: "agent-occupied" }));
 		host.shutdown(ctx);
 		closeRole();
 		await settleAll();
@@ -286,7 +286,7 @@ test("late role bindings replace ordinary admission only for their native owner,
 		const data = event.data as { business: boolean };
 		return data.business
 			? { ok: false, failure: { kind: "transport", error: new Error("business registration unavailable") } }
-			: panelAnswer(200, registered(1, "shared-chat", `toolkit-scope-token-${registrations.length}`));
+			: panelAnswer(200, registered(1, "shared-agent", `toolkit-scope-token-${registrations.length}`));
 	};
 	const host = bound(peer);
 	const neighbor = bound(peer);
@@ -356,7 +356,7 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 		await settleAll();
 
 		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "unregister"]);
-		expect(envelopeOf(requests[1]!)).toEqual({ kind: "unregister", chatId: "test-chat" });
+		expect(envelopeOf(requests[1]!)).toEqual({ kind: "unregister", agentId: "test-agent" });
 		expect(botSessions.get(ownerKey("interrupted-off"))).toBeUndefined();
 		expect(double.timers).toEqual([]);
 		expect(markerShown(double)).toBe(false);
@@ -370,7 +370,7 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 			const request = { url, init };
 			requests.push(request);
 			if (envelopeOf(request).kind !== "register") return panelAnswer(200, { outcome: "accepted" });
-			return requests.length === 1 ? held.promise : panelAnswer(200, registered(1, "test-chat", "fresh-test-token"));
+			return requests.length === 1 ? held.promise : panelAnswer(200, registered(1, "test-agent", "fresh-test-token"));
 		});
 		const ctx = double.context({ sessionId: "interrupted-switch", cwd: "E:/work/registration" });
 		double.startSession(ctx);
@@ -388,7 +388,7 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 		expect(envelopeOf(requests[2]!).sessionId).toBe("interrupted-switch");
 		expect(new Headers(requests[3]!.init.headers).get("authorization")).toBe("Bearer fresh-test-token");
 		expect(double.appended).toEqual([]);
-		expect(botSessions.get(ownerKey("interrupted-switch"))?.connection.chatId).toBe("test-chat");
+		expect(botSessions.get(ownerKey("interrupted-switch"))?.connection.agentId).toBe("test-agent");
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 		expect(markerShown(double)).toBe(true);
 		expect(double.notifications).toEqual([CONNECTED(1)]);

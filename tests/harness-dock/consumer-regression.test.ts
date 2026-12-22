@@ -75,7 +75,7 @@ const DEPLOYED_TREES = [
 	"adapters",
 	"framework",
 	path.join("extensions", "connect-bot"),
-	path.join("extensions", "chat-connection.ts"),
+	path.join("extensions", "agent-connection.ts"),
 	path.join("extensions", "codebase-tools"),
 	path.join("extensions", "model-cost"),
 	path.join("entrypoints", "omp"),
@@ -146,7 +146,7 @@ class PanelDouble {
 				});
 				if (double.#refusing) return Response.json({ error: "the panel refuses this session" }, { status: 503 });
 				return Response.json(envelope.kind === "register"
-					? { outcome: "registered", onlineCount: 1, chatId: "consumer-chat", token: "consumer-test-token", historySaved: true }
+					? { outcome: "registered", onlineCount: 1, agentId: "consumer-agent", token: "consumer-test-token", historySaved: true }
 					: { outcome: "accepted" });
 			},
 		});
@@ -164,7 +164,7 @@ class PanelDouble {
 		return this.#events.filter(event => event.kind === kind);
 	}
 
-	/** The agent states the extension reported to it, in arrival order. */
+	/** The session states the extension reported to it, in arrival order. */
 	reportedStates(): readonly unknown[] {
 		return this.kinds("state").map(event => event.value);
 	}

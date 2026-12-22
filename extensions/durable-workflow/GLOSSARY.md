@@ -5,7 +5,7 @@ A chief delegates Tasks and Maps. Managers coordinate Map node work and review t
 ## Language
 
 **Task delegation**:
-An approved chief assignment to start an independent Pi or OMP Task Chat. A startup receipt does not mean that the work is complete or that the chief received a report.
+An approved chief assignment to start an independent Pi or OMP Task Agent. A startup receipt does not mean that the work is complete or that the chief received a report.
 _Avoid_: Map invocation, node dispatch
 
 **Map invocation**:
@@ -37,12 +37,12 @@ One assignment of a node's work within a Map invocation. A node dispatch may exe
 _Avoid_: Map invocation, node definition
 
 **End dispatch**:
-The node dispatch that starts an end node's Chat. It is completed when the Chat startup is confirmed, produces no report, is not consumed by `collect`, and occupies no dispatch slot.
+The node dispatch that starts an end node's Agent. It is completed when the Agent startup is confirmed, produces no report, is not consumed by `collect`, and occupies no dispatch slot.
 _Avoid_: Report submission, node completion
 
 **Auto close**:
-A node setting that closes the Chat started for that node's dispatch after the manager completes the node. A dispatch that started no execution Chat records the outcome instead of closing a Chat.
-_Avoid_: Chat exit, process shutdown
+A node setting that closes the Agent started for that node's dispatch after the manager completes the node. A dispatch that started no execution Agent records the outcome instead of closing an Agent.
+_Avoid_: Agent exit, process shutdown
 
 **Dispatch hold**:
 A restriction on new node dispatches within one Map invocation after a failed or unconfirmed startup. It does not stop previously started work or prevent its reports from being submitted or consumed.
@@ -73,8 +73,8 @@ A request for the operator’s decision on one specific chief delegation or node
 _Avoid_: Report consumption, node completion
 
 **End node handoff**:
-The transfer to the operator of an independent Chat started by a Map's end node. The Map can finish without waiting for that Chat's work to complete.
-_Avoid_: Report submission, node completion, Chat exit
+The transfer to the operator of an independent Agent started by a Map's end node. The Map can finish without waiting for that Agent's work to complete.
+_Avoid_: Report submission, node completion, Agent exit
 
 **Public output**:
 A named file binding a finished Map makes available to its parent. A nested node reports these bindings without replacing them.
