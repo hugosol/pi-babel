@@ -26,7 +26,7 @@ test("session-identity-fork-groups P32/P47 requires authenticated node readback 
 		if (new URL(request.url).pathname !== "/api/workflow/node/context") return new Response(null, { status: 404 });
 		const authorized = request.headers.get("authorization") === `Bearer ${token}`;
 		authenticated.push(authorized);
-		if (!authorized || request.headers.get("x-herdr-agent-id") !== agentId || (await request.json()).agentId !== agentId) return new Response(null, { status: 400 });
+		if (!authorized || request.headers.get("x-argo-agent-id") !== agentId || (await request.json()).agentId !== agentId) return new Response(null, { status: 400 });
 		if (authenticated.length === 1) return Response.json({ code: "node-unassociated", message: token }, { status: 403 });
 		arrived.resolve();
 		await held.promise;

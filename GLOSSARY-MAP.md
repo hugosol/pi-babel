@@ -3,7 +3,7 @@
 ## Contexts
 
 - [Semantic Extension Framework](./framework/GLOSSARY.md): the shared harness foundation that owns extension behavior contracts and their mappings to supported harnesses.
-- [connect-bot](./extensions/connect-bot/GLOSSARY.md): joins an agent session to the herdr-bot panel; `/connect-bot` registers the current session, `/connect-bot off` disconnects it.
+- [connect-bot](./extensions/connect-bot/GLOSSARY.md): joins an agent session to the Pi-Argonauts panel; `/connect-bot` registers the current session, `/connect-bot off` disconnects it.
 - [codeBaseTools](./extensions/codebase-tools/GLOSSARY.md): routes the agent's code exploration toward the codebase-memory-mcp graph and LSP, controlled by `/codebase-tools`.
 
 - [model-cost](./extensions/model-cost/GLOSSARY.md): distinguishes response accounting, Turn usage, Round totals, Session totals, the accounting reset with its consumption archive and boundary balance reading, the storage root/baseline the consumption document lives in, the entry's display preference with its agent tree, season boundary wait and accrued bar, the host's widget drawing form, and the legacy widget's Turn statistic.

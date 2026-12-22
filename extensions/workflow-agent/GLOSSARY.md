@@ -5,7 +5,7 @@ Map 节点执行者与直接受 chief 委派的报告发送者使用 Workflow Ag
 ## Language
 
 **Run（运行）**:
-一张 Map 的一次独立运行，持有本次管理者配置、要求、真实 Agent 关联与运行事实；含义沿用 herdr-bot 的 Run，不等于会话的一轮活动。
+一张 Map 的一次独立运行，持有本次管理者配置、要求、真实 Agent 关联与运行事实；含义沿用 Pi-Argonauts 的 Run，不等于会话的一轮活动。
 _Avoid_: Round, Agent, Map, Bot 实例
 
 **管理者（Manager）**:

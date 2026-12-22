@@ -31,7 +31,7 @@ approveConfirmationTimeoutMs: 60000
 collectTimeoutMs: 5460000
 ```
 
-- `endpoint` 是实际 herdr-bot 的基地址。
+- `endpoint` 是实际 Pi-Argonauts 的基地址。
 - `requestTimeoutMs` 包含普通 HTTP 请求及完整响应正文的传输预算。
 - `reportConfirmationTimeoutMs` 是 chief 报告与重发各自的原生确认等待预算。
 - `approveConfirmationTimeoutMs` 是节点人工成果确认的独立等待预算。

@@ -42,8 +42,8 @@ const CODEBASE_TOOLS_LINE = "◈ codeBaseTools";
 const CONNECT_BOT_LINE = "🤖 connectBot";
 
 /** What the operator hears from connect-bot's own success and its transfer notice. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
-const DISCONNECTED = "已断开 herdr-bot 面板";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
+const DISCONNECTED = "已断开 Pi-Argonauts 面板";
 
 /** The trees one run's deployment needs: the shared source, both consumers and every entrypoint. */
 const DEPLOYED_TREES = [
@@ -90,7 +90,7 @@ class PanelDouble {
 	}
 
 	#authorizedBusiness(request: Request) {
-		const agentId = request.headers.get("x-herdr-agent-id");
+		const agentId = request.headers.get("x-argo-agent-id");
 		const admission = agentId === null ? undefined : this.#protected.get(agentId);
 		return admission?.authorization === request.headers.get("authorization") ? admission : undefined;
 	}
@@ -118,7 +118,7 @@ class PanelDouble {
 				let event: PanelEvent | undefined;
 				try {
 					const envelope = JSON.parse(body) as Omit<PanelEvent, "authorization" | "agentHeader">;
-					event = { ...envelope, authorization: request.headers.get("authorization"), agentHeader: request.headers.get("x-herdr-agent-id") };
+					event = { ...envelope, authorization: request.headers.get("authorization"), agentHeader: request.headers.get("x-argo-agent-id") };
 					panel.#events.push(event);
 				} catch {
 					// A push this endpoint cannot read is still a request it received.

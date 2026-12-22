@@ -36,7 +36,7 @@ import { type OmpDouble, ompDouble } from "./support/omp-double";
 /** The connect-bot marker line, as its definition declares it. */
 const CONNECT_BOT_MARKER = "🤖 connectBot";
 /** Arm success, verbatim, for one online session. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** The heartbeat period the extension schedules. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
@@ -173,7 +173,7 @@ describe("an off invalidates the startup attempt still on the wire (P20)", () =>
 		expect(botSessions.get(ownerKey("startup-off-pending"))).toBeUndefined();
 		expect(double.timers).toEqual([]);
 		expect(lastAreaLines(double)).toBeUndefined();
-		expect(double.notifications).toEqual(["已断开 herdr-bot 面板"]);
+		expect(double.notifications).toEqual(["已断开 Pi-Argonauts 面板"]);
 
 		// The same binding's command is still the way to connect: invalidation is not a disable.
 		const announced = double.nextNotification();

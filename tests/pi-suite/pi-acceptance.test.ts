@@ -247,20 +247,20 @@ test("TypeScript host argv records its actual Bun interpreter", async () => {
 	expect((await evidence())[0]!.runtime.cli.execPath).toBe(process.execPath);
 });
 
-test("OMP runner isolates the parent Herdr launch but preserves the paired backend", async () => {
+test("OMP runner isolates the parent Pi-Argonauts launch but preserves the paired backend", async () => {
 	const inherited = {
-		HERDR_BOT_LAUNCH_ID: "parent-launch",
-		HERDR_BOT_LAUNCH_TARGET_ID: "parent-target",
-		HERDR_BOT_CONNECT_BOT_ENTRYPOINT: "parent-entrypoint.ts",
-		HERDR_BOT_REPO: root,
+		PI_ARGONAUTS_LAUNCH_ID: "parent-launch",
+		PI_ARGONAUTS_LAUNCH_TARGET_ID: "parent-target",
+		PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: "parent-entrypoint.ts",
+		PI_ARGONAUTS_REPO: root,
 	};
 	await writeFile(path.join(root, "launch.test.ts"), `
 		import { expect, test } from "bun:test";
 		test("independent test process", () => {
-			expect(process.env.HERDR_BOT_LAUNCH_ID).toBeUndefined();
-			expect(process.env.HERDR_BOT_LAUNCH_TARGET_ID).toBeUndefined();
-			expect(process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT).toBeUndefined();
-			expect(process.env.HERDR_BOT_REPO).toBe(${JSON.stringify(root)});
+			expect(process.env.PI_ARGONAUTS_LAUNCH_ID).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_LAUNCH_TARGET_ID).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_REPO).toBe(${JSON.stringify(root)});
 		});
 	`);
 	const previous = Object.keys(inherited).map(key => [key, process.env[key]] as const);

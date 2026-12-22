@@ -81,9 +81,9 @@ function panel() {
 }
 
 test("session-identity-fork-groups P24/P30/P47: managed admission uses launch proof once and reconnects the same record", async () => {
-	const previous = { launchId: process.env.HERDR_BOT_LAUNCH_ID, entrypoint: process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT };
-	process.env.HERDR_BOT_LAUNCH_ID = "toolkit-owned-launch";
-	process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT = fileURLToPath(new URL("../../entrypoints/omp/connect-bot.ts", import.meta.url));
+	const previous = { launchId: process.env.PI_ARGONAUTS_LAUNCH_ID, entrypoint: process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT };
+	process.env.PI_ARGONAUTS_LAUNCH_ID = "toolkit-owned-launch";
+	process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT = fileURLToPath(new URL("../../entrypoints/omp/connect-bot.ts", import.meta.url));
 	const observations = panel();
 	const host = ompDouble();
 	let commandRegistrations = 0;
@@ -121,10 +121,10 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		expect(registers[1]?.data).not.toHaveProperty("launch");
 	} finally {
 		host.shutdown(ctx);
-		if (previous.launchId === undefined) delete process.env.HERDR_BOT_LAUNCH_ID;
-		else process.env.HERDR_BOT_LAUNCH_ID = previous.launchId;
-		if (previous.entrypoint === undefined) delete process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT;
-		else process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT = previous.entrypoint;
+		if (previous.launchId === undefined) delete process.env.PI_ARGONAUTS_LAUNCH_ID;
+		else process.env.PI_ARGONAUTS_LAUNCH_ID = previous.launchId;
+		if (previous.entrypoint === undefined) delete process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT;
+		else process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT = previous.entrypoint;
 	}
 });
 
@@ -132,8 +132,8 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 // session_start would give the delayed first binding the second invocation's proof.
 function bindLaunch<T>(entry: "omp" | "pi-auto", launchId: string, bind: () => T): T {
 	const env = {
-		HERDR_BOT_LAUNCH_ID: launchId,
-		HERDR_BOT_CONNECT_BOT_ENTRYPOINT: fileURLToPath(new URL(`../../entrypoints/${entry}/connect-bot.ts`, import.meta.url)),
+		PI_ARGONAUTS_LAUNCH_ID: launchId,
+		PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: fileURLToPath(new URL(`../../entrypoints/${entry}/connect-bot.ts`, import.meta.url)),
 	};
 	const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
 	try {
@@ -384,7 +384,7 @@ test("session-identity-fork-groups P26: a later Pi binding retains unconfirmed r
 	try {
 		second.sessionStarts(entered, "new");
 		await nextTask();
-		expect(second.notices).toContainEqual({ level: "error", message: "已在本地断开 herdr-bot；远端注销未确认" });
+		expect(second.notices).toContainEqual({ level: "error", message: "已在本地断开 Pi-Argonauts；远端注销未确认" });
 		expect(events).toEqual(["register", "state", "unregister"]);
 	} finally { await second.sessionShutsDown(entered, "quit"); }
 });

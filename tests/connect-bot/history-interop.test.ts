@@ -5,7 +5,7 @@ import connectBotPi from "../../extensions/connect-bot/harnesses/pi";
 import { request, type HttpRequestResult } from "../../framework/interface/general/http";
 import { boundPiSurface } from "../framework/support/pi-surface-double";
 import { ControlledClock } from "./support/controlled-clock";
-import { isUpsertData, startHerdrBot } from "./support/herdr-bot";
+import { isUpsertData, startPiArgonauts } from "./support/pi-argonauts";
 import { ompDouble } from "./support/omp-double";
 import { cleanupPanelTest, envelopeOf, setPanelRequestForTest } from "./support/panel-protocol";
 
@@ -13,7 +13,7 @@ afterEach(cleanupPanelTest);
 
 // Refused persistence cannot start heartbeats. Explicit recovery and reconnect use one record.
 test("actual OMP connect recovers from storage refusal and reconnects the same history", async () => {
-	const panel = await startHerdrBot();
+	const panel = await startPiArgonauts();
 	try {
 		const clock = new ControlledClock();
 		const double = ompDouble({ timers: { kind: "controlled", clock } });
@@ -88,11 +88,11 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 		const firstAgent = await monitorWorkingAgent();
 		await completeMonitoredRun();
 
-		expect(await runCommand("off")).toBe("已断开 herdr-bot 面板");
+		expect(await runCommand("off")).toBe("已断开 Pi-Argonauts 面板");
 		const removal = await panel.waitFor(frame => frame.event === "remove", "the first Agent's removal", 5_000);
 		expect(removal.data).toEqual({ agentId: firstAgent, harness: "omp", sessionId });
 		expect(await panel.snapshot()).toEqual([]);
-		expect(await runCommand("")).toBe("已接入 herdr-bot 面板（当前 1 个在线会话）");
+		expect(await runCommand("")).toBe("已接入 Pi-Argonauts 面板（当前 1 个在线会话）");
 		expect(double.notificationLevels).toEqual(["error", "info", "info", "info"]);
 		const secondAgent = await monitorWorkingAgent();
 		expect(secondAgent).toBe(firstAgent);
@@ -118,7 +118,7 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 
 // The Pi UI distinguishes an actual storage refusal from a healthy admission.
 test("actual Pi connect refuses admission until history storage is restored", async () => {
-	const panel = await startHerdrBot();
+	const panel = await startPiArgonauts();
 	try {
 		const surface = boundPiSurface();
 		connectBotPi(surface.api);

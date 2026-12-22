@@ -29,7 +29,7 @@ Read `package.json` for existing script names. Use a direct test-directory comma
 
 Use `bun run test` for full-repository regression: the package script owns the repository's test scheduling and isolation policy. It runs the complete discovered suite with at most four parallel files, matching the real-host dock worker bound; this limits simultaneous native processes without changing test deadlines or excluding cases. Keep `bun test <file-or-directory>` for focused validation; bare `bun test` bypasses the full-suite policy.
 
-The full-repository and dock scripts, including their serial variants, remove inherited `HERDR_BOT_LAUNCH_ID`, `HERDR_BOT_LAUNCH_TARGET_ID`, and `HERDR_BOT_CONNECT_BOT_ENTRYPOINT` from the test process. They preserve paired backend paths. Direct `bun test` commands bypass this isolation. When running focused tests from a managed session, clear those three variables for the test command only.
+The full-repository and dock scripts, including their serial variants, remove inherited `PI_ARGONAUTS_LAUNCH_ID`, `PI_ARGONAUTS_LAUNCH_TARGET_ID`, and `PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT` from the test process. They preserve paired backend paths. Direct `bun test` commands bypass this isolation. When running focused tests from a managed session, clear those three variables for the test command only.
 
 The canonical full-suite script bounds execution to four workers. This changes scheduling only: keep every case, assertion, and deadline, and retain earlier failed runs rather than treating a later pass as a retry of a business decision.
 
@@ -49,7 +49,7 @@ Old host-patch artifact checks are retired. Keep independent extension behavior 
 
 ## Pi acceptance versions
 
-For a script/shim CLI, `PI_NODE` selects an already installed Node executable and `PI_CLI` selects the already installed Pi CLI. These public overrides do not change global PATH or install a runtime; select a Node version satisfying that package's `engines.node` and record both paths and versions. Windows Node 23+ has a reported native exit race ([nodejs/node#56645](https://github.com/nodejs/node/issues/56645)) with `UV_HANDLE_CLOSING` in `src\\win\\async.c`; Node 22.19.0 is an explicitly exercised alternative for the Pi lifecycle checks when Node 24.18.0 exits with that assertion. Retain the failing exit and check an explicitly selected, already installed supported runtime. Do not suppress the exit, retry the model, change assertions/deadlines, or call a serial diagnostic a canonical full-suite pass. Another runtime's pass does not fix the original runtime or promote overall support. `PI_NODE` is a dock setting; it does not select the runtime of a separately launched Herdr business Agent. Keep disposable TEMP/TMP storage invocation-owned; a different volume may be selected explicitly when the system volume cannot sustain isolated native stores.
+For a script/shim CLI, `PI_NODE` selects an already installed Node executable and `PI_CLI` selects the already installed Pi CLI. These public overrides do not change global PATH or install a runtime; select a Node version satisfying that package's `engines.node` and record both paths and versions. Windows Node 23+ has a reported native exit race ([nodejs/node#56645](https://github.com/nodejs/node/issues/56645)) with `UV_HANDLE_CLOSING` in `src\\win\\async.c`; Node 22.19.0 is an explicitly exercised alternative for the Pi lifecycle checks when Node 24.18.0 exits with that assertion. Retain the failing exit and check an explicitly selected, already installed supported runtime. Do not suppress the exit, retry the model, change assertions/deadlines, or call a serial diagnostic a canonical full-suite pass. Another runtime's pass does not fix the original runtime or promote overall support. `PI_NODE` is a dock setting; it does not select the runtime of a business Agent launched separately by Pi-Argonauts. Keep disposable TEMP/TMP storage invocation-owned; a different volume may be selected explicitly when the system volume cannot sustain isolated native stores.
 
 Pi native acceptance and smoke entrypoints use the locally selected CLI (`--pi` where offered, `PI_CLI`, otherwise existing local resolution), not a historical exact-version default. The shared policy rejects versions below the highest passed version for that scope in `framework/docs/pi-acceptance.json`; ordering is strict SemVer, not string ordering. Complete passed scopes update their version and source/environment evidence automatically. Filtered native tests, partial smoke modes, failed or blocked runs do not promote a complete scope. Keep source unchanged during acceptance: a changed source digest refuses publication. See [Pi acceptance scopes and commands](../../framework/docs/harness-support.md#commands-and-acceptance-scopes). These checks do not install a version, change normal startup, or alter OMP's fixed baseline. Historical captures remain fixtures, not a requirement to install their original Pi version.
 
@@ -101,18 +101,18 @@ backend fixtures read credentials from the invocation-owned Herdr fixture receip
 
 `native-chief-report.test.ts` and `native-chief-resend.test.ts` exercise confirmation and report results through the installed Pi and OMP sender tools. They use controlled provider and HTTP peers and do not establish real-model behavior. Chief delegation and report receipt are tested through `tests/workflow-agent/native-workflow.test.ts` in pi-durable.
 
-`bun test tests/harness-dock/chief-report-backend-faults.test.ts` checks a blocked journal destination, a controlled pi-durable chief refusing notification after save, and connection loss after the backend commits. Tool results and backend readback distinguish the outcomes without retries. Set `CHIEF_REPORTS_EVIDENCE_DIR` to an invocation-owned directory to retain the results. Use the paired safe shutdown shell and metadata via `HERDR_BOT_BINARY`, `HERDR_BOT_METADATA`, `HERDR_BOT_REPO`, and an independent absolute `CARGO_TARGET_DIR`. Do not use the production backend for dock regression.
+`bun test tests/harness-dock/chief-report-backend-faults.test.ts` checks a blocked journal destination, a controlled pi-durable chief refusing notification after save, and connection loss after the backend commits. Tool results and backend readback distinguish the outcomes without retries. Set `CHIEF_REPORTS_EVIDENCE_DIR` to an invocation-owned directory to retain the results. Use the paired safe shutdown shell and metadata via `PI_ARGONAUTS_BINARY`, `PI_ARGONAUTS_METADATA`, `PI_ARGONAUTS_REPO`, and an independent absolute `CARGO_TARGET_DIR`. Do not use the production backend for dock regression.
 
 ## Native node approval/report acceptance
 
-The paired Herdr worktree's `scripts/accept-node-approval-report.py` owns the
-isolated dual-host mechanical approval/report acceptance. Supply both worktrees,
-that Herdr worktree's production backend, explicit installation paths, a new
+In `pi-argonauts-tester`, use `python run.py --pi-argonauts-worktree "$BOT" accept-node-approval-report`
+for isolated dual-host approval and report acceptance. Set `$BOT` to the absolute
+`pi-argonauts` worktree path. Supply the pi-pidgin worktree, the production backend from `$BOT`, explicit installation paths, a new
 evidence directory, and the explicit model configuration
 `{"mode":"controlled","scope":"ticket-10-native-mechanics"}`. Controlled choices
 exercise the installed hosts and shipped tools, not real-model business judgment.
 For the sender and free node-report docks, paired regression uses the current safe shutdown shell and
-`HERDR_BOT_METADATA` names the worktree's `meta-data/task-options.toml`.
+`PI_ARGONAUTS_METADATA` names the worktree's `meta-data/task-options.toml`.
 
 `scripts/node-approval-concurrent.ts` is an acceptance-only caller, not a product
 CLI: the paired runner supplies its owned JSON configuration. It uses the
@@ -130,8 +130,8 @@ Keep the existing quiet-window policy for this cross-repository runner as well.
 
 ## Native approval lifecycle acceptance
 
-The participating Herdr worktree owns `scripts/accept-node-approval-lifecycle.py`.
-Use explicit toolkit and Herdr worktrees, the current production build, isolated
+In `pi-argonauts-tester`, use `python run.py --pi-argonauts-worktree "$BOT" accept-node-approval-lifecycle`.
+Set `$BOT` to the absolute `pi-argonauts` worktree path. Supply the pi-pidgin worktree, the current production build, isolated
 host paths, authorized model configuration and a new evidence directory. The
 Codex wrapper's `--scenario node-approval-lifecycle` requires explicitly
 authorized readonly authentication; never copy credentials or retry decisions.

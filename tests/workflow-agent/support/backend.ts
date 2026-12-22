@@ -18,14 +18,14 @@ export interface WorkflowBackendFixture {
 	close(): Promise<void>;
 }
 
-/** Real herdr-bot routes/storage, controlled external Herdr CLI; never a production process/data. */
+/** Real pi-argonauts routes/storage, controlled external Herdr CLI; never a production process/data. */
 export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowBackendFixture> {
-	const source = process.env.HERDR_BOT_REPO ?? resolve(REPO_ROOT, "../herdr-bot");
+	const source = process.env.PI_ARGONAUTS_REPO ?? resolve(REPO_ROOT, "../pi-argonauts");
 	// Match Cargo's target selection so paired read-only checkouts can use isolated builds.
 	const target = process.env.CARGO_TARGET_DIR ? resolve(source, process.env.CARGO_TARGET_DIR) : join(source, "backend/target");
 	const binary = join(target, "debug/examples", process.platform === "win32" ? "safe_shutdown_shell.exe" : "safe_shutdown_shell");
 	const fixture = join(target, "debug", process.platform === "win32" ? "herdr-fixture.exe" : "herdr-fixture");
-	for (const file of [binary, fixture]) if (!existsSync(file)) throw new Error(`Real backend interop requires ${file}; set HERDR_BOT_REPO and build safe_shutdown_shell plus herdr-fixture in that checkout.`);
+	for (const file of [binary, fixture]) if (!existsSync(file)) throw new Error(`Real backend interop requires ${file}; set PI_ARGONAUTS_REPO and build safe_shutdown_shell plus herdr-fixture in that checkout.`);
 	// Use the paired Herdr fixture's authenticated input peer, not terminal prompt emulation.
 	const { launchReceiver } = await import(pathToFileURL(join(source, "frontend/browser-tests/support/launchReceiver.ts")).href);
 	const root = createRunRoot("workflow-backend");
@@ -37,7 +37,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	// Herdr fixture does not load these files or pretend to be the manager extension.
 	writeFileSync(join(root.path, "options.toml"), catalog.replace(/^entrypoint = .*$/gm, `entrypoint = '${join(REPO_ROOT, "entrypoints/omp-auto/node-agent.ts")}'`));
 	const tomlPath = (value: string) => JSON.stringify(value.replace(/\\/g, "/"));
-	const config = join(root.path, "herdr-bot.toml");
+	const config = join(root.path, "pi-argonauts.toml");
 	const node = Bun.which("node");
 	if (!node) throw new Error("Node.js is required for the isolated chief");
 	const peer = join(root.path, "pi-durable/dist/cli.mjs");
@@ -93,7 +93,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	function agentResponse(route: string, nativeId: string, body: Record<string, unknown> = {}) {
 		const { agentId, token } = admission(nativeId);
 		return fetch(`${endpoint}${route}`, { method: "POST", headers: {
-			"content-type": "application/json", "x-herdr-agent-id": agentId, authorization: `Bearer ${token}`,
+			"content-type": "application/json", "x-argo-agent-id": agentId, authorization: `Bearer ${token}`,
 		}, body: JSON.stringify({ ...body, agentId }) });
 	}
 	return {

@@ -43,8 +43,8 @@ const BUDGET_COMMAND = "budget";
  * What connect-bot's own words say about an arm the panel refused, and about one it accepted: the
  * receipt names the sessions the panel reports online, which the run's own panel answers with one.
  */
-const ARM_REFUSED_MESSAGE = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
-const ARM_ACCEPTED_MESSAGE = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const ARM_REFUSED_MESSAGE = "无法连接 Pi-Argonauts，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
+const ARM_ACCEPTED_MESSAGE = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 
 /**
  * How long the run's capture endpoint holds the exchange that gets cancelled: long enough that the

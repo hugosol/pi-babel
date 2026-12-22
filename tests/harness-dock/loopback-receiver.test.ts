@@ -40,7 +40,7 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 			registration = event;
 			return Response.json({ outcome: "registered", agentId, token, onlineCount: 1, historySaved: true });
 		}
-		if (request.headers.get("authorization") !== "Bearer " + token || request.headers.get("x-herdr-agent-id") !== agentId) return new Response(null, { status: 403 });
+		if (request.headers.get("authorization") !== "Bearer " + token || request.headers.get("x-argo-agent-id") !== agentId) return new Response(null, { status: 403 });
 		if (event.kind === "state") states.push(event.data);
 		if (event.kind === "unregister") released = true;
 		return Response.json({ outcome: "accepted" });

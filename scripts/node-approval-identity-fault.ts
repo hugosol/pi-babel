@@ -30,7 +30,7 @@ if (endpoint.hostname !== "127.0.0.1" || Number(endpoint.port) < 49152 || Number
 const root = { ...createRunRoot("ticket12-identity"), workDir: header.cwd };
 const env: Record<string, string | undefined> = Object.fromEntries(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"].map(name => [name, root.path]));
 env.OMP_CODING_AGENT_DIR = root.agentDir;
-for (const key of ["HERDR_BOT_LAUNCH_ID", "HERDR_BOT_LAUNCH_TARGET_ID", "HERDR_BOT_CONNECT_BOT_ENTRYPOINT"]) env[key] = undefined;
+for (const key of ["PI_ARGONAUTS_LAUNCH_ID", "PI_ARGONAUTS_LAUNCH_TARGET_ID", "PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT"]) env[key] = undefined;
 const providerName = config.model.slice(0, config.model.indexOf("/"));
 for (const name of ["models.json", "models.yml"]) {
   const source = join(config.agent, name);

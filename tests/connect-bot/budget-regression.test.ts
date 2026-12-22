@@ -6,7 +6,7 @@
  * failed or timed-out request is still dropped rather than retried, backed off or compensated for;
  * the background push still ends the connection on the third consecutive failure and still resets
  * on a success; and the command and lifecycle paths still send the panel's own protocol, verified
- * by the actual herdr-bot receiving a whole session.
+ * by the actual pi-argonauts receiving a whole session.
  *
  * Two kinds of evidence are kept apart, because they answer different questions. The controlled
  * runs (`support/budget-probe.ts`) drive the extension as the loader does in a process of its own
@@ -14,7 +14,7 @@
  * standing on a {@link ControlledClock} the run advances by exact virtual milliseconds, so a beat's
  * *period* is what produces it and a cancelled interval produces nothing; the panel behind them is
  * a real local HTTP service whose own receipt record and answer bodies are read off the wire. The
- * interop run drives the same extension at the actual herdr-bot panel, whose own read side is where
+ * interop run drives the same extension at the actual pi-argonauts panel, whose own read side is where
  * the registered row, its states and its removal are read back.
  *
  * Nothing here re-states a constant. The cadence is proven by advancing exactly one period and
@@ -33,7 +33,7 @@ import * as path from "node:path";
 import { CONNECT_BOT } from "../../extensions/connect-bot/definition";
 import { readConfig } from "../../framework/core/config";
 import { REPO_ROOT } from "../harness-dock/baseline";
-import { type HerdrBotPanel, publishedViews, startHerdrBot } from "./support/herdr-bot";
+import { type PiArgonautsPanel, publishedViews, startPiArgonauts } from "./support/pi-argonauts";
 import { cleanupPanelTest, registered } from "./support/panel-protocol";
 import { createRunRoot, type ProbeReport, type SentRequest, runProbe } from "./support/probe-run";
 
@@ -64,17 +64,17 @@ const HEARTBEAT_PERIOD_MS = 10_000;
 /** The one session-event route the protocol fixes, as the panel receives it. */
 const EVENTS_PATH = "/api/sessions/events";
 /** Arm success, verbatim, for one online session: what the panel's registered receipt produces. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** Arm failure: the panel's answer never registered this session. */
-const ARM_FAILED = `无法连接 herdr-bot，未启用；登记请求超时（${TIGHT_BUDGET_MS}ms），请检查后端响应；远端登记结果未确认`;
+const ARM_FAILED = `无法连接 Pi-Argonauts，未启用；登记请求超时（${TIGHT_BUDGET_MS}ms），请检查后端响应；远端登记结果未确认`;
 /** The `off` that happened locally while the panel never answered its unregister. */
-const PANEL_SILENT = "已在本地断开 herdr-bot；远端注销未确认";
+const PANEL_SILENT = "已在本地断开 Pi-Argonauts；远端注销未确认";
 /** The `off` the panel answered. */
-const DISCONNECTED = "已断开 herdr-bot 面板";
+const DISCONNECTED = "已断开 Pi-Argonauts 面板";
 /** The first failure of an outage, verbatim from the frozen baseline. */
-const FIRST_FAILURE = "与 herdr-bot 面板连接中断；若持续失败将自动断开";
+const FIRST_FAILURE = "与 Pi-Argonauts 面板连接中断；若持续失败将自动断开";
 /** The budget running out, verbatim from the frozen baseline. */
-const AUTO_DISARM = "与 herdr-bot 连接中断，已断开；重新执行 /connect-bot 可重连";
+const AUTO_DISARM = "与 Pi-Argonauts 连接中断，已断开；重新执行 /connect-bot 可重连";
 
 /** One request the local panel received: what it was and when it arrived. */
 interface PanelRequest {
@@ -205,8 +205,8 @@ function panelFor(script?: PanelScript): Panel {
 	return panel;
 }
 
-async function panelAt(): Promise<HerdrBotPanel> {
-	const panel = await startHerdrBot();
+async function panelAt(): Promise<PiArgonautsPanel> {
+	const panel = await startPiArgonauts();
 	running.push({ dispose: () => panel.stop() });
 	return panel;
 }
@@ -386,7 +386,7 @@ describe("the background push still ends the connection on the third consecutive
 	});
 });
 
-describe("the protocol the actual herdr-bot panel receives is the frozen one (P23)", () => {
+describe("the protocol the actual pi-argonauts panel receives is the frozen one (P23)", () => {
 	test(
 		"a whole session — register, beats, state moves, unregister — is what the real panel records and answers",
 		async () => {
@@ -409,7 +409,7 @@ describe("the protocol the actual herdr-bot panel receives is the frozen one (P2
 			if (!receipt || typeof receipt !== "object" || !("agentId" in receipt) || typeof receipt.agentId !== "string") throw new Error("panel omitted Agent identity in register receipt");
 			const { agentId } = receipt;
 			expect(report.sent[0]?.headers).toEqual({ "content-type": "application/json" });
-			expect(report.sent.slice(1).map(request => request.headers)).toEqual(report.sent.slice(1).map(() => ({ "content-type": "application/json", "x-herdr-agent-id": agentId, authorization: "Bearer [redacted]" })));
+			expect(report.sent.slice(1).map(request => request.headers)).toEqual(report.sent.slice(1).map(() => ({ "content-type": "application/json", "x-argo-agent-id": agentId, authorization: "Bearer [redacted]" })));
 			expect(report.sent.map(request => request.proxy)).toEqual(report.sent.map(() => false));
 
 			// The envelopes: the register carrying the session facts the harness read, the arm's own

@@ -27,7 +27,7 @@ if (!header?.cwd || !existsSync(header.cwd)) throw new Error("Owned native histo
 const root = { ...ownedRoot, workDir: header.cwd };
 const env: Record<string, string | undefined> = Object.fromEntries(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"].map(name => [name, root.path]));
 env.OMP_CODING_AGENT_DIR = root.agentDir;
-for (const key of ["HERDR_BOT_LAUNCH_ID", "HERDR_BOT_LAUNCH_TARGET_ID", "HERDR_BOT_CONNECT_BOT_ENTRYPOINT"]) env[key] = undefined;
+for (const key of ["PI_ARGONAUTS_LAUNCH_ID", "PI_ARGONAUTS_LAUNCH_TARGET_ID", "PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT"]) env[key] = undefined;
 for (const name of ["models.json", "models.yml", "settings.json", "config.yml"]) {
 	const source = join(config.agent, name);
 	if (existsSync(source)) copyFileSync(source, join(root.agentDir, name));

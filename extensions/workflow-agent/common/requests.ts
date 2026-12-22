@@ -15,7 +15,7 @@ export interface WorkflowResponse {
 
 const localMessages = {
 	"session-unavailable": "公共 Session 未提供活动原生身份；未发送请求。",
-	"agent-unavailable": "当前原生会话没有可用的 herdr-bot Agent 接入；未发送请求。",
+	"agent-unavailable": "当前原生会话没有可用的 pi-argonauts Agent 接入；未发送请求。",
 	cancelled: "请求已取消；未发送请求。",
 };
 

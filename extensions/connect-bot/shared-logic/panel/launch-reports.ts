@@ -29,7 +29,7 @@ export class LaunchReports {
 	constructor() {
 		// Snapshot the launcher’s correlation when this wrapper binds, not when a
 		// potentially delayed native session_start is delivered.
-		const launchId = process.env.HERDR_BOT_LAUNCH_ID;
+		const launchId = process.env.PI_ARGONAUTS_LAUNCH_ID;
 		if (launchId) this.#wire = { launchId };
 	}
 

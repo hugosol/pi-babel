@@ -40,16 +40,16 @@ const sessionOf = (scenario: string) => `budget-${scenario}`;
 /** The one session-event route, as the panel receives it. */
 const EVENTS_PATH = "/api/sessions/events";
 /** Arm success, verbatim, for one online session: what the panel's receipt produces. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** The `off` that did happen locally while the panel never answered it. */
-const PANEL_SILENT = "已在本地断开 herdr-bot；远端注销未确认";
+const PANEL_SILENT = "已在本地断开 Pi-Argonauts；远端注销未确认";
 /** The `off` the panel answered. */
-const DISCONNECTED = "已断开 herdr-bot 面板";
+const DISCONNECTED = "已断开 Pi-Argonauts 面板";
 /** The notice a session being left gets when another identity takes its place. */
 /** Arm failure: the receipt the panel's answer would have carried never arrived in time. */
-const ARM_FAILED = `无法连接 herdr-bot，未启用；登记请求超时（${SHIPPED_BUDGET_MS}ms），请检查后端响应；远端登记结果未确认`;
+const ARM_FAILED = `无法连接 Pi-Argonauts，未启用；登记请求超时（${SHIPPED_BUDGET_MS}ms），请检查后端响应；远端登记结果未确认`;
 /** The first failure of an outage, verbatim from the frozen baseline: what a dropped beat announces. */
-const FIRST_FAILURE = "与 herdr-bot 面板连接中断；若持续失败将自动断开";
+const FIRST_FAILURE = "与 Pi-Argonauts 面板连接中断；若持续失败将自动断开";
 
 /** One outbound request the probe made, as the run's own recording of it reported it. */
 interface SentRequest {

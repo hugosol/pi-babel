@@ -1,8 +1,8 @@
 /**
- * The actual herdr-bot panel one interop run talks to (P23).
+ * The actual pi-argonauts panel one interop run talks to (P23).
  *
  * The extension's outbound dependency is the real panel, not a stand-in, so the interop run starts
- * the panel itself: the safe_shutdown_shell example of the sibling herdr-bot checkout, on an ephemeral loopback
+ * the panel itself: the safe_shutdown_shell example of the sibling pi-argonauts checkout, on an ephemeral loopback
  * port, with a configuration file of its own under a temporary directory. Nothing of the user's
  * panel is touched — this instance is a process of its own whose session table lives and dies in
  * memory — and its `mDNS` publishing stays off so the isolated run announces nothing on the
@@ -15,7 +15,7 @@
  * the state each report moved it to, and the removal the unregister performed — rather than a
  * client-side re-telling of it.
  *
- * The binary is resolved from `HERDR_BOT_BINARY` when the environment names one, and otherwise from
+ * The binary is resolved from `PI_ARGONAUTS_BINARY` when the environment names one, and otherwise from
  * the sibling checkout's debug example build. This uses the real panel routes and storage with
  * only the power-off action replaced by the panel's own recording implementation. A missing
  * example fails with build instructions; the production executable is never a fallback.
@@ -29,11 +29,11 @@ import * as path from "node:path";
 import { inspect } from "node:util";
 import { REPO_ROOT } from "../../harness-dock/baseline";
 
-/** The environment name that overrides where the herdr-bot binary is taken from. */
-const HERDR_BOT_BINARY_ENV = "HERDR_BOT_BINARY";
+/** The environment name that overrides where the pi-argonauts binary is taken from. */
+const PI_ARGONAUTS_BINARY_ENV = "PI_ARGONAUTS_BINARY";
 
 /** One frame the panel published on its read side. */
-export interface HerdrBotFrame {
+export interface PiArgonautsFrame {
 	/** The named event: `snapshot`, `upsert`, `remove` or `shutdown`. */
 	readonly event: string;
 	/** The frame's JSON payload, as the panel wrote it. */
@@ -53,16 +53,16 @@ export interface PanelSessionView {
 }
 
 /** The isolated panel one interop run drives. */
-export interface HerdrBotPanel {
+export interface PiArgonautsPanel {
 	/** Reject new session records in this panel's database until the check finishes. */
 	withHistoryInsertBlocked(check: () => Promise<void>): Promise<void>;
 	readonly diagnostics: readonly string[];
 	/** Base URL of this instance, e.g. `http://127.0.0.1:53412`. */
 	readonly endpoint: string;
 	/** Every frame the panel has published since this run subscribed, in order. */
-	readonly frames: readonly HerdrBotFrame[];
+	readonly frames: readonly PiArgonautsFrame[];
 	/** Waits for a frame matching `match`, and fails with the frames seen so far after `timeoutMs`. */
-	waitFor(match: (frame: HerdrBotFrame) => boolean, label: string, timeoutMs?: number): Promise<HerdrBotFrame>;
+	waitFor(match: (frame: PiArgonautsFrame) => boolean, label: string, timeoutMs?: number): Promise<PiArgonautsFrame>;
 	/**
 	 * The panel's current session table, read on a connection of its own.
 	 *
@@ -87,11 +87,11 @@ const FRAME_TIMEOUT_MS = 30_000;
 const LISTEN_LINE = /监听：http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)\//;
 
 /** Where the safe panel binary is taken from: an override, or the sibling debug example build. */
-function herdrBotBinary(): string {
-	const named = process.env[HERDR_BOT_BINARY_ENV]?.trim();
+function piArgonautsBinary(): string {
+	const named = process.env[PI_ARGONAUTS_BINARY_ENV]?.trim();
 	if (named !== undefined && named.length > 0) return named;
 	const name = process.platform === "win32" ? "safe_shutdown_shell.exe" : "safe_shutdown_shell";
-	return path.resolve(REPO_ROOT, "..", "herdr-bot", "backend", "target", "debug", "examples", name);
+	return path.resolve(REPO_ROOT, "..", "pi-argonauts", "backend", "target", "debug", "examples", name);
 }
 
 /** Reads one stream line by line, handing every complete line to `onLine`. */
@@ -118,10 +118,10 @@ function writePanelConfig(directory: string): string {
 	// cwd, so copy only this metadata into the isolated run; never use the user's runtime data.
 	const metadataDirectory = path.join(directory, "meta-data");
 	mkdirSync(metadataDirectory);
-	const project = process.env.HERDR_BOT_REPO ?? path.resolve(REPO_ROOT, "..", "herdr-bot");
-	copyFileSync(process.env.HERDR_BOT_METADATA ?? path.join(project, "meta-data", "task-options.toml"),
+	const project = process.env.PI_ARGONAUTS_REPO ?? path.resolve(REPO_ROOT, "..", "pi-argonauts");
+	copyFileSync(process.env.PI_ARGONAUTS_METADATA ?? path.join(project, "meta-data", "task-options.toml"),
 		path.join(metadataDirectory, "task-options.toml"));
-	const file = path.join(directory, "herdr-bot.toml");
+	const file = path.join(directory, "pi-argonauts.toml");
 	// The sessions section declares the two windows this run reads: the panel's own delivered
 	// defaults are 10s online / 30s retention, and a client that beats every 10s sits exactly on
 	// the default's edge — the scan would publish an offline view between two beats and the next
@@ -134,7 +134,6 @@ function writePanelConfig(directory: string): string {
 	writeFileSync(
 		file,
 		[
-			`core.node = 'node'`,
 			`core.roots.data = '.'`,
 			`[core.server]`,
 			`listen_addr = "127.0.0.1:0"`,
@@ -186,7 +185,7 @@ function panelEvents(endpoint: string, signal: AbortSignal): Promise<ReadableStr
 }
 
 /** Parses one server-sent event block into a frame; `undefined` for a keep-alive comment only. */
-function frameOf(block: string): HerdrBotFrame | undefined {
+function frameOf(block: string): PiArgonautsFrame | undefined {
 	let event: string | undefined;
 	let data: string | undefined;
 	for (const line of block.split("\n")) {
@@ -207,7 +206,7 @@ function frameOf(block: string): HerdrBotFrame | undefined {
  */
 async function pumpFrames(
 	body: ReadableStream<Uint8Array>,
-	onFrame: (frame: HerdrBotFrame) => boolean | void,
+	onFrame: (frame: PiArgonautsFrame) => boolean | void,
 ): Promise<void> {
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
@@ -255,7 +254,7 @@ export function isUpsertData(data: unknown): data is { readonly session: PanelSe
 }
 
 /** The session views the panel published, in the order it published them. */
-export function publishedViews(panel: HerdrBotPanel): readonly PanelSessionView[] {
+export function publishedViews(panel: PiArgonautsPanel): readonly PanelSessionView[] {
 	return panel.frames
 		.filter(frame => frame.event === "upsert")
 		.map(frame => {
@@ -273,16 +272,16 @@ export function publishedViews(panel: HerdrBotPanel): readonly PanelSessionView[
  * observed as the panel published it — no frame has to be reconstructed by polling the panel
  * afterwards.
  */
-export async function startHerdrBot(): Promise<HerdrBotPanel> {
-	const binary = herdrBotBinary();
+export async function startPiArgonauts(): Promise<PiArgonautsPanel> {
+	const binary = piArgonautsBinary();
 	if (!existsSync(binary)) {
 		throw new Error(
-			`the interop run needs herdr-bot's safe_shutdown_shell, but no binary is at ${binary}; ` +
-				`build it with \`cargo build --example safe_shutdown_shell --manifest-path ../herdr-bot/backend/Cargo.toml\` ` +
-				`or name an existing safe example in ${HERDR_BOT_BINARY_ENV} (never the production herdr-bot executable)`,
+			`the interop run needs pi-argonauts's safe_shutdown_shell, but no binary is at ${binary}; ` +
+				`build it with \`cargo build --example safe_shutdown_shell --manifest-path ../pi-argonauts/backend/Cargo.toml\` ` +
+				`or name an existing safe example in ${PI_ARGONAUTS_BINARY_ENV} (never the production pi-argonauts executable)`,
 		);
 	}
-	const directory = mkdtempSync(path.join(tmpdir(), "herdr-bot-interop-"));
+	const directory = mkdtempSync(path.join(tmpdir(), "pi-argonauts-interop-"));
 	const child = Bun.spawn([binary, "--config", writePanelConfig(directory)], {
 		cwd: directory,
 		stdout: "pipe",
@@ -307,8 +306,8 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 		output.push(`stderr read failed: ${String(error)}`);
 	});
 
-	void child.exited.then(code => bound.reject(new Error(`herdr-bot exited before binding (exit ${code})`)));
-	const timer = setTimeout(() => bound.reject(new Error(`herdr-bot did not bind within ${START_TIMEOUT_MS}ms`)), START_TIMEOUT_MS);
+	void child.exited.then(code => bound.reject(new Error(`pi-argonauts exited before binding (exit ${code})`)));
+	const timer = setTimeout(() => bound.reject(new Error(`pi-argonauts did not bind within ${START_TIMEOUT_MS}ms`)), START_TIMEOUT_MS);
 	try {
 		await bound.promise;
 		if (!output.some(line => line.includes("安全壳已启动"))) {
@@ -321,7 +320,7 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 		await Promise.all([stdout, stderr]);
 		rmSync(directory, { recursive: true, force: true });
 		throw new Error(
-			`herdr-bot startup failed (binary ${binary}, child exit before cleanup: ${exitCode}); ` +
+			`pi-argonauts startup failed (binary ${binary}, child exit before cleanup: ${exitCode}); ` +
 			`${inspect(error, { depth: 4 })}; panel output:\n${output.join("\n")}`,
 			{ cause: error },
 		);
@@ -330,8 +329,8 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 	}
 
 	const endpoint = `http://127.0.0.1:${port!}`;
-	const frames: HerdrBotFrame[] = [];
-	const waiters: Array<{ readonly match: (frame: HerdrBotFrame) => boolean; readonly settle: (frame: HerdrBotFrame) => void; readonly reject: (error: Error) => void }> = [];
+	const frames: PiArgonautsFrame[] = [];
+	const waiters: Array<{ readonly match: (frame: PiArgonautsFrame) => boolean; readonly settle: (frame: PiArgonautsFrame) => void; readonly reject: (error: Error) => void }> = [];
 	let readFailure: Error | undefined;
 	const abort = new AbortController();
 	const subscription = panelEvents(endpoint, abort.signal)
@@ -352,9 +351,9 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 			for (const waiter of waiters.splice(0)) waiter.reject(readFailure);
 		});
 
-	const panel: HerdrBotPanel = {
+	const panel: PiArgonautsPanel = {
 		async withHistoryInsertBlocked(check) {
-			using db = new Database(path.join(directory, "herdr-bot.db"), { readwrite: true });
+			using db = new Database(path.join(directory, "pi-argonauts.db"), { readwrite: true });
 			// The backend writes through a different connection, so the trigger cannot be TEMP.
 			db.run(`CREATE TRIGGER block_session_insert BEFORE INSERT ON sessions
 				BEGIN SELECT RAISE(ABORT, 'blocked history write'); END`);
@@ -371,7 +370,7 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 			if (readFailure !== undefined) throw readFailure;
 			const existing = frames.find(match);
 			if (existing !== undefined) return existing;
-			const { promise, resolve, reject } = Promise.withResolvers<HerdrBotFrame>();
+			const { promise, resolve, reject } = Promise.withResolvers<PiArgonautsFrame>();
 			const waiter = { match, settle: resolve, reject };
 			waiters.push(waiter);
 			const timeout = setTimeout(() => {
@@ -419,7 +418,7 @@ export async function startHerdrBot(): Promise<HerdrBotPanel> {
 		const exitCode = child.exitCode;
 		await panel.stop();
 		throw new Error(
-			`herdr-bot subscription failed (endpoint ${endpoint}, binary ${binary}, child exit before cleanup: ${exitCode}); ` +
+			`pi-argonauts subscription failed (endpoint ${endpoint}, binary ${binary}, child exit before cleanup: ${exitCode}); ` +
 			`${inspect(error, { depth: 4 })}; panel output:\n${output.join("\n")}`,
 			{ cause: error },
 		);

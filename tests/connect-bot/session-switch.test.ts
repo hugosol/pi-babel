@@ -33,7 +33,7 @@ import { type OmpDouble, ompDouble } from "./support/omp-double";
 /** The owner key the framework resolves for one main session. */
 const ownerKey = (sessionId: string) => `main:${sessionId}`;
 /** Arm success, verbatim, for one online session. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 
 /** One outbound request the extension made, as the framework's call received it. */
 interface Request {
@@ -114,8 +114,8 @@ afterEach(() => {
 // A readiness request in flight still belongs to the originating native owner.
 test("launch evidence retires with the originating native owner without blocking ordinary registration", async () => {
 	jest.useFakeTimers();
-	const previousId = process.env.HERDR_BOT_LAUNCH_ID;
-	process.env.HERDR_BOT_LAUNCH_ID = "dock-launch-first-owner";
+	const previousId = process.env.PI_ARGONAUTS_LAUNCH_ID;
+	process.env.PI_ARGONAUTS_LAUNCH_ID = "dock-launch-first-owner";
 	const readyResponse = Promise.withResolvers<HttpRequestResult>();
 	const peer = panel(kind => kind === "launch_ready" ? readyResponse.promise : panelAnswer(200, {}));
 	const host = bound(peer.request);
@@ -173,7 +173,7 @@ test("launch evidence retires with the originating native owner without blocking
 		]);
 		reloaded.shutdown(active);
 
-		process.env.HERDR_BOT_LAUNCH_ID = "dock-launch-terminates-before-ready";
+		process.env.PI_ARGONAUTS_LAUNCH_ID = "dock-launch-terminates-before-ready";
 		const terminating = bound(peer.request);
 		terminating.startSession(active);
 		terminating.shutdown(active);
@@ -186,8 +186,8 @@ test("launch evidence retires with the originating native owner without blocking
 		]);
 	} finally {
 		readyResponse.resolve(panelAnswer(200, {}));
-		if (previousId === undefined) delete process.env.HERDR_BOT_LAUNCH_ID;
-		else process.env.HERDR_BOT_LAUNCH_ID = previousId;
+		if (previousId === undefined) delete process.env.PI_ARGONAUTS_LAUNCH_ID;
+		else process.env.PI_ARGONAUTS_LAUNCH_ID = previousId;
 	}
 });
 
@@ -316,7 +316,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		await settleAll();
 
 		expect(requests[2]?.init.timeoutMs).toBe(connectBotConfig().requestTimeoutMs);
-		expect(double.notifications).toEqual([CONNECTED, "已在本地断开 herdr-bot；远端注销未确认"]);
+		expect(double.notifications).toEqual([CONNECTED, "已在本地断开 Pi-Argonauts；远端注销未确认"]);
 		expect(botSessions.get(ownerKey("switch-silent-new"))).toBeUndefined();
 		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
 	});

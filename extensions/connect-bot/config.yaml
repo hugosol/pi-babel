@@ -1,4 +1,4 @@
-# The herdr-bot panel this extension registers sessions with.
+# The Pi-Argonauts panel this extension registers sessions with.
 #
 # The file is the machine's single source for the panel's values: the framework reads and
 # validates it before the extension registers anything, and no default or fallback lives in
@@ -6,7 +6,7 @@
 # invented value.
 #
 # Same host, so loopback: the panel listens on 0.0.0.0:18787 and a loopback address answers in
-# milliseconds. The panel's mDNS name (herdr-bot.local) is for browsers and LAN devices; resolving
+# milliseconds. The panel's mDNS name (pi-argonauts.local) is for browsers and LAN devices; resolving
 # it can take longer than the request budget below on first use (1000ms as shipped), which reads
 # as a failed arm.
 # Point this at another host only when the panel really runs there.
@@ -23,7 +23,7 @@ endpoint: "http://127.0.0.1:18787"
 # value takes effect only with the next process (a restart).
 #
 # This budget is the client's own: the panel's online window and scan cadence are server-side
-# numbers derived from nothing sent here — adjusting this budget needs no change to herdr-bot — and
+# numbers derived from nothing sent here — adjusting this budget needs no change to Pi-Argonauts — and
 # a request that times out does not prove the panel did not handle it. Panel session registration
 # (the row's presence) and Panel session online status (the panel's own judgement) stay two
 # different things.

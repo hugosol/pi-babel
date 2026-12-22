@@ -157,7 +157,7 @@ test("AH31 installed OMP keeps a selected cwd despite a live different header", 
 		writeFileSync(path.join(root.captureDir, RELEASE), "release");
 		const run = await startTerminal(root, omp, [
 			"-e", connectBot, "--offline", "--no-lsp", "--no-title", `--cwd=${root.workDir}`, "--resume", file,
-		], { HERDR_BOT_LAUNCH_ID: "omp-cwd", HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { PI_ARGONAUTS_LAUNCH_ID: "omp-cwd", PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot });
 		let confirmExit: (() => void) | undefined;
 		try {
 			const native = await run.until("resumed native session", () => run.observations().find(e => e.kind === "native-start-held"));
@@ -200,7 +200,7 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 		const run = await startTerminal(root, omp, [
 			"-e", path.join(import.meta.dir, "fixtures/extension-root/provider.ts"), "-e", connectBot,
 			"--model", "dock-gateway/dock-model", "--offline", "--no-lsp", "--no-title",
-		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot });
 		let confirmExit: (() => void) | undefined;
 		let exit: number;
 		try {
@@ -244,7 +244,7 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 			expect(messages.filter(message => message.kind === "launch_ready")).toEqual([reported]);
 			run.type("/connect-bot off\r");
 			await run.until("managed OMP unregister", () => messages.find(message => message.kind === "unregister" && "agentId" in message && message.agentId === "omp-managed"));
-			await run.until("OMP disconnect receipt", () => run.outputContains("已断开 herdr-bot 面板") || undefined);
+			await run.until("OMP disconnect receipt", () => run.outputContains("已断开 Pi-Argonauts 面板") || undefined);
 		} finally {
 			exit = await run.close().finally(confirmExit);
 			console.log(`ready dock: OMP ${omp.version} (${[omp.path, ...omp.argvPrefix].join(" ")}); owned process exited ${exit}; controlled loopback provider`);
@@ -288,7 +288,7 @@ test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on firs
 				...args, ...(native === undefined ? [] : ["--session", native.file]),
 			], {
 				PI_PROGRAM_STATUS: "1", DOCK_READY_PI_MODAL: phase === "first" ? "1" : "0",
-				HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot,
+				PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot,
 			});
 			try {
 				if (phase === "first") {
@@ -359,7 +359,7 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 		}
 		if (!report.kind.startsWith("launch_")) {
 			const authorization = request.headers.get("authorization");
-			if (!report.agentId || report.agentId !== request.headers.get("x-herdr-agent-id") || authorization !== `Bearer pi-test-token-${registrations}`) {
+			if (!report.agentId || report.agentId !== request.headers.get("x-argo-agent-id") || authorization !== `Bearer pi-test-token-${registrations}`) {
 				return Response.json({ code: "invalid-agent-credentials" }, { status: 401 });
 			}
 			authenticated.push({ kind: report.kind, agentId: report.agentId, authorization });
@@ -373,7 +373,7 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 		const run = await startTerminal(root, cli, [
 			"-e", ambientManual, "-e", connectBot,
 			"--model", selector, "--no-mcp", "--no-approve", "--tui-mode", "regular",
-		], { HERDR_BOT_LAUNCH_ID: launch.launchId, HERDR_BOT_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot });
 		try {
 			const identity = await run.until("production launch identity", () => messages.find(message => message.kind === "launch_identity"));
 			const ready = await run.until("production launch ready", () => messages.find(message => message.kind === "launch_ready"));
@@ -405,7 +405,7 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 
 			run.type("/connect-bot off\r");
 			await run.until("authenticated off", () => authenticated.find(event => event.kind === "unregister" && event.agentId === "pi-agent-2"));
-			await run.until("local off receipt", () => run.outputContains("已断开 herdr-bot 面板") || undefined);
+			await run.until("local off receipt", () => run.outputContains("已断开 Pi-Argonauts 面板") || undefined);
 			run.type("/new\r");
 			const disconnectedOwner = await run.until("native owner changes after off", () => run.observations().find(event => event.kind === "session_start" && event.session !== nativeId && event.session !== replacement.session));
 			const offlineInput = "pi-offline-owner-input";

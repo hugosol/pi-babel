@@ -1,4 +1,4 @@
-const SLOT: unique symbol = Symbol.for("pi-pidgin.herdr-agent-connection");
+const SLOT: unique symbol = Symbol.for("pi-pidgin.argo-agent-connection");
 
 /** Transport-only credentials issued for one admission. */
 export interface AgentCredentials {
@@ -21,7 +21,7 @@ export type AgentConnection = AgentCredentials & AgentScope & {
 export function agentCredentials(agentId: string, token: string): AgentCredentials {
 	return {
 		agentId,
-		headers: () => ({ "x-herdr-agent-id": agentId, authorization: `Bearer ${token}` }),
+		headers: () => ({ "x-argo-agent-id": agentId, authorization: `Bearer ${token}` }),
 		redact: text => text.includes(token) ? text.split(token).join("[redacted]") : text,
 	};
 }

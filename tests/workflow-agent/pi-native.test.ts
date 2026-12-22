@@ -42,7 +42,7 @@ test(check, async () => {
 			token = `pi-workflow-test-token-${++registration}`;
 			return Response.json({ outcome: "registered", onlineCount: 1, agentId, token, historySaved: true });
 		}
-		if (!token || payload.agentId !== agentId || request.headers.get("x-herdr-agent-id") !== agentId || request.headers.get("authorization") !== `Bearer ${token}` || "sessionId" in payload) {
+		if (!token || payload.agentId !== agentId || request.headers.get("x-argo-agent-id") !== agentId || request.headers.get("authorization") !== `Bearer ${token}` || "sessionId" in payload) {
 			return Response.json({ code: "invalid-agent-credentials" }, { status: 401 });
 		}
 		if (path === "/api/sessions/events") {
@@ -75,7 +75,7 @@ test(check, async () => {
 		} });
 		const running = session = await PiSession.start({ cli, runRoot: root,
 			entrypoint: [join(deployment, "entrypoints/pi-auto/connect-bot.ts"), join(deployment, "entrypoints/pi-auto/node-agent.ts")],
-			selector: "workflow-fixture/fixture", env: { HERDR_BOT_LAUNCH_ID: undefined, HERDR_BOT_LAUNCH_TARGET_ID: undefined } });
+			selector: "workflow-fixture/fixture", env: { PI_ARGONAUTS_LAUNCH_ID: undefined, PI_ARGONAUTS_LAUNCH_TARGET_ID: undefined } });
 		const readinessDeadline = Promise.withResolvers<never>();
 		const deadline = setTimeout(() => readinessDeadline.reject(new Error(`Pi connect-bot did not publish authenticated state: ${running.diagnostics()}`)), 2500);
 		try { await Promise.race([initialState.promise, readinessDeadline.promise]); }

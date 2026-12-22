@@ -1,6 +1,6 @@
 # connect-bot
 
-Joins an agent session to the herdr-bot panel; `/connect-bot` registers the current session,
+Joins an agent session to the Pi-Argonauts panel; `/connect-bot` registers the current session,
 `/connect-bot off` disconnects it. The declaration is [`definition.ts`](definition.ts), its
 harness-independent logic is under [`shared-logic/`](shared-logic). Its OMP assembly is
 [`harnesses/omp-assembly.ts`](harnesses/omp-assembly.ts), and its Pi assembly is
@@ -49,7 +49,7 @@ remote row expires under the backend's policy.
 
 ## Managed launch observations
 
-Each new process (including Resume) receives its own `HERDR_BOT_LAUNCH_ID`. On startup,
+Each new process (including Resume) receives its own `PI_ARGONAUTS_LAUNCH_ID`. On startup,
 connect-bot publishes through the existing `POST /api/sessions/events` interface. The envelope is
 `{sessionId, kind, data: {launchId, harness, pid, cwd, sessionFile?}}`. `sessionId` and the
 optional `sessionFile` are native session manager readings; a native path need not have been
@@ -80,7 +80,7 @@ evidence; a host receipt is not a `launch_identity` or `launch_ready` event.
   best effort on process exit, so the receiver must also check live target/owner validity and
   reject late reports after withdrawal.
 
-The launcher sets `HERDR_BOT_CONNECT_BOT_ENTRYPOINT` to the configured absolute entrypoint path.
+The launcher sets `PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT` to the configured absolute entrypoint path.
 When the launch ID is present, only the wrapper with that canonical path
 binds. The selected wrapper admits the first managed startup even if its ordinary policy is manual.
 A Pi replacement runtime uses the same wrapper but cannot reuse the consumed launch proof.
@@ -103,9 +103,10 @@ automatic repeat of a registration write.
 `history-interop.test.ts` exercises explicit recovery over real HTTP and isolated panel storage,
 without executing any real shutdown. The shared panel helper defaults to the sibling checkout's
 `backend/target/debug/examples/safe_shutdown_shell(.exe)`, built with
-`cargo build --example safe_shutdown_shell --manifest-path ../herdr-bot/backend/Cargo.toml`.
-For a checkout elsewhere (including a temporary worktree), set `HERDR_BOT_BINARY` to that safe example
-and `HERDR_BOT_METADATA` to its delivered `meta-data/task-options.toml`. The helper rejects a missing
+`cargo build --example safe_shutdown_shell --manifest-path ../pi-argonauts/backend/Cargo.toml`.
+For a checkout elsewhere, set `PI_ARGONAUTS_REPO` to its absolute path,
+`PI_ARGONAUTS_BINARY` to the safe example and `PI_ARGONAUTS_METADATA` to the delivered
+`meta-data/task-options.toml`. The helper rejects a missing
 example with build instructions and rejects a non-safe backend before sending any panel requests;
 it never falls back to the production executable, whose power-off action is real. Each instance
 uses its own configuration and storage, binds an ephemeral loopback port, and reads both subscription
@@ -235,7 +236,7 @@ included. Every event uses `POST /api/sessions/events`.
 | `heartbeat`, `state`, `unregister` | `{kind,agentId,data?}` |
 
 Only register and launch observations are unauthenticated bootstrap events. Other events carry
-`x-herdr-agent-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
+`x-argo-agent-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
 offline retained Agent. An invalid token ends local reporting without attempting to register.
 
 Pi and OMP report the current native session name in `register.data.sessionName`. A string gives
@@ -310,7 +311,7 @@ registration (the panel's row) is a different thing from Panel session online st
 judgement that a row has been heard from recently enough). The panel's two session windows
 (`[sessions] online_timeout_seconds`, delivered default 10s, and `offline_retention_seconds`,
 default 30s) and its fixed 5s scan cadence are server-side numbers derived from nothing this
-extension sends, so adjusting `requestTimeoutMs` requires **no change to herdr-bot**
+extension sends, so adjusting `requestTimeoutMs` requires **no change to Pi-Argonauts**
 ([`tests/connect-bot/panel-registration-lifecycle.test.ts`](../../tests/connect-bot/panel-registration-lifecycle.test.ts)).
 Both terms are this context's vocabulary in [GLOSSARY.md](GLOSSARY.md).
 
@@ -328,9 +329,9 @@ isolated panel; do not point any of this at the formal panel, the default agent 
 session.
 
 The real-panel test helper copies the sibling checkout's `meta-data/task-options.toml` into each
-run's temporary working directory. Current herdr-bot requires that catalog at startup; relative
+run's temporary working directory. Pi-Argonauts requires that catalog at startup; relative
 paths resolve from the process working directory, not from `--config`. Only the delivered metadata
-is copied: `.data/` and all runtime state stay isolated. `HERDR_BOT_BINARY` overrides the executable,
+is copied: `.data/` and all runtime state stay isolated. `PI_ARGONAUTS_BINARY` overrides the executable,
 not the catalog source, so it must accept the current sibling checkout's metadata format.
 
 ```bash
@@ -342,16 +343,22 @@ mkdir -p "$ACCEPT_ROOT/agent-state" "$ACCEPT_ROOT/sessions" "$ACCEPT_ROOT/work" 
 cp -r framework adapters entrypoints "$ACCEPT_ROOT/deployment/"
 cp -r extensions/connect-bot "$ACCEPT_ROOT/deployment/extensions/"
 
-# An isolated herdr-bot: its own metadata and working directory, mDNS off.
+# An isolated Pi-Argonauts panel: its own metadata and working directory, mDNS off.
 # Reserve 18788 for this run; the formal panel uses 18787.
 mkdir -p "$ACCEPT_ROOT/panel/meta-data"
-cp ../herdr-bot/meta-data/task-options.toml "$ACCEPT_ROOT/panel/meta-data/"
-PANEL_BINARY=$(realpath "${HERDR_BOT_BINARY:-../herdr-bot/backend/target/release/herdr-bot.exe}")
-cat > "$ACCEPT_ROOT/panel/herdr-bot.toml" <<'TOML'
+PROJECT=$(realpath "${PI_ARGONAUTS_REPO:-../pi-argonauts}")
+cp "${PI_ARGONAUTS_METADATA:-$PROJECT/meta-data/task-options.toml}" "$ACCEPT_ROOT/panel/meta-data/"
+PANEL_BINARY=$(realpath "${PI_ARGONAUTS_BINARY:-$PROJECT/backend/target/debug/examples/safe_shutdown_shell.exe}")
+cat > "$ACCEPT_ROOT/panel/pi-argonauts.toml" <<TOML
+core.node = 'node'
+core.roots.data = '.'
+[core.server]
 listen_addr = "127.0.0.1:18788"
 
-[herdr]
-workspace_name = 'unused'
+[core.agent_host]
+active = 'tui'
+implementations.tui.entry = '$PROJECT/agent-host/herdr-tui/index.mts'
+implementations.tui.config = { workspace_name = 'unused', executable = 'unused-herdr.exe' }
 
 [sessions]
 online_timeout_seconds = 30
@@ -368,15 +375,15 @@ working_directory = '.'
 [mdns]
 enabled = false
 TOML
-(cd "$ACCEPT_ROOT/panel" && "$PANEL_BINARY" --config herdr-bot.toml)
+(cd "$ACCEPT_ROOT/panel" && "$PANEL_BINARY" --config pi-argonauts.toml)
 
 # In another terminal, point only the deployment copy at that panel.
 printf 'endpoint: "http://127.0.0.1:18788"\nrequestTimeoutMs: 1000\n' \
   > "$ACCEPT_ROOT/deployment/extensions/connect-bot/config.yaml"
 ```
 
-The command's `${HERDR_BOT_BINARY:-…}` fallback names the sibling checkout's release build; set
-`HERDR_BOT_BINARY` when the panel binary lives elsewhere. The isolated agent state starts empty, so
+Use only `safe_shutdown_shell` for this check. Set `PI_ARGONAUTS_BINARY` to its absolute path
+if you built it outside the default debug directory. The isolated agent state starts empty, so
 authenticate the chosen model for that state by the host's normal login/API-key step, as the
 [framework isolation rule](../../framework/README.md#human-acceptance-and-cutover) describes — never
 by reading the formal configuration. Launch the automatic entrypoint with that isolated state, and
@@ -391,7 +398,7 @@ PI_CODING_AGENT_DIR="$PWD/$ACCEPT_ROOT/agent-state" "${OMP_CLI:-omp}" \
 
 **P18 — the marker follows the receipt.** At the session's start there is no `🤖 connectBot` line
 and no enabled notice. The startup register is attempted without a command; once the isolated panel
-answers, the notification `已接入 herdr-bot 面板（当前 1 个在线会话）` appears (the count is the
+answers, the notification `已接入 Pi-Argonauts 面板（当前 1 个在线会话）` appears (the count is the
 panel's own) and the marker line appears with it. A recording from before launch through that
 notice is the evidence. A prompt submitted before admission must not send a model request until
 admission is confirmed. The panel's read side
@@ -401,7 +408,7 @@ exactly by the held-register case above; the visual check confirms how those two
 
 **P19 — a failed registration stays off.** Stop the panel, exit the session, and launch the same
 automatic entrypoint again in a fresh process. The terminal shows
-`无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态`, no marker and no enabled notice. Type a prompt: the
+`无法连接 Pi-Argonauts，未启用；连接失败，请检查面板地址和监听状态`, no marker and no enabled notice. Type a prompt: the
 input is refused without reaching the model. Restart the panel, then run `/connect-bot`; the marker
 and connected notice appear. Submit a new prompt and verify only that prompt runs. Alternatively,
 use `/connect-bot off` to continue ordinary conversation without Agent authority.

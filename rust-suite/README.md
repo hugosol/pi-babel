@@ -1,6 +1,6 @@
 # Rust Suite for OMP
 
-在 herdr-bot 的 OMP Task 中选择 **Rust**。让 `core.agent.toolkit` 指向已准备好依赖的 pi-pidgin 根目录。无需安装 pstack 或 Claude Code。仅启动不会调用 Skill 或提出问题。
+在 Pi-Argonauts 的 OMP Task 中选择 **Rust**。让 `core.agent.toolkit` 指向已准备好依赖的 pi-pidgin 根目录。无需安装 pstack 或 Claude Code。仅启动不会调用 Skill 或提出问题。
 
 独立启动时，在项目目录把以下参数交给已安装的 `omp`，将 `<suite>` 换成本目录的绝对路径。如果项目技能源还不存在，省略最后一项。
 
@@ -23,7 +23,7 @@
 
 研究角色和三层分析角色使用 OMP 原生子代理，默认沿用父会话的模型与推理级别。文档查询优先用 Actionbook 选取操作和选择器，再用独立的 `agent-browser` 会话访问页面。查询参数加 `--force` 会重新获取资料。失败不返回过期资料。缓存位于 `~/.omp/rust-suite/cache/`。
 
-自行准备需要的外部工具。代码导航需 `rust-analyzer`，审查需 Clippy。herdr-bot 包使用 PATH 中的 `actionbook-mcp`。独立启动时需在 OMP 中配置该 MCP。浏览器、审计工具和所需工具链均不会自动安装。缺少工具时查看结果中未执行的部分，不能将部分检查当作完整审计。
+自行准备需要的外部工具。代码导航需 `rust-analyzer`，审查需 Clippy。Pi-Argonauts 包使用 PATH 中的 `actionbook-mcp`。独立启动时需在 OMP 中配置该 MCP。浏览器、审计工具和所需工具链均不会自动安装。缺少工具时查看结果中未执行的部分，不能将部分检查当作完整审计。
 
 ## 项目 Crate Skills
 

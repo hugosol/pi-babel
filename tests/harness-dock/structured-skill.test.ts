@@ -22,7 +22,7 @@ function nodePanel() {
 			admitted = envelope.data?.business === true;
 			return Response.json({ outcome: "registered", agentId: "skill-node", token: "fixture-token", onlineCount: 1, historySaved: true });
 		}
-		if (!admitted || request.headers.get("authorization") !== "Bearer fixture-token" || request.headers.get("x-herdr-agent-id") !== "skill-node") {
+		if (!admitted || request.headers.get("authorization") !== "Bearer fixture-token" || request.headers.get("x-argo-agent-id") !== "skill-node") {
 			return new Response(null, { status: 401 });
 		}
 		if (pathname === "/api/workflow/node/context") return Response.json({ runId: "skill-run", nodeId: "skill-node", executionId: "AH03-execution" });

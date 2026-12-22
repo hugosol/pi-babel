@@ -31,7 +31,7 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 			for await (const chunk of request) chunks.push(Buffer.from(chunk));
 			const payload = Buffer.concat(chunks).toString();
 			const upstream = await fetch(backend.endpoint + request.url, { method: request.method,
-				headers: { "content-type": "application/json", authorization: String(request.headers.authorization ?? ""), "x-herdr-agent-id": String(request.headers["x-herdr-agent-id"] ?? "") }, body: payload });
+				headers: { "content-type": "application/json", authorization: String(request.headers.authorization ?? ""), "x-argo-agent-id": String(request.headers["x-argo-agent-id"] ?? "") }, body: payload });
 			const actual = await upstream.text();
 			wire.push({ path: request.url, request: JSON.parse(payload), status: upstream.status, response: JSON.parse(actual), dropped: drop });
 			if (drop) { request.socket.destroy(); return; }

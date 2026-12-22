@@ -19,10 +19,10 @@ export function envelopeOf({ init }: { readonly init: HttpRequestOptions; readon
 	const event = JSON.parse(init.body ?? "") as WireEnvelope;
 	const headers = new Headers(init.headers);
 	if (event.kind === "register" || event.kind.startsWith("launch_")) {
-		if (!event.sessionId || event.agentId || headers.has("authorization") || headers.has("x-herdr-agent-id")) {
+		if (!event.sessionId || event.agentId || headers.has("authorization") || headers.has("x-argo-agent-id")) {
 			throw new Error("invalid bootstrap envelope");
 		}
-	} else if (!event.agentId || event.sessionId || headers.get("x-herdr-agent-id") !== event.agentId || !headers.get("authorization")?.startsWith("Bearer ")) {
+	} else if (!event.agentId || event.sessionId || headers.get("x-argo-agent-id") !== event.agentId || !headers.get("authorization")?.startsWith("Bearer ")) {
 		throw new Error("invalid authenticated Agent envelope");
 	}
 	return event;

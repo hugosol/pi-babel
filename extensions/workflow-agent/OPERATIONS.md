@@ -5,8 +5,8 @@
 ## 1. 部署并配置执行入口
 
 1. 部署固定提交的完整源码，在 checkout 根运行 `bun install --frozen-lockfile`。入口不是可独立复制的脚本。不要把其他进程的 `framework/.runtime` 或原生 Session 数据复制到新部署。
-2. 在部署 checkout 的 [config.yaml](config.yaml) 配置 herdr-bot endpoint 与各请求预算。配置按入口所在地查找，不会使用业务 cwd 中的同名文件。修改后重启相关 Session。
-3. 在 herdr-bot 的 `[tasks].metadata_file` 实际使用的目录中，按执行任务的宿主设置 `node-agent` 固定入口。仅为直接接受 chief 委派的 Task 装配 `chief-report`。使用部署位置的绝对路径，保留原有 Task、Suite 和启动参数，不重复加载同一入口。结束节点不加载普通节点工具。
+2. 在部署 checkout 的 [config.yaml](config.yaml) 配置 Pi-Argonauts endpoint 与各请求预算。配置按入口所在地查找，不会使用业务 cwd 中的同名文件。修改后重启相关 Session。
+3. 在 Pi-Argonauts 的 `[tasks].metadata_file` 实际使用的目录中，按执行任务的宿主设置 `node-agent` 固定入口。仅为直接接受 chief 委派的 Task 装配 `chief-report`。使用部署位置的绝对路径，保留原有 Task、Suite 和启动参数，不重复加载同一入口。结束节点不加载普通节点工具。
 
 | 宿主 | Map 节点执行 | 直接受 chief 委派的 Task |
 | --- | --- | --- |
@@ -44,4 +44,4 @@ bun test tests/harness-dock/native-node-report.test.ts tests/harness-dock/native
 bun test tests/harness-dock/node-report.test.ts tests/harness-dock/node-report-contract.test.ts
 ```
 
-工具协议检查和受控宿主测试不证明真实模型判断或生产授权。真实后端用例须显式选择本次配对的隔离 herdr-bot checkout，使用其 `safe_shutdown_shell` 和 `herdr-fixture`，不要使用生产后端。依赖与证据规则见 [测试约定](../../docs/agents/testing.md)。保存回执、实际文件和原始错误，不保存接入 token。
+工具协议检查和受控宿主测试不证明真实模型判断或生产授权。真实后端用例须显式选择本次配对的隔离 `pi-argonauts` checkout，使用其 `safe_shutdown_shell` 和 `herdr-fixture`，不要使用生产后端。依赖与证据规则见 [测试约定](../../docs/agents/testing.md)。保存回执、实际文件和原始错误，不保存接入 token。

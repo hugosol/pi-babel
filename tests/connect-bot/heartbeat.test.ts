@@ -182,7 +182,7 @@ describe("an armed session beats on its one managed interval with the state it h
 		]);
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
-		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-herdr-agent-id": "test-agent", authorization: "Bearer test-token" });
+		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-argo-agent-id": "test-agent", authorization: "Bearer test-token" });
 		expect(requests[2]?.init.proxy).toBe(false);
 		// A queued push declares the extension's own configured budget — never the register's, and
 		// never an endless one. How long that wait really is, against a panel that answers late, is

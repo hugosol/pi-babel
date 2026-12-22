@@ -58,48 +58,48 @@ export type FeedbackInput =
 export function selectFeedback(input: FeedbackInput): ExtensionFeedback | undefined {
 	switch (input.trigger) {
 		case "arm":
-			return { level: "info", message: `已接入 herdr-bot 面板（当前 ${input.register.onlineCount} 个在线会话）` };
+			return { level: "info", message: `已接入 Pi-Argonauts 面板（当前 ${input.register.onlineCount} 个在线会话）` };
 
 		case "arm-failed":
-			return { level: "error", message: `无法连接 herdr-bot，未启用；${registrationFailureMessage(input.failure)}` };
+			return { level: "error", message: `无法连接 Pi-Argonauts，未启用；${registrationFailureMessage(input.failure)}` };
 
 		case "off":
 			// A confirmed remote release is separate from stopping locally.
 			// An `off` for a session that was not connected happened to nothing, so it says nothing.
 			if (!input.enabledBefore) return undefined;
 			return input.releaseConfirmed
-				? { level: "info", message: "已断开 herdr-bot 面板" }
-				: { level: "error", message: "已在本地断开 herdr-bot；远端注销未确认" };
+				? { level: "info", message: "已断开 Pi-Argonauts 面板" }
+				: { level: "error", message: "已在本地断开 Pi-Argonauts；远端注销未确认" };
 
 		case "connection-revoked":
-			return { level: "error", message: "herdr-bot 接入已失效；如需重新接入，请运行 /connect-bot" };
+			return { level: "error", message: "Pi-Argonauts 接入已失效；如需重新接入，请运行 /connect-bot" };
 
 		case "history-unavailable":
-			return { level: "error", message: "原生会话记录保存失败，未接入 herdr-bot；请检查面板存储后重试" };
+			return { level: "error", message: "原生会话记录保存失败，未接入 Pi-Argonauts；请检查面板存储后重试" };
 
 		case "ungrouped":
 			return { level: "warning", message: "原生会话记录已保留，但未确定 Agent 分组；可重新运行 /connect-bot 重试" };
 
 		case "occupied":
-			return { level: "error", message: "当前 Agent 已由另一业务会话占用，未接入 herdr-bot" };
+			return { level: "error", message: "当前 Agent 已由另一业务会话占用，未接入 Pi-Argonauts" };
 
 		case "session-occupied":
-			return { level: "error", message: "当前原生会话已被占用，未接入 herdr-bot" };
+			return { level: "error", message: "当前原生会话已被占用，未接入 Pi-Argonauts" };
 
 		case "disconnecting":
 			// K: a new activation arrived while the unregister the operator asked for is still on
 			// the wire. It is not queued; the operator can run the command again once it settles.
-			return { level: "error", message: "正在断开 herdr-bot 面板，请稍后重试" };
+			return { level: "error", message: "正在断开 Pi-Argonauts 面板，请稍后重试" };
 
 		case "push-failure":
 			// E / F, and the silence between them: the first failure of an outage announces it once,
 			// the failure that exhausts the budget announces the end of the connection, and every
 			// failure the segment has already accounted for says nothing at all.
 			if (input.action === "notify-first") {
-				return { level: "error", message: "与 herdr-bot 面板连接中断；若持续失败将自动断开" };
+				return { level: "error", message: "与 Pi-Argonauts 面板连接中断；若持续失败将自动断开" };
 			}
 			if (input.action === "notify-disarm") {
-				return { level: "error", message: "与 herdr-bot 连接中断，已断开；重新执行 /connect-bot 可重连" };
+				return { level: "error", message: "与 Pi-Argonauts 连接中断，已断开；重新执行 /connect-bot 可重连" };
 			}
 			return undefined;
 
@@ -109,7 +109,7 @@ export function selectFeedback(input: FeedbackInput): ExtensionFeedback | undefi
 			// one word form.
 			return {
 				level: "error",
-				message: `未知参数「${input.argument}」；用法：/connect-bot（接入 herdr-bot 面板）或 /connect-bot off（断开）。`,
+				message: `未知参数「${input.argument}」；用法：/connect-bot（接入 Pi-Argonauts 面板）或 /connect-bot off（断开）。`,
 			};
 
 		case "no-ui":

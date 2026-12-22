@@ -36,7 +36,7 @@ export async function effectsTransport() {
 			calls.push({ path, body: JSON.parse(body) });
 			const gate = held?.path === path ? held : undefined;
 			if (gate) { held = undefined; response.once("close", gate.closed.resolve); }
-			const upstream = await fetch(`${endpoint}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-herdr-agent-id": String(incoming.headers["x-herdr-agent-id"] ?? ""), authorization: String(incoming.headers.authorization ?? "") }, body });
+			const upstream = await fetch(`${endpoint}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-argo-agent-id": String(incoming.headers["x-argo-agent-id"] ?? ""), authorization: String(incoming.headers.authorization ?? "") }, body });
 			const text = await upstream.text();
 			if (gate) {
 				gate.accepted.resolve({ status: upstream.status, body: JSON.parse(text) });

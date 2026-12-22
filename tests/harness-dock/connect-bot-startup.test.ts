@@ -8,7 +8,7 @@ import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
  * `entrypoints/omp-auto/connect-bot.ts` — against an isolated agent state, a temporary working
  * directory and the dock's own capture endpoint. The panel is either a scripted local endpoint
  * that can hold a register answer (the input-readiness and State-latch cases) or the actual
- * isolated herdr-bot panel (interoperability, read from its own session table).
+ * isolated pi-argonauts panel (interoperability, read from its own session table).
  *
  * The capture endpoint is the independent model request observer: it records the request the
  * harness really sent, independently of the receipt and the extension's marker.
@@ -23,7 +23,7 @@ import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "./fixtures/exten
 import { type RunRoot, createRunRoot } from "./run-root";
 import { ControlledSession, type RpcFrame } from "./session";
 import { customEntries, readSessionLog } from "./session-log";
-import { type HerdrBotPanel, startHerdrBot } from "../connect-bot/support/herdr-bot";
+import { type PiArgonautsPanel, startPiArgonauts } from "../connect-bot/support/pi-argonauts";
 
 
 let harness: InstalledOmp;
@@ -40,9 +40,9 @@ const MARKER_AREA_KEY = "semantic-extensions";
 /** The line connect-bot's declaration renders while its value holds. */
 const MARKER_TEXT = "🤖 connectBot";
 /** What the operator hears when the panel accepted the startup register. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** What the operator hears when the panel did not answer as a register. */
-const ARM_FAILED = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
+const ARM_FAILED = "无法连接 Pi-Argonauts，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
 /** The entry type connect-bot's own State would persist if it were session-entry (it is memory). */
 const STATE_ENTRY_TYPE = "connect-bot:state";
 
@@ -369,7 +369,7 @@ describe("the automatic entrypoint activates on the real host without a command 
 			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
 			panel.refuse();
 
-			expect(await waitFor(() => notices(session!).some(message => message.includes("无法连接 herdr-bot")))).toBe(true);
+			expect(await waitFor(() => notices(session!).some(message => message.includes("无法连接 Pi-Argonauts")))).toBe(true);
 			expect(lastAreaLines(session!)).toBeUndefined();
 			expect(await session.prompt("a turn after the refusal")).toMatchObject({ status: "completed", agentInvoked: true });
 			expect(run.capture.requests()).toHaveLength(1);
@@ -427,14 +427,14 @@ describe("the manual entrypoint keeps its loadable, command-driven behavior (P2,
 });
 
 describe("the automatic path registers with the actual isolated panel (P16, P18)", () => {
-	let panel: HerdrBotPanel | undefined;
+	let panel: PiArgonautsPanel | undefined;
 
 	afterAll(async () => {
 		await panel?.stop();
 	});
 
 	test("the panel's own table shows the startup row, its state report, and the command's removal", async () => {
-		panel = await startHerdrBot();
+		panel = await startPiArgonauts();
 		const run = createRun("connect-bot-real-panel", panel.endpoint);
 		let session: ControlledSession | undefined;
 		try {
