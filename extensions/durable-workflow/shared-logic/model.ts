@@ -77,15 +77,13 @@ export type AutoCloseFact = { status: "closing" } | { status: "closed" }
 	| { status: "failed"; code?: string; message: string }
 	| { status: "skipped"; reason: string };
 
-type AgentIdentity = { agentId?: string };
-
-export type NodeDispatch<Identity = AgentIdentity> = {
+export type NodeDispatch = {
 	attemptId: string;
 	taskId: number;
 	execution: { kind: "native"; conversationId: number; childCallId?: string }
-		| ({ kind: "external" } & Identity)
+		| { kind: "external"; agentId?: string }
 		| { kind: "script"; pid?: number }
-		| ({ kind: "end" } & Identity);
+		| { kind: "end"; agentId?: string };
 	approved: null | "auto" | "manual";
 	collected: boolean;
 	latestReportIndex?: number;
@@ -114,7 +112,7 @@ export type MapOrigin = { kind: "chief"; conversationId: number; zoneId: string;
 	| { kind: "scheduler"; launchId: string; instructions?: string; thinkingLevel?: WorkflowThinking }
 	| { kind: "parent"; parent: ParentNode; zoneId?: string };
 
-export type MapInvocation<Identity = AgentIdentity> = {
+export type MapInvocation = {
 	id: string;
 	origin: MapOrigin;
 	map: string;
@@ -124,7 +122,7 @@ export type MapInvocation<Identity = AgentIdentity> = {
 	request: string;
 	parameters?: JsonObject;
 	files?: FileBinding[];
-	nodes: Record<string, NodeDispatch<Identity>>;
+	nodes: Record<string, NodeDispatch>;
 	reports: WorkflowReport[];
 	checked: number;
 	waiter: null | { taskId: number; key: string };
@@ -140,8 +138,8 @@ export type WorkflowApproval = ApprovalOperation & {
 };
 export type PendingApproval = WorkflowApproval & { status: "pending" };
 
-export type WorkflowSnapshot<Identity = AgentIdentity> = {
-	calls: Record<string, MapInvocation<Identity>>;
+export type WorkflowSnapshot = {
+	calls: Record<string, MapInvocation>;
 	roles: Record<string, WorkflowRole>;
 	approvals: Record<string, WorkflowApproval>;
 };
@@ -293,7 +291,7 @@ export function sameConfig(left: unknown, right: unknown): boolean {
 		&& Object.keys(left).every(key => Object.prototype.hasOwnProperty.call(right, key) && sameConfig(left[key], right[key]));
 }
 
-export function occupied<Identity>(call: MapInvocation<Identity>): number {
+export function occupied(call: MapInvocation): number {
 	let count = 0;
 	for (const node of Object.values(call.nodes)) if (node.execution.kind !== "end" && !node.collected) count++;
 	return count;

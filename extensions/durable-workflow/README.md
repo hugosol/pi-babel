@@ -4,6 +4,8 @@
 
 ## Deployment
 
+Deploy the workflow module and the herdr-bot pi-durable host together. Workflow deployment v4 stores `agentId` on external dispatches and `launchId` on Task receipts. Start a new chief or Map after upgrading. Earlier deployments cannot be resumed or opened for history; keep both previous binaries and the original storage if you need to read them.
+
 Call `createNativeWorkflow(sdk, context, { loadMap, model, ...options })` with Pi Durable 1.7.0. Supply the default model as `{ provider, modelId }`.
 
 The paired herdr-bot deployment uses the original Bot catalog and scheduler Map directory. A chief delegates by Bot ID, not by Task ID or Map filename. Do not create a second `maps.json` in the candidate format. A root native Map manager uses its launch model or the deployment default; a nested Map manager uses the manager Task declared on its node. Pi and OMP Tasks and nodes use their original Task, Suite, skills, model, working directory, and startup path.
