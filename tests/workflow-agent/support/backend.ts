@@ -47,7 +47,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	writeFileSync(config, [
 		`core.roots.project = ${tomlPath(root.path)}`,
 		"core.roots.data = '.'",
-		`core.node = ${tomlPath(node)}`,
+		`environment.core.node.executable = { type = 'file', entry = ${tomlPath(node)} }`,
 		`core.agent.pi-durable.auth_file = ${tomlPath(join(root.path, "auth.json"))}`,
 		`core.agent.pi-durable.native_workflow = { module = ${tomlPath(peer)} }`,
 		"[core.server]", 'listen_addr = "127.0.0.1:0"',

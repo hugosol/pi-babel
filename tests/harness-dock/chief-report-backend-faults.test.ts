@@ -52,26 +52,28 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 		await backend.post("/api/docks", { id: "owned", path: dock.root.workDir });
 		const tasks: Record<string, string> = {};
 		for (const [name, taskType, harness] of [["chief", "chief", "pi-durable"], ["sender", "normal", host]]) {
-			const result = await backend.post("/api/tasks", { name, taskType, harness, agentName: "{agent.no}", ...(harness === "pi-durable" ? { model: "gpt-6.2-sol", thinking: "high" } : { model: "default" }), prompt: "" });
+			const result = await backend.post("/api/tasks", { name, taskType, harness, ...(harness === "pi-durable" ? { model: "gpt-6.2-sol", thinking: "high" } : { model: "default" }), prompt: "" });
 			tasks[name!] = result.tasks.find((task: { name: string }) => task.name === name).id;
 		}
 		async function terminal(launchId: string) {
 			const deadline = Date.now() + 20_000;
 			while (Date.now() < deadline) {
-				const result = await fetch(backend.endpoint + "/api/agents/" + launchId).then(r => r.json());
+				const response = await fetch(backend.endpoint + "/api/agents/" + encodeURIComponent(launchId));
+				if (!response.ok) throw new Error(`Launch lookup failed: ${response.status} ${await response.text()}`);
+				const result = await response.json();
 				if (result.stage === "failed") throw new Error(JSON.stringify(result));
 				if (result.stage === "succeeded") return result;
 				await Bun.sleep(25);
 			}
 			throw new Error("Owned Agent did not finish startup");
 		}
-		chief = await backend.post("/api/agents/orchestrate", { dockId: "owned", taskId: tasks.chief, purpose: "chief" });
+		chief = await backend.post("/api/agents/console", { dockId: "owned", taskId: tasks.chief, purpose: "chief" });
 		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender }));
 		const nativeFile = join(backend.root.path, "native-sender.jsonl");
 		writeFileSync(nativeFile, JSON.stringify({ type: "session", version: 3, id: nativeId, cwd: dock.root.workDir }) + "\n");
 		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir, input_port: address.port }));
 		const operation = { type: "nativeLaunchTask", delegationId: "chief:1", args: { botId: "sender", dockId: "owned", input: "Summarize only", materials: [] } };
-		await backend.post(`/api/agents/orchestrate/${chief!.agentId}/input`, { runId: chief!.runId, requestId: "delegate", text: JSON.stringify(operation) });
+		await backend.post(`/api/agents/console/${chief!.agentId}/input`, { runId: chief!.runId, requestId: "delegate", text: JSON.stringify(operation) });
 		const receipt = join(dock.root.workDir, "operation.json");
 		const updates = watch(dock.root.workDir);
 		const signal = AbortSignal.timeout(20_000);
@@ -81,7 +83,8 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 			updates.close();
 		}
 		const launched = JSON.parse(readFileSync(receipt, "utf8"));
-		expect(launched).toMatchObject({ ok: true, value: { launchId: expect.any(String), stage: "starting" } });
+		expect(launched).toMatchObject({ ok: true, value: { stage: "starting" } });
+		expect(launched.value.launchId).toBeString();
 		expect((await terminal(launched.value.launchId)).inputSubmitted).toBe(true);
 		const inputs = readFileSync(join(backend.root.path, "calls.jsonl"), "utf8").trim().split("\n")
 			.map(line => JSON.parse(line)).filter(call => call.kind === "connect_input");
@@ -128,7 +131,7 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 			backendCalls: existsSync(join(backend.root.path, "calls.jsonl")) ? readFileSync(join(backend.root.path, "calls.jsonl"), "utf8") : null }, null, 2)); }
 		try {
 			if (pending) { await dock?.cancel(); await pending; }
-			if (chief) await backend.post(`/api/agents/orchestrate/${chief.agentId}/release`, { runId: chief.runId });
+			if (chief) await backend.post(`/api/agents/console/${chief.agentId}/release`, { runId: chief.runId });
 		}
 		finally { try { await dock?.close(); } finally {
 			for (const socket of sockets) socket.destroy();
