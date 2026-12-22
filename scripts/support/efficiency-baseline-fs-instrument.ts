@@ -51,7 +51,7 @@ interface InstrumentedScope {
 }
 
 /** The process global's one entry for this instrument. */
-const OPERATIONS_KEY: unique symbol = Symbol.for("pi-pidgin.efficiency-baseline.fs-operations");
+const OPERATIONS_KEY: unique symbol = Symbol.for("pi-babel.efficiency-baseline.fs-operations");
 
 /** The process global, narrowed to the one entry this instrument reads and writes. */
 interface OperationsScope {
@@ -144,7 +144,7 @@ const TWO_PATH_OPERATIONS: Readonly<Record<string, true>> = {
 };
 
 /** The mark this instrument leaves on a member it already wrapped, so no call is ever counted twice. */
-const INSTRUMENT_MARK: unique symbol = Symbol.for("pi-pidgin.efficiency-baseline.instrumented");
+const INSTRUMENT_MARK: unique symbol = Symbol.for("pi-babel.efficiency-baseline.instrumented");
 
 /**
  * Wrap one module instance's operation calls so each one is recorded before it runs.

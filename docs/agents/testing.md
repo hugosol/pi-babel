@@ -107,7 +107,7 @@ backend fixtures read credentials from the invocation-owned Herdr fixture receip
 
 In `pi-argonauts-tester`, use `python run.py --pi-argonauts-worktree "$BOT" accept-node-approval-report`
 for isolated dual-host approval and report acceptance. Set `$BOT` to the absolute
-`pi-argonauts` worktree path. Supply the pi-pidgin worktree, the production backend from `$BOT`, explicit installation paths, a new
+`pi-argonauts` worktree path. Supply the Pi-Babel worktree, the production backend from `$BOT`, explicit installation paths, a new
 evidence directory, and the explicit model configuration
 `{"mode":"controlled","scope":"ticket-10-native-mechanics"}`. Controlled choices
 exercise the installed hosts and shipped tools, not real-model business judgment.
@@ -131,7 +131,7 @@ Keep the existing quiet-window policy for this cross-repository runner as well.
 ## Native approval lifecycle acceptance
 
 In `pi-argonauts-tester`, use `python run.py --pi-argonauts-worktree "$BOT" accept-node-approval-lifecycle`.
-Set `$BOT` to the absolute `pi-argonauts` worktree path. Supply the pi-pidgin worktree, the current production build, isolated
+Set `$BOT` to the absolute `pi-argonauts` worktree path. Supply the Pi-Babel worktree, the current production build, isolated
 host paths, authorized model configuration and a new evidence directory. The
 Codex wrapper's `--scenario node-approval-lifecycle` requires explicitly
 authorized readonly authentication; never copy credentials or retry decisions.

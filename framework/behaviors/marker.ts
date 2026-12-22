@@ -173,7 +173,7 @@ class MarkerArea {
  * the process global under a well-known symbol gives the copies one area, and `Symbol.for` is
  * what lets them agree on the key by name while holding no shared module identity.
  */
-const MARKER_AREA_KEY: unique symbol = Symbol.for("pi-pidgin.semantic-extensions.marker-area");
+const MARKER_AREA_KEY: unique symbol = Symbol.for("pi-babel.semantic-extensions.marker-area");
 
 /** The process global, narrowed to the one entry this module reads and writes. */
 interface MarkerAreaScope {

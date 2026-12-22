@@ -43,7 +43,7 @@ const MODEL_COST_ENTRYPOINT = path.join(REPO_ROOT, "entrypoints", "omp", "model-
 /** The in-host recorder this file loads into the harness process before its own module graph. */
 const RECORDER = path.join(REPO_ROOT, "tests", "harness-dock", "support", "effect-instrument.ts");
 /** The name the recorder reads its own dump path from. */
-const DUMP_VARIABLE = "PI_PIDGIN_EFFECT_DUMP";
+const DUMP_VARIABLE = "PI_BABEL_EFFECT_DUMP";
 /** The document the extension keeps in its storage root. */
 const CONSUMPTION_FILE = "consumption.json";
 /** The extension's own Codex allowance estimate, the second document its initialization reads. */
@@ -294,11 +294,17 @@ async function waitForSettledCommit(storageDirectory: string, atLeast = 1): Prom
 	}
 }
 
+async function completeRound(session: ControlledSession, prompt: string): Promise<void> {
+	// RPC ready precedes background catalog discovery. This command waits for its cache write.
+	await session.request({ type: "get_available_models" });
+	expect((await session.prompt(prompt)).status).toBe("completed");
+}
+
 describe("one real Round's effects and a healthy idle window (P51, P57's P51 item)", () => {
 	test("the storage root costs one fresh Round's own reads and publish, idle costs nothing, and no local IPC is opened", async () => {
 		const run = await startRun("effect-idle");
 		try {
-			expect((await run.session.prompt(PLAIN_PROMPT)).status).toBe("completed");
+			await completeRound(run.session, PLAIN_PROMPT);
 			// The extension's own two provider effects: the startup prefetch of the shipped balance, and
 			// the model request the harness itself made. Both arrive at the endpoint, so both are
 			// observed rather than inferred.
@@ -357,7 +363,7 @@ describe("one real Round's effects and a healthy idle window (P51, P57's P51 ite
 			// asserted away, because they are the host's business rather than this extension's.
 			expect(effects.filter(effect => effect.kind === "net" && effect.op === "createServer")).toEqual([]);
 			expect(
-				effects.filter(effect => effect.kind === "net" && effect.targets.some(target => target.includes("pi-pidgin-access"))),
+				effects.filter(effect => effect.kind === "net" && effect.targets.some(target => target.includes("pi-babel-access"))),
 			).toEqual([]);
 		} finally {
 			await disposeRun(run);
@@ -369,7 +375,7 @@ describe("a real subagent session's root effects (P51, P57's P51 item)", () => {
 	test("a subagent's own work adds no second root query, no duplicate root UI and no local IPC", async () => {
 		const run = await startRun("effect-child", delegatingStep);
 		try {
-			expect((await run.session.prompt(DELEGATE_PROMPT)).status).toBe("completed");
+			await completeRound(run.session, DELEGATE_PROMPT);
 			// The child's own Round committed its own record before the window below opens, so the counts
 			// are about a delegation that really ran rather than about a case that never got that far.
 			const document = await waitForSettledCommit(run.storageDirectory, 2);
@@ -405,7 +411,7 @@ describe("a real subagent session's root effects (P51, P57's P51 item)", () => {
 			// own session in the same process as the main one.
 			expect(effects.filter(effect => effect.kind === "net" && effect.op === "createServer")).toEqual([]);
 			expect(
-				effects.filter(effect => effect.kind === "net" && effect.targets.some(target => target.includes("pi-pidgin-access"))),
+				effects.filter(effect => effect.kind === "net" && effect.targets.some(target => target.includes("pi-babel-access"))),
 			).toEqual([]);
 		} finally {
 			await disposeRun(run);

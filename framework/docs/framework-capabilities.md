@@ -1114,7 +1114,7 @@ is the one way a process offers the *declared values* of an owner it serves to a
 runs in another process, and the one way such a session hands the process that serves its owner the
 *observation* of itself: the serving process publishes where its access is, and a session in
 another process reaches it over a name the platform already provides — a Windows named pipe
-(`\\.\pipe\pi-pidgin-access-<id>`) or a POSIX socket file. It is **not** an extension entry and
+(`\\.\pipe\pi-babel-access-<id>`) or a POSIX socket file. It is **not** an extension entry and
 not part of any extension-facing interface: an extension never touches it. The harness adapter selects the subagent
 access capability through [`core/subagent-access.ts`](../core/subagent-access.ts): OMP selects
 `in-process`; pi selects `cross-process` when its assembly states a `childEntry`, while retaining the

@@ -1,7 +1,8 @@
 # Semantic Extension Framework
 
-The shared harness foundation that owns extension behavior contracts and their mappings to the
-supported harnesses (`pi` and `oh-my-pi`). Extensions import this source directly (see
+Pi-Babel defines extension behavior and maps it to each harness. Pi and OMP provide interactive
+extension capabilities. Pi Durable maps only [Tool and Prompt contributions](docs/integration-check.md).
+Extensions import this source directly (see
 [ADR 0002](../docs/adr/0002-semantic-extension-framework.md)); the framework must never depend on an
 individual extension.
 
@@ -145,7 +146,7 @@ These two steps are shared by every extension's cutover. Run them once, with the
 repeat the restart after any of these changes:
 
 1. Add the new discovery root: add an entry for
-   `E:/Developer/myhub/pi-pidgin/entrypoints/omp` to the `extensions:` list of the formal agent
+   `E:/Developer/myhub/pi-babel/entrypoints/omp` to the `extensions:` list of the formal agent
    configuration `~/.omp/agent/config.yml`. That one root carries one thin entrypoint per migrated
    extension (`codebase-tools.ts`, `connect-bot.ts`), so it is added once for both cutovers.
 2. Restart the harness as a whole process — there is no hot reload and the discovery root is

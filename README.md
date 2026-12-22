@@ -1,10 +1,30 @@
-# pi-pidgin
+# Pi-Babel
 
-Shared semantic-extension framework plus its `codebase-tools`, `connect-bot` and `model-cost`
-extensions, deployed into the `oh-my-pi` (`omp`) and `pi` harnesses. The framework lives once under
-[`framework/`](framework), with native capability mappings under sibling [`adapters/`](adapters).
-Each adapter keeps `index.ts` as its public assembly entry and top-level `port.ts` as private
-binding assembly. Mappings follow their actual contract source: `native/` for harness mechanisms,
+**Different harnesses. Shared semantics.**
+
+When people built the Tower of Babel, they spoke a common language.
+
+Pi-Babel brings that idea to the Pi ecosystem, providing shared semantics across independently
+evolving harnesses such as Pi, OMP, and Pi Durable.
+
+## What the harnesses share
+
+Extensions define behavior once in terms of the [semantic extension framework](framework/README.md).
+[Adapters](adapters) map that behavior to each harness's native API. For example, Pi and OMP
+can register a tool differently while the extension gives that tool the same meaning.
+
+Pi (`pi`) and OMP (`oh-my-pi`) support interactive extensions such as `codebase-tools`,
+`connect-bot`, and `model-cost`. Pi Durable (`pi-durable`) shares Tool and Prompt semantics
+for [durable workflows](extensions/durable-workflow/README.md). Its adapter does not provide
+the interactive Session, Round, or Provider capabilities.
+
+Upgrading an existing installation? Follow the [repository migration guide](docs/rename-repository.md).
+
+## Extension layout
+
+The shared source lives under [`framework/`](framework). Each interactive adapter keeps
+`index.ts` as its public assembly entry and top-level `port.ts` as private binding assembly.
+Mappings follow their actual contract source: `native/` for harness mechanisms,
 Pi's `thirdParty/pi-subagents/` for that provider's protocols, and Pi's `mixture/` only for necessary
 cross-source interpretation. OMP uses its own native contracts and the selected installation's available
 Viewed-session facts, without empty third-party or mixture groups. Complete protocols stay together;

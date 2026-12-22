@@ -133,7 +133,7 @@ interface QueueEntry {
  * timing out. `Symbol.for` is what lets the copies agree on the key by name while holding no
  * shared module identity, exactly as the marker area does.
  */
-const FILE_STATE_KEY: unique symbol = Symbol.for("pi-pidgin.semantic-extensions.file-coordination");
+const FILE_STATE_KEY: unique symbol = Symbol.for("pi-babel.semantic-extensions.file-coordination");
 
 /** The process-wide coordination: one queue per document in use, and one submission chain. */
 interface FileCoordination {

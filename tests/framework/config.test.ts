@@ -451,7 +451,7 @@ describe("a declared milliseconds field is a whole millisecond budget this harne
  */
 describe("a relative declaration resolves against the assembly's configuration base directory (P19, P42)", () => {
 	/** The extension repository root a case supplies as plain data. */
-	const repositoryRoot = path.resolve(path.sep, "srv", "pi-pidgin");
+	const repositoryRoot = path.resolve(path.sep, "srv", "pi-babel");
 
 	/** A read that records the file it was asked for, then answers with one document. */
 	function recordingRead(text: string): { readonly source: ConfigSource; readonly files: string[] } {

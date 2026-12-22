@@ -1,4 +1,4 @@
-const SLOT: unique symbol = Symbol.for("pi-pidgin.argo-agent-connection");
+const SLOT: unique symbol = Symbol.for("pi-babel.argo-agent-connection");
 
 /** Transport-only credentials issued for one admission. */
 export interface AgentCredentials {

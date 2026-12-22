@@ -17,7 +17,7 @@
  * than a figure the implementation reports about itself.
  *
  * Two rules keep a zero honest. The recorder does nothing at all unless the run names a dump file
- * (`PI_PIDGIN_EFFECT_DUMP`), so a preload that reached a process no run asked about changes
+ * (`PI_BABEL_EFFECT_DUMP`), so a preload that reached a process no run asked about changes
  * nothing; and it writes its dump through the members it captured before wrapping, so its own write
  * is never one of the effects it records. Whether a dump exists is the run's own check that the
  * recorder was really in the process — an empty record list and no recorder at all are different
@@ -44,10 +44,10 @@ export interface HostEffect {
 }
 
 /** The name of the file one run's records are written to, or nothing when the run named none. */
-const DUMP_VARIABLE = "PI_PIDGIN_EFFECT_DUMP";
+const DUMP_VARIABLE = "PI_BABEL_EFFECT_DUMP";
 
 /** The mark this recorder leaves on a member it already wrapped, so no call is ever recorded twice. */
-const RECORDER_MARK: unique symbol = Symbol.for("pi-pidgin.host-effect-recorder");
+const RECORDER_MARK: unique symbol = Symbol.for("pi-babel.host-effect-recorder");
 
 /** The file-system members whose calls the recorder records, asynchronous and synchronous. */
 const FS_OPERATIONS: readonly string[] = [

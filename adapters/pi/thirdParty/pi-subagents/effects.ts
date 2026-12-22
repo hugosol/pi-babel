@@ -30,7 +30,7 @@ interface SessionRequirement {
 	registration: { dispose(): void };
 }
 
-const REGISTRY_KEY = Symbol.for("pi-pidgin.pi.child-extensions.v1");
+const REGISTRY_KEY = Symbol.for("pi-babel.pi.child-extensions.v1");
 
 /** This is a process resource like the provider's own registry, never extension State. */
 function sessions(): Map<string, SessionRequirement> {

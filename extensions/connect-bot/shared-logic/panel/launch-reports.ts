@@ -4,7 +4,7 @@ import { connectBotConfig } from "./config";
 import type { SessionFacts } from "../session/session";
 
 
-const CLAIMS: unique symbol = Symbol.for("pi-pidgin.connect-bot.launch-claims");
+const CLAIMS: unique symbol = Symbol.for("pi-babel.connect-bot.launch-claims");
 
 interface ProcessClaims {
 	[CLAIMS]?: Set<string>;

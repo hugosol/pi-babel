@@ -35,6 +35,13 @@
   "references": [
     {"source":"omp.ts","literal":"../adapters/omp","kind":"toolkit","target":"adapters/omp/index.ts"},
     {"source":"omp.ts","literal":"../extensions/pstack/definition","kind":"toolkit","target":"extensions/pstack/definition.ts"},
+    {"source":"README.md","literal":"../suite-generation/","kind":"toolkit","target":"suite-generation/README.md"},
+    {"source":"maintenance/cli.ts","literal":"../../suite-generation/cli","kind":"toolkit","target":"suite-generation/cli.ts"},
+    {"source":"maintenance/cli.ts","literal":"../../suite-generation/delivery","kind":"toolkit","target":"suite-generation/delivery.ts"},
+    {"source":"maintenance/cli.ts","literal":"../../suite-generation/files","kind":"toolkit","target":"suite-generation/files.ts"},
+    {"source":"maintenance/cli.ts","literal":"../../suite-generation/inputs","kind":"toolkit","target":"suite-generation/inputs.ts"},
+    {"source":"maintenance/models.ts","literal":"../../suite-generation/files","kind":"toolkit","target":"suite-generation/files.ts"},
+    {"source":"maintenance/models.ts","literal":"../../suite-generation/inputs","kind":"toolkit","target":"suite-generation/inputs.ts"},
     {"source":"generated/skills/poteto-mode/SKILL.md","literal":"../<name>/SKILL.md","kind":"principle-index","target":"generated/skills"},
     {"source":"generated/persona-templates/poteto-agent.md","literal":"Read the shipped poteto-mode SKILL.md","kind":"package","target":"generated/skills/poteto-mode/SKILL.md"},
     {"source":"generated/skills/poteto-mode/SKILL.md","literal":"Read <path>/worker.md","kind":"package","target":"generated/skills/poteto-mode/worker.md"},

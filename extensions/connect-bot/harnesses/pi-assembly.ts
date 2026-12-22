@@ -59,7 +59,7 @@ function observeSessionContext(pi: PiExtensionApi) {
 
 // A replacement Pi binding inherits activation intent and the previous release barrier,
 // never authority for the new native session.
-const TRANSFER: unique symbol = Symbol.for("pi-pidgin.connect-bot.pi-transfer");
+const TRANSFER: unique symbol = Symbol.for("pi-babel.connect-bot.pi-transfer");
 type Transfers = Map<string | undefined, RegistrationTransfer>;
 const processScope = globalThis as typeof globalThis & { [TRANSFER]?: Transfers };
 const transfers = processScope[TRANSFER] ??= new Map();

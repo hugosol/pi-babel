@@ -156,9 +156,9 @@ For explicit Pi loading, select exactly one entry (replace the path with this re
 path):
 
 ```sh
-pi --no-extensions -e /absolute/path/pi-pidgin/entrypoints/pi/connect-bot.ts
+pi --no-extensions -e /absolute/path/pi-babel/entrypoints/pi/connect-bot.ts
 # Or automatic startup:
-pi --no-extensions -e /absolute/path/pi-pidgin/entrypoints/pi-auto/connect-bot.ts
+pi --no-extensions -e /absolute/path/pi-babel/entrypoints/pi-auto/connect-bot.ts
 ```
 
 Check the structural connection with

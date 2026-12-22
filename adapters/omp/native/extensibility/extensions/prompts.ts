@@ -29,7 +29,7 @@ export function observeRunInitiation(
 	context: RunInitiationContext,
 ): void {
 	const fail = (error: unknown): never => {
-		context.reportDiagnostic(`pi-pidgin: before_agent_start handler failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+		context.reportDiagnostic(`pi-babel: before_agent_start handler failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
 		throw error;
 	};
 	pi.on("before_agent_start", (event, ctx) => {

@@ -80,7 +80,7 @@ class BotSessionStore extends Set<BotSession> {
 }
 
 /** The one store of this extension in this process. */
-const STORE: unique symbol = Symbol.for("pi-pidgin.connect-bot.effect-record");
+const STORE: unique symbol = Symbol.for("pi-babel.connect-bot.effect-record");
 const processScope = globalThis as typeof globalThis & { [STORE]?: BotSessionStore };
 export const botSessions = (processScope[STORE] ??= new BotSessionStore());
 

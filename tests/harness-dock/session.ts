@@ -81,7 +81,7 @@ export async function startSessionDaemon(options: Pick<SessionOptions, "harness"
 	const client = Bun.resolveSync("@oh-my-pi/pi-coding-agent/daemon/client", options.harness.packageRoot);
 	const owner = Bun.spawn([process.execPath, join(import.meta.dir, "session-daemon.ts"), client, env.OMP_DAEMON_DIR], {
 		cwd: options.runRoot.workDir, stdin: "pipe", stdout: "pipe", stderr: "inherit",
-		env: { ...env, BUN_OPTIONS: undefined, PI_PIDGIN_EFFECT_DUMP: undefined },
+		env: { ...env, BUN_OPTIONS: undefined, PI_BABEL_EFFECT_DUMP: undefined },
 	});
 	const reader = owner.stdout.getReader();
 	try {

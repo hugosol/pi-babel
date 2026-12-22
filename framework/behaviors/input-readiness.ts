@@ -217,7 +217,7 @@ export class InputReadiness {
 
 // A harness may load each extension in its own module loader. Use the actual native session
 // manager (weakly held), not a process-wide current session or a key merged by display name.
-const SLOT: unique symbol = Symbol.for("pi-pidgin.input-readiness");
+const SLOT: unique symbol = Symbol.for("pi-babel.input-readiness");
 const processScope = globalThis as typeof globalThis & { [SLOT]?: {
 	readonly tokens: WeakMap<object, object>;
 	readonly scopes: WeakMap<object, Map<string, InputReadiness>>;
