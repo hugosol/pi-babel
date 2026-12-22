@@ -227,7 +227,7 @@ test.each(["admission", "role"] as const)("session-identity-fork-groups P39/P40 
 		await reached.promise;
 		vi.advanceTimersByTime(phase === "role" ? 500 : 15_000);
 		expect(await first).toEqual({ handled: true });
-		expect(host.notices).toEqual([expect.stringContaining(phase === "role" ? "role context timed out" : "Chat admission timed out")]);
+		expect(host.notices).toEqual([expect.stringContaining(phase === "role" ? "role context timed out" : "Agent admission timed out")]);
 		release.resolve(true);
 		expect(await host.submit()).toEqual({ handled: true });
 	} finally {

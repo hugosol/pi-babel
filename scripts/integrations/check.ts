@@ -36,7 +36,7 @@ const NATIVE_EXTENSIONS = [{
 // A contribution deployment uses the framework's Tool/Prompt binding directly,
 // not the interactive HarnessPort. It cannot supply arbitrary session adapters.
 const CONTRIBUTION_ADAPTERS = [{
-	adapter: "pi-durable", entrypoint: "entrypoints/pi-durable/durable-workflow.ts", regression: "bun test tests/workflow-chat/native-workflow.test.ts",
+	adapter: "pi-durable", entrypoint: "entrypoints/pi-durable/durable-workflow.ts", regression: "bun test tests/workflow-agent/native-workflow.test.ts",
 }] as const;
 
 export interface IntegrationReport {

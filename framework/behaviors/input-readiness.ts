@@ -5,7 +5,7 @@ import type { InitializationOutcome, SessionDelivery } from "../runtime/port";
 type Stage = "initialization" | "admission" | "role";
 const stageLabel: Record<Stage, string> = {
 	initialization: "session initialization",
-	admission: "Chat admission",
+	admission: "Agent admission",
 	role: "role context",
 };
 

@@ -5,7 +5,7 @@ import connectBotPi from "../../extensions/connect-bot/harnesses/pi";
 import { request, type HttpRequestResult } from "../../framework/interface/general/http";
 import { boundPiSurface } from "../framework/support/pi-surface-double";
 import { ControlledClock } from "./support/controlled-clock";
-import { isUpsertData, startHerdrBot } from "./support/herdr-bot";
+import { isUpsertData, startPiArgonauts } from "./support/pi-argonauts";
 import { ompDouble } from "./support/omp-double";
 import { cleanupPanelTest, envelopeOf, setPanelRequestForTest } from "./support/panel-protocol";
 
@@ -13,7 +13,7 @@ afterEach(cleanupPanelTest);
 
 // Refused persistence cannot start heartbeats. Explicit recovery and reconnect use one record.
 test("actual OMP connect recovers from storage refusal and reconnects the same history", async () => {
-	const panel = await startHerdrBot();
+	const panel = await startPiArgonauts();
 	try {
 		const clock = new ControlledClock();
 		const double = ompDouble({ timers: { kind: "controlled", clock } });
@@ -47,18 +47,18 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 			await settle();
 			return message;
 		};
-		const monitorWorkingChat = async () => {
+		const monitorWorkingAgent = async () => {
 			const views = await panel.snapshot();
 			const [view] = views;
-			if (!view?.chatId) throw new Error("panel omitted the admitted Chat from its snapshot");
+			if (!view?.agentId) throw new Error("panel omitted the admitted Agent from its snapshot");
 			expect(views).toEqual([expect.objectContaining({ sessionId, online: true, state: "working" })]);
 			const response = await fetch(`${panel.endpoint}/api/shutdown/monitor`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ chatId: view.chatId, selected: true }),
+				body: JSON.stringify({ agentId: view.agentId, selected: true }),
 			});
 			expect(response.status).toBe(200);
-			return view.chatId;
+			return view.agentId;
 		};
 		const completeMonitoredRun = async () => {
 			const beforeCompletion = panel.frames.length;
@@ -70,8 +70,8 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 				if (panel.frames.indexOf(frame) < beforeCompletion || frame.event !== "shutdown") return false;
 				const data = frame.data as { shutdown?: { phase?: string } } | null;
 				return data?.shutdown?.phase === "counting-down";
-			}, "the current Chat's completion countdown", 5_000);
-			expect(countdown.data).toMatchObject({ shutdown: { phase: "counting-down", monitoredChatIds: [] } });
+			}, "the current Agent's completion countdown", 5_000);
+			expect(countdown.data).toMatchObject({ shutdown: { phase: "counting-down", monitoredAgentIds: [] } });
 			expect(await fetch(`${panel.endpoint}/api/shutdown/cancel`, { method: "POST" }).then(r => r.status)).toBe(200);
 		};
 
@@ -85,27 +85,27 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 		await clock.advanceBy(10_000);
 		expect(kinds).toEqual(["register"]);
 		expect(await runCommand("")).toContain("已接入");
-		const firstChat = await monitorWorkingChat();
+		const firstAgent = await monitorWorkingAgent();
 		await completeMonitoredRun();
 
-		expect(await runCommand("off")).toBe("已断开 herdr-bot 面板");
-		const removal = await panel.waitFor(frame => frame.event === "remove", "the first Chat's removal", 5_000);
-		expect(removal.data).toEqual({ chatId: firstChat, agentType: "omp", sessionId });
+		expect(await runCommand("off")).toBe("已断开 Pi-Argonauts 面板");
+		const removal = await panel.waitFor(frame => frame.event === "remove", "the first Agent's removal", 5_000);
+		expect(removal.data).toEqual({ agentId: firstAgent, harness: "omp", sessionId });
 		expect(await panel.snapshot()).toEqual([]);
-		expect(await runCommand("")).toBe("已接入 herdr-bot 面板（当前 1 个在线会话）");
+		expect(await runCommand("")).toBe("已接入 Pi-Argonauts 面板（当前 1 个在线会话）");
 		expect(double.notificationLevels).toEqual(["error", "info", "info", "info"]);
-		const secondChat = await monitorWorkingChat();
-		expect(secondChat).toBe(firstChat);
-		const saved = await fetch(`${panel.endpoint}/api/chats/history`).then(r => r.json());
+		const secondAgent = await monitorWorkingAgent();
+		expect(secondAgent).toBe(firstAgent);
+		const saved = await fetch(`${panel.endpoint}/api/agents/history`).then(r => r.json());
 		expect(saved.sessions).toHaveLength(1);
-		expect(saved.sessions[0]).toMatchObject({ chatId: secondChat, records: [{ sessionId, agentType: "omp", sessionName, cwd }] });
+		expect(saved.sessions[0]).toMatchObject({ agentId: secondAgent, records: [{ sessionId, harness: "omp", sessionName, cwd }] });
 		for (const name of ["Renamed while connected", undefined, "Named again"]) {
 			Object.assign(working.sessionManager, { getSessionName: () => name });
 			await clock.advanceBy(10_000);
 			await settle();
 			const displayName = name ?? sessionId;
 			expect(await panel.snapshot()).toEqual([expect.objectContaining({ sessionId, displayName })]);
-			const history = await fetch(`${panel.endpoint}/api/chats/history`).then(r => r.json());
+			const history = await fetch(`${panel.endpoint}/api/agents/history`).then(r => r.json());
 			expect(history.sessions[0]).toMatchObject({ title: displayName, records: [{ sessionId, displayName, sessionName: name ?? null }] });
 		}
 		await completeMonitoredRun();
@@ -118,7 +118,7 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 
 // The Pi UI distinguishes an actual storage refusal from a healthy admission.
 test("actual Pi connect refuses admission until history storage is restored", async () => {
-	const panel = await startHerdrBot();
+	const panel = await startPiArgonauts();
 	try {
 		const surface = boundPiSurface();
 		connectBotPi(surface.api);
@@ -146,11 +146,11 @@ test("actual Pi connect refuses admission until history storage is restored", as
 			frame.data.session.sessionId === sessionId && frame.data.session.state === "idle", "Pi's initial state", 5_000);
 		const views = await panel.snapshot();
 		const [view] = views;
-		if (!view?.chatId) throw new Error("panel omitted the admitted Pi Chat from its snapshot");
+		if (!view?.agentId) throw new Error("panel omitted the admitted Pi Agent from its snapshot");
 		expect(views).toEqual([expect.objectContaining({ sessionId, online: true, state: "idle" })]);
 		await command.handler("off", ctx);
-		const removal = await panel.waitFor(frame => frame.event === "remove", "Pi's Chat removal", 5_000);
-		expect(removal.data).toEqual({ chatId: view.chatId, agentType: "pi", sessionId });
+		const removal = await panel.waitFor(frame => frame.event === "remove", "Pi's Agent removal", 5_000);
+		expect(removal.data).toEqual({ agentId: view.agentId, harness: "pi", sessionId });
 	} finally {
 		await panel.stop();
 	}

@@ -22,7 +22,7 @@ test("session-identity-fork-groups P58: a history persistence refusal never open
         const notice = double.nextNotification();
         double.run("connect-bot", "", ctx);
         await notice;
-        expect(double.notifications).toEqual(["原生会话记录保存失败，未接入 herdr-bot；请检查面板存储后重试"]);
+        expect(double.notifications).toEqual(["原生会话记录保存失败，未接入 Pi-Argonauts；请检查面板存储后重试"]);
         expect(double.notificationLevels).toEqual(["error"]);
         expect(double.widgets[double.widgets.length - 1]?.lines).toBeUndefined();
         await clock.advanceBy(60_000);

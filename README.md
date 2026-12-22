@@ -67,7 +67,7 @@ runs do not promote that record. `bun run test` runs the whole test tree.
 
 ## Rust Suite for OMP
 
-[Use the Rust Suite](rust-suite/README.md) for Rust routing, documentation research, reviews and versioned project skills. Select `rust-omp` in herdr-bot. It does not use pstack role settings or require Claude Code.
+[Use the Rust Suite](rust-suite/README.md) for Rust routing, documentation research, reviews and versioned project skills. Select `rust-omp` in Pi-Argonauts. It does not use pstack role settings or require Claude Code.
 
 ## Fixed Pi Suite integration
 
@@ -90,7 +90,7 @@ glossary.
 | connect-bot | [`extensions/connect-bot/`](extensions/connect-bot) | [`extensions/connect-bot/README.md`](extensions/connect-bot/README.md) · [`extensions/connect-bot/GLOSSARY.md`](extensions/connect-bot/GLOSSARY.md) |
 | codeBaseTools | [`extensions/codebase-tools/`](extensions/codebase-tools) | [`extensions/codebase-tools/README.md`](extensions/codebase-tools/README.md) · [`extensions/codebase-tools/GLOSSARY.md`](extensions/codebase-tools/GLOSSARY.md) |
 | modelCost | [`extensions/model-cost/`](extensions/model-cost) | [`extensions/model-cost/README.md`](extensions/model-cost/README.md) · [`extensions/model-cost/GLOSSARY.md`](extensions/model-cost/GLOSSARY.md) |
-| Workflow Chat / node-chat | [`extensions/workflow-chat/`](extensions/workflow-chat) | [`extensions/workflow-chat/README.md`](extensions/workflow-chat/README.md) · [`extensions/workflow-chat/GLOSSARY.md`](extensions/workflow-chat/GLOSSARY.md) |
+| Workflow Agent / node-agent | [`extensions/workflow-agent/`](extensions/workflow-agent) | [`extensions/workflow-agent/README.md`](extensions/workflow-agent/README.md) · [`extensions/workflow-agent/GLOSSARY.md`](extensions/workflow-agent/GLOSSARY.md) |
 
 ## Documentation by audience
 

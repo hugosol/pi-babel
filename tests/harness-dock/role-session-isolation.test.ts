@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
-import { promptDock } from "../workflow-chat/support/prompt-dock";
-import { beginRoleCall, lastRoleResult, nativeIdentity, roleCall } from "../workflow-chat/support/role-tools";
+import { promptDock } from "../workflow-agent/support/prompt-dock";
+import { beginRoleCall, lastRoleResult, nativeIdentity, roleCall } from "../workflow-agent/support/role-tools";
 
 test("P3 overlapping node Sessions cancel independently and can both report again", async () => {
 	const calls: { path: string; body: unknown }[] = [];
@@ -54,7 +54,7 @@ test("P3 overlapping node Sessions cancel independently and can both report agai
 		const rightId = await nativeIdentity(right);
 		expect(leftId).not.toBe(rightId);
 		const reportCall = (id: string, body: string, canComplete: boolean) => ({
-			path: "/api/workflow/node/report", body: { chatId: `fixture-chat-${id}`, body, canComplete },
+			path: "/api/workflow/node/report", body: { agentId: `fixture-agent-${id}`, body, canComplete },
 		});
 		const leftPending = beginRoleCall(left, "report", { body: "held left report", can_complete: false });
 		const rightPending = beginRoleCall(right, "report", { body: "held right report", can_complete: false });

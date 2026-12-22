@@ -5,7 +5,7 @@ import {
 	type CapturedRequest, type CaptureServer, type CaptureServerOptions, ControlledSession, createRunRoot, customMessages,
 	resolveInstalledOmp, spawnedSessionFiles, startCaptureServer, writeAgentSettings, writeBlockingAgent,
 } from ".";
-import { providerMessages } from "../workflow-chat/support/prompt-dock";
+import { providerMessages } from "../workflow-agent/support/prompt-dock";
 import { guidance } from "./fixtures/conditional-prompt-input/entrypoint";
 import { DOCK_CAPTURE_BASE_URL_ENV, DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 

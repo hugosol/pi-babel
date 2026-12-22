@@ -36,7 +36,7 @@ import { type OmpDouble, ompDouble } from "./support/omp-double";
 /** The connect-bot marker line, as its definition declares it. */
 const CONNECT_BOT_MARKER = "🤖 connectBot";
 /** Arm success, verbatim, for one online session. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** The heartbeat period the extension schedules. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
@@ -173,7 +173,7 @@ describe("an off invalidates the startup attempt still on the wire (P20)", () =>
 		expect(botSessions.get(ownerKey("startup-off-pending"))).toBeUndefined();
 		expect(double.timers).toEqual([]);
 		expect(lastAreaLines(double)).toBeUndefined();
-		expect(double.notifications).toEqual(["已断开 herdr-bot 面板"]);
+		expect(double.notifications).toEqual(["已断开 Pi-Argonauts 面板"]);
 
 		// The same binding's command is still the way to connect: invalidation is not a disable.
 		const announced = double.nextNotification();
@@ -185,7 +185,7 @@ describe("an off invalidates the startup attempt still on the wire (P20)", () =>
 	});
 });
 
-describe("native owner transfer retires pending Chat admission", () => {
+describe("native owner transfer retires pending Agent admission", () => {
 	test("a late registration receipt can only be used for release before the new admission", async () => {
 		const held = heldRequest();
 		const { requests, request } = panel(attempt => (attempt === 1 ? held.promise : registeredHttpRequestResult()));
@@ -204,7 +204,7 @@ describe("native owner transfer retires pending Chat admission", () => {
 
 		expect(requestKinds(requests)).toEqual(["register", "unregister", "register", "state", "heartbeat"]);
 		expect(botSessions.get(ownerKey("startup-transfer-old"))).toBeUndefined();
-		expect(botSessions.get(ownerKey("startup-transfer-next"))?.connection.chatId).toBe("test-chat");
+		expect(botSessions.get(ownerKey("startup-transfer-next"))?.connection.agentId).toBe("test-agent");
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 		expect(lastAreaLines(double)).toEqual([CONNECT_BOT_MARKER]);
 		expect(double.notifications).toEqual([CONNECTED]);
@@ -321,7 +321,7 @@ describe("the selected policy document is read at binding, not on each observati
 		await settleAll();
 
 		expect(botSessions.get(ownerKey("startup-policy-first"))).toBeUndefined();
-		expect(botSessions.get(ownerKey("startup-policy-next"))?.connection.chatId).toBe("test-chat");
+		expect(botSessions.get(ownerKey("startup-policy-next"))?.connection.agentId).toBe("test-agent");
 		expect(lastAreaLines(double)).toEqual([CONNECT_BOT_MARKER]);
 		expect(requestKinds(requests).filter(kind => kind === "register")).toHaveLength(2);
 		expect(double.notifications).toEqual([CONNECTED, CONNECTED]);

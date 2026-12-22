@@ -93,7 +93,7 @@ function managedTimersOf(ctx: ConnectBotSessionContext): ManagedTimers {
 function sessionFactsOf(ctx: ConnectBotSessionContext, resumed = false): SessionFacts {
 	const sessionId = ctx.sessionManager.getSessionId();
 	return {
-		agentType: "omp",
+		harness: "omp",
 		sessionId,
 		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),

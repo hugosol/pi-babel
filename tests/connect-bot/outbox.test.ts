@@ -9,28 +9,28 @@
  * queue is observed at the extension seam in `heartbeat.test.ts`.
  */
 import { describe, expect, test } from "bun:test";
-import type { ChatEvent, PushOutcome } from "../../extensions/connect-bot/shared-logic/panel/client";
+import type { AgentEvent, PushOutcome } from "../../extensions/connect-bot/shared-logic/panel/client";
 import { OUTBOX_LIMIT, Outbox, OutboxFlusher } from "../../extensions/connect-bot/shared-logic/panel/outbox";
 
 /** The queue's bound, as the contract fixes it. */
 const LIMIT = 16;
 
-type AgentState = "idle" | "working" | "awaiting-input";
-const heartbeat = (value: AgentState = "working"): ChatEvent => ({ chatId: "chat", kind: "heartbeat", data: { value } });
+type SessionState = "idle" | "working" | "awaiting-input";
+const heartbeat = (value: SessionState = "working"): AgentEvent => ({ agentId: "agent", kind: "heartbeat", data: { value } });
 
 /** Same-session protocol values may recur; object identity still distinguishes every queued item. */
-function expectSequence(actual: ChatEvent[], expected: ChatEvent[]): void {
+function expectSequence(actual: AgentEvent[], expected: AgentEvent[]): void {
 	expect(actual).toEqual(expected);
 	for (const [index, envelope] of expected.entries()) expect(actual[index]).toBe(envelope);
 }
-const state = (value: string): ChatEvent => ({ chatId: "chat", kind: "state", data: { value } });
+const state = (value: string): AgentEvent => ({ agentId: "agent", kind: "state", data: { value } });
 
 /** A 2xx answer, as the wire client reports one. */
 const accepted: PushOutcome = { ok: true, status: 200, body: { outcome: "accepted" } };
 
 /** Drains a bare queue the way the flusher does, into the order it would send. */
-function drain(outbox: Outbox): ChatEvent[] {
-	const sent: ChatEvent[] = [];
+function drain(outbox: Outbox): AgentEvent[] {
+	const sent: AgentEvent[] = [];
 	for (let envelope = outbox.shift(); envelope !== undefined; envelope = outbox.shift()) sent.push(envelope);
 	return sent;
 }
@@ -41,15 +41,15 @@ function drain(outbox: Outbox): ChatEvent[] {
  * how fast the loop runs.
  */
 function scriptedPanel(): {
-	readonly sent: ChatEvent[];
+	readonly sent: AgentEvent[];
 	readonly maxInFlight: () => number;
-	readonly send: (envelope: ChatEvent) => Promise<PushOutcome>;
+	readonly send: (envelope: AgentEvent) => Promise<PushOutcome>;
 	/** Answers the nth send with a 2xx. */
 	accept(index: number): void;
 	/** Ends the nth send the way a failed request does: a reject. */
 	fail(index: number): void;
 } {
-	const sent: ChatEvent[] = [];
+	const sent: AgentEvent[] = [];
 	const pending: Array<{ readonly resolve: () => void; readonly reject: (reason: unknown) => void }> = [];
 	let inFlight = 0;
 	let peak = 0;

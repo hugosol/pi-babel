@@ -179,7 +179,7 @@ test("Pi and OMP publications do not invalidate each other's source evidence", a
 // checked-out acceptance ledger, and must still enforce its version floor.
 test("evidence-only regression honors the checked-in version floor without publishing", async () => {
 	const ledger = path.join(root, "framework/docs/pi-acceptance.json");
-	const baseline = '{"schemaVersion":1,"scopes":{"workflow-chat":{"scope":"workflow-chat","version":"2.0.0"}}}\n';
+	const baseline = '{"schemaVersion":1,"scopes":{"workflow-agent":{"scope":"workflow-agent","version":"2.0.0"}}}\n';
 	await mkdir(path.dirname(ledger), { recursive: true });
 	await writeFile(ledger, baseline);
 	await git("add", "framework/docs/pi-acceptance.json");
@@ -189,8 +189,8 @@ test("evidence-only regression honors the checked-in version floor without publi
 	process.env.HARNESS_ACCEPTANCE_EVIDENCE_DIR = archive;
 	try {
 		const isolated = { repoRoot: root };
-		await expect(beginHarnessAcceptance("pi", "workflow-chat", await cli("1.9.0"), isolated)).rejects.toThrow("highest passed version 2.0.0");
-		const run = await beginHarnessAcceptance("pi", "workflow-chat", await cli("2.1.0"), isolated);
+		await expect(beginHarnessAcceptance("pi", "workflow-agent", await cli("1.9.0"), isolated)).rejects.toThrow("highest passed version 2.0.0");
+		const run = await beginHarnessAcceptance("pi", "workflow-agent", await cli("2.1.0"), isolated);
 		await run.finish({ status: "passed", complete: true, checks: ["actual regression"] });
 		expect(await readFile(ledger, "utf8")).toBe(baseline);
 		const entries = await evidence();
@@ -247,20 +247,20 @@ test("TypeScript host argv records its actual Bun interpreter", async () => {
 	expect((await evidence())[0]!.runtime.cli.execPath).toBe(process.execPath);
 });
 
-test("OMP runner isolates the parent Herdr launch but preserves the paired backend", async () => {
+test("OMP runner isolates the parent Pi-Argonauts launch but preserves the paired backend", async () => {
 	const inherited = {
-		HERDR_BOT_LAUNCH_ID: "parent-launch",
-		HERDR_BOT_LAUNCH_TARGET_ID: "parent-target",
-		HERDR_BOT_CONNECT_BOT_ENTRYPOINT: "parent-entrypoint.ts",
-		HERDR_BOT_REPO: root,
+		PI_ARGONAUTS_LAUNCH_ID: "parent-launch",
+		PI_ARGONAUTS_LAUNCH_TARGET_ID: "parent-target",
+		PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: "parent-entrypoint.ts",
+		PI_ARGONAUTS_REPO: root,
 	};
 	await writeFile(path.join(root, "launch.test.ts"), `
 		import { expect, test } from "bun:test";
 		test("independent test process", () => {
-			expect(process.env.HERDR_BOT_LAUNCH_ID).toBeUndefined();
-			expect(process.env.HERDR_BOT_LAUNCH_TARGET_ID).toBeUndefined();
-			expect(process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT).toBeUndefined();
-			expect(process.env.HERDR_BOT_REPO).toBe(${JSON.stringify(root)});
+			expect(process.env.PI_ARGONAUTS_LAUNCH_ID).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_LAUNCH_TARGET_ID).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_REPO).toBe(${JSON.stringify(root)});
 		});
 	`);
 	const previous = Object.keys(inherited).map(key => [key, process.env[key]] as const);

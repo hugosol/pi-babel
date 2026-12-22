@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
-import { roleContractDock, type RoleContractDock } from "../workflow-chat/support/role-contract-dock";
-import { headlessTool } from "../workflow-chat/support/headless-tool";
-import { providerMessages, roleGuidance } from "../workflow-chat/support/prompt-dock";
+import { roleContractDock, type RoleContractDock } from "../workflow-agent/support/role-contract-dock";
+import { headlessTool } from "../workflow-agent/support/headless-tool";
+import { providerMessages, roleGuidance } from "../workflow-agent/support/prompt-dock";
 import type { CapturedRequest } from "./capture-server";
 
 function nativeToolNames(capture: CapturedRequest): string[] {
@@ -45,7 +45,7 @@ for (const host of ["omp", "pi"] as const) {
 		} finally { try { await dock.close(); } finally { peer.stop(true); } }
 	}, 300_000);
 
-	// Plausible violation: chat/finished business grants approval, or loading tools
+	// Plausible violation: agent/finished business grants approval, or loading tools
 	// fabricates sender eligibility. Only native decisions and the external peer vary.
 	test(`${host} chief report refuses denial dismissal cancellation timeout and headless approval`, async () => {
 		const sent: unknown[] = [];
@@ -86,7 +86,7 @@ for (const host of ["omp", "pi"] as const) {
 		let pending: Promise<void> | undefined;
 		try {
 			for (const invalid of [
-				{ body, sessionId: "other-same-task-chat" }, { body, delegationId: "forged" }, { body, to: "chief" },
+				{ body, sessionId: "other-same-task-agent" }, { body, delegationId: "forged" }, { body, to: "chief" },
 				{ body, model: "same-model" }, { body, task: "chief-task" }, { body: "truncated node report" },
 				{ body: { ...body, background: " " } }, { body: { ...body, result: "completed" } },
 				{ body: { ...body, deliverables: null } }, { body: { ...body, deliverables: [123] } },
@@ -219,15 +219,15 @@ for (const host of ["omp", "pi"] as const) {
 				const state = await dock.state();
 				const data = state.data;
 				if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native Session identity missing");
-				const chatId = `fixture-chat-${data.sessionId}`;
+				const agentId = `fixture-agent-${data.sessionId}`;
 				const before = sent.length;
 				pending = dock.call({ body });
 				const dialog = await dock.confirmation();
-				expect(dialog.message).toContain(JSON.stringify({ body, chatId }, null, 2));
+				expect(dialog.message).toContain(JSON.stringify({ body, agentId }, null, 2));
 				expect(sent).toHaveLength(before);
 				dock.answerConfirmation(String(dialog.id), true);
 				await pending; pending = undefined;
-				expect(sent.slice(before)).toEqual([{ path: "/api/chief/reports", body: { body, chatId } }]);
+				expect(sent.slice(before)).toEqual([{ path: "/api/chief/reports", body: { body, agentId } }]);
 				expect(dock.lastResult()).toMatchObject({ details: { body: { ...receipt,
 					guidance: expect.stringContaining("可靠接收"),
 				} } });

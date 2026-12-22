@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
-import { roleContractDock } from "../workflow-chat/support/role-contract-dock";
-import { headlessTool } from "../workflow-chat/support/headless-tool";
+import { roleContractDock } from "../workflow-agent/support/role-contract-dock";
+import { headlessTool } from "../workflow-agent/support/headless-tool";
 
 // P38: actual installed hosts expose free node reporting. Controlled provider/HTTP
 // are enabling evidence only, not native result-approval or real-model acceptance.
@@ -17,7 +17,7 @@ for (const host of ["omp", "pi"] as const) {
 		try {
 			const result = await headlessTool(host, server.url.origin, "node", { body: "Progress without UI", can_complete: false });
 			expect(result).toMatchObject({ details: { body: { saved: true } } });
-			expect(sent).toEqual([{ chatId: expect.stringMatching(/^fixture-chat-/), body: "Progress without UI", canComplete: false }]);
+			expect(sent).toEqual([{ agentId: expect.stringMatching(/^fixture-agent-/), body: "Progress without UI", canComplete: false }]);
 		} finally { server.stop(true); }
 	}, 300000);
 

@@ -20,21 +20,21 @@ const OFFSET_EXACT: Record<string, true> = {
 	PI_CODING_AGENT_DIR: true,
 };
 
-const HERDR_LAUNCH_OFFSETS: Record<string, true> = {
-	HERDR_BOT_LAUNCH_ID: true,
-	HERDR_BOT_LAUNCH_TARGET_ID: true,
-	HERDR_BOT_CONNECT_BOT_ENTRYPOINT: true,
+const PI_ARGONAUTS_LAUNCH_OFFSETS: Record<string, true> = {
+	PI_ARGONAUTS_LAUNCH_ID: true,
+	PI_ARGONAUTS_LAUNCH_TARGET_ID: true,
+	PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: true,
 };
 
-export function isHerdrLaunchOffset(name: string): boolean {
-	return HERDR_LAUNCH_OFFSETS[process.platform === "win32" ? name.toUpperCase() : name] === true;
+export function isPiArgonautsLaunchOffset(name: string): boolean {
+	return PI_ARGONAUTS_LAUNCH_OFFSETS[process.platform === "win32" ? name.toUpperCase() : name] === true;
 }
 
 /** Namespaces whose members always redirect harness resolution. */
 const OFFSET_PREFIXES = ["OMP_AUTH_BROKER_"] as const;
 
 export function isResolutionOffset(name: string): boolean {
-	return OFFSET_EXACT[name] === true || isHerdrLaunchOffset(name) || OFFSET_PREFIXES.some(prefix => name.startsWith(prefix));
+	return OFFSET_EXACT[name] === true || isPiArgonautsLaunchOffset(name) || OFFSET_PREFIXES.some(prefix => name.startsWith(prefix));
 }
 
 /** Which resolution offsets are present in an environment (must be empty for a run). */

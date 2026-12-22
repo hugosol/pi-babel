@@ -41,16 +41,16 @@ const ENDPOINT = "http://127.0.0.1:18787";
 const ownerKey = (sessionId: string) => `main:${sessionId}`;
 
 /** Arm success, verbatim, for one online session. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** Acknowledged remote unregister. */
-const DISCONNECTED = "已断开 herdr-bot 面板";
+const DISCONNECTED = "已断开 Pi-Argonauts 面板";
 /** Off with the panel unreachable: the local switch is off; the remote row may linger. */
-const UNREACHABLE = "已在本地断开 herdr-bot；远端注销未确认";
+const UNREACHABLE = "已在本地断开 Pi-Argonauts；远端注销未确认";
 /** Refusal for a session with no UI at all (`--mode rpc --no-ui`, print/json). */
 const NO_UI_REFUSAL = "当前模式无 UI，不支持接入面板";
 /** The usage error for an unrecognized argument; `offline` is not a form any more. */
 const unknownArgument = (argument: string) =>
-	`未知参数「${argument}」；用法：/connect-bot（接入 herdr-bot 面板）或 /connect-bot off（断开）。`;
+	`未知参数「${argument}」；用法：/connect-bot（接入 Pi-Argonauts 面板）或 /connect-bot off（断开）。`;
 
 /** One outbound request the extension made, as the framework's call received it. */
 interface Request {
@@ -171,10 +171,10 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		// the extension's own configured best-effort budget.
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
-		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-herdr-chat-id": "test-chat", authorization: "Bearer test-token" });
+		expect(requests[2]?.init.headers).toEqual({ "content-type": "application/json", "x-argo-agent-id": "test-agent", authorization: "Bearer test-token" });
 		expect(requests[2]?.init.proxy).toBe(false);
 		expect(requests[2]?.init.timeoutMs).toBe(connectBotConfig().requestTimeoutMs);
-		expect(requests[2]?.init.body).toBe(JSON.stringify({ chatId: "test-chat", kind: "unregister" }));
+		expect(requests[2]?.init.body).toBe(JSON.stringify({ agentId: "test-agent", kind: "unregister" }));
 
 		releaseUnregister();
 		await announced;
@@ -185,7 +185,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 	const replies = [
 		{ status: 200, body: { outcome: "accepted" }, message: DISCONNECTED, level: "info" },
 		{ status: 200, body: {}, message: UNREACHABLE, level: "error" },
-		{ status: 401, body: { code: "invalid-chat-credentials" }, message: UNREACHABLE, level: "error" },
+		{ status: 401, body: { code: "invalid-agent-credentials" }, message: UNREACHABLE, level: "error" },
 	];
 
 	for (const [index, { status, body, message, level }] of replies.entries()) {

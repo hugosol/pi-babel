@@ -5,7 +5,7 @@ import type { FeedbackTransport } from "../../../../framework/interface/feedback
 import { reportDiagnostic } from "../../../../framework/interface/general/diagnostics";
 import type { SessionCapability, SessionEventDelivery } from "../../../../framework/interface/session";
 import type { OwnerCapabilityHandle, OwnerReference } from "../../../../framework/interface/state";
-import { chatCredentials, openChatConnection, type ChatConnection, type ChatCredentials } from "../../../chat-connection";
+import { agentCredentials, openAgentConnection, type AgentConnection, type AgentCredentials } from "../../../agent-connection";
 import { publishFeedback, type RegistrationFailure } from "../feedback";
 import type { ManagedTimers } from "../managed-timer";
 import { botSessions, type BotSession, type SessionFacts, stopLocalEffects } from "../session/session";
@@ -20,7 +20,7 @@ import type { LaunchReports } from "./launch-reports";
 import { Outbox, OutboxFlusher } from "./outbox";
 
 function registerData(facts: SessionFacts, business: boolean): Record<string, unknown> {
-	const data: Record<string, unknown> = { cwd: facts.cwd, agentType: facts.agentType, pid: process.pid, business };
+	const data: Record<string, unknown> = { cwd: facts.cwd, harness: facts.harness, pid: process.pid, business };
 	if (facts.sessionFile) data.sessionFile = facts.sessionFile;
 	if (facts.model) data.model = facts.model;
 	return data;
@@ -294,7 +294,7 @@ export class PanelRegistrations {
 			} else if (!signal.aborted && !roleTools.changed.aborted) {
 				this.#attempt = undefined;
 				if (code === "session-ungrouped") publishFeedback(delivery.capability.feedback, { trigger: "ungrouped" });
-				else if (code === "chat-occupied") publishFeedback(delivery.capability.feedback, { trigger: "occupied" });
+				else if (code === "agent-occupied") publishFeedback(delivery.capability.feedback, { trigger: "occupied" });
 				else if (code === "history-save-failed") publishFeedback(delivery.capability.feedback, { trigger: "history-unavailable" });
 				else {
 					const failure: RegistrationFailure = result instanceof PanelRequestError
@@ -305,8 +305,8 @@ export class PanelRegistrations {
 			}
 			return outcome && outcome.status >= 400 && outcome.status < 500 ? "not-needed" : "unconfirmed";
 		}
-		const { chatId, token, ...feedback } = receipt;
-		const credentials = chatCredentials(chatId, token);
+		const { agentId, token, ...feedback } = receipt;
+		const credentials = agentCredentials(agentId, token);
 		if (signal.aborted || roleTools.changed.aborted) {
 			receiver.close();
 			return releaseRow(credentials);
@@ -322,9 +322,9 @@ export class PanelRegistrations {
 			throw error;
 		}
 		const state = acceptsInput === true ? "idle" : "working";
-		const authority = openChatConnection(roleTools.nativeScope, facts.sessionId, credentials,
+		const authority = openAgentConnection(roleTools.nativeScope, facts.sessionId, credentials,
 			business ? { business: true, roleReadiness: launch ? "required" : "discover" } : { business: false }, roleTools.changed);
-		if (port) receiver.admit(authority.connection, token, facts.agentType, delivery.input);
+		if (port) receiver.admit(authority.connection, token, facts.harness, delivery.input);
 		const admission = business ? new AdmissionHealth(authority.connection) : undefined;
 		this.#confirmed = admission;
 		authority.connection.signal.addEventListener("abort", () => {
@@ -371,7 +371,7 @@ class AdmissionHealth {
 	acknowledged = Promise.withResolvers<boolean>();
 	#healthy = false;
 
-	constructor(readonly connection: ChatConnection) {}
+	constructor(readonly connection: AgentConnection) {}
 
 	observe(healthy: boolean): void {
 		if (healthy) this.acknowledged.resolve(true);
@@ -384,10 +384,10 @@ class AdmissionHealth {
 	}
 }
 
-async function releaseRow(connection: ChatCredentials): Promise<ReleaseResult> {
+async function releaseRow(connection: AgentCredentials): Promise<ReleaseResult> {
 	const { endpoint, requestTimeoutMs } = connectBotConfig();
 	try {
-		const result = await pushEvent(endpoint, { chatId: connection.chatId, kind: "unregister" }, requestTimeoutMs, connection);
+		const result = await pushEvent(endpoint, { agentId: connection.agentId, kind: "unregister" }, requestTimeoutMs, connection);
 		return eventAccepted(result) ? "accepted" : "unconfirmed";
 	} catch {
 		return "unconfirmed";

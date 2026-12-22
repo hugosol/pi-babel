@@ -1,6 +1,6 @@
 # connect-bot
 
-Joins an agent session to the herdr-bot panel; `/connect-bot` registers the current session,
+Joins an agent session to the Pi-Argonauts panel; `/connect-bot` registers the current session,
 `/connect-bot off` disconnects it. The declaration is [`definition.ts`](definition.ts), its
 harness-independent logic is under [`shared-logic/`](shared-logic). Its OMP assembly is
 [`harnesses/omp-assembly.ts`](harnesses/omp-assembly.ts), and its Pi assembly is
@@ -22,15 +22,15 @@ contain credentials. Existing occupancy, history-save, and unresolved-group noti
 A timeout or cancellation does not prove that the backend rejected the registration. Failure
 leaves connect-bot disabled and does not schedule a retry.
 
-## Chat connection and native sessions
+## Agent connection and native sessions
 
-One successful registration admits one concrete native session. The backend supplies its Chat ID
-and a fresh token, kept only in memory and sent only through authenticated HTTP headers. The Chat
+One successful registration admits one concrete native session. The backend supplies the persistent `agentId`
+and a fresh token, kept only in memory and sent only through authenticated HTTP headers. The Agent
 is a persistent group: its role, memo and history do not depend on which session is connected.
 The panel refuses duplicate registrations of the same native session. Different native sessions
-can share a Chat; only one at a time can hold a business admission. A registration reports
+can share an Agent; only one at a time can hold a business admission. A registration reports
 `data.business` based on the workflow tools actually registered for that native session, not
-its Chat’s saved role. A plain panel connection never authorizes business tools.
+its Agent’s saved role. A plain panel connection never authorizes business tools.
 
 When OMP or Pi enters another native session, connect-bot stops the old heartbeat and business
 requests, ends the old admission and then requests a new one. The backend reuses an existing
@@ -49,9 +49,9 @@ remote row expires under the backend's policy.
 
 ## Managed launch observations
 
-Each new process (including Resume) receives its own `HERDR_BOT_LAUNCH_ID`. On startup,
+Each new process (including Resume) receives its own `PI_ARGONAUTS_LAUNCH_ID`. On startup,
 connect-bot publishes through the existing `POST /api/sessions/events` interface. The envelope is
-`{sessionId, kind, data: {launchId, agentType, pid, cwd, sessionFile?}}`. `sessionId` and the
+`{sessionId, kind, data: {launchId, harness, pid, cwd, sessionFile?}}`. `sessionId` and the
 optional `sessionFile` are native session manager readings; a native path need not have been
 persisted yet. `launchId` is only a correlation value, not proof of ownership. The receiver
 must independently bind it to the live target in the selected host instance and validate the
@@ -80,13 +80,13 @@ evidence; a host receipt is not a `launch_identity` or `launch_ready` event.
   best effort on process exit, so the receiver must also check live target/owner validity and
   reject late reports after withdrawal.
 
-The launcher sets `HERDR_BOT_CONNECT_BOT_ENTRYPOINT` to the configured absolute entrypoint path.
+The launcher sets `PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT` to the configured absolute entrypoint path.
 When the launch ID is present, only the wrapper with that canonical path
 binds. The selected wrapper admits the first managed startup even if its ordinary policy is manual.
 A Pi replacement runtime uses the same wrapper but cannot reuse the consumed launch proof.
 
 The first managed admission includes `data.launch: {launchId}`. The backend uses
-that correlation with verified native identity, the resolved Chat and the current admission to
+that correlation with verified native identity, the resolved Agent and the current admission to
 confirm the managed role. An explicit retry can use the same correlation while still entering
 that original session; success, off or transfer retires it. A later fork, replacement session or
 reconnection after off cannot reuse it. Launch observations cannot authenticate business requests
@@ -94,7 +94,7 @@ or prove that initial input was submitted.
 
 ## History and unknown provenance
 
-A session with unknown fork provenance can be recorded without a Chat. It gains no business
+A session with unknown fork provenance can be recorded without an Agent. It gains no business
 authority until the backend can determine its group. Run `/connect-bot` again to re-read the
 available source evidence and request admission explicitly. A storage refusal also leaves the
 session disconnected; check the panel's storage before retrying. Neither outcome triggers an
@@ -103,9 +103,10 @@ automatic repeat of a registration write.
 `history-interop.test.ts` exercises explicit recovery over real HTTP and isolated panel storage,
 without executing any real shutdown. The shared panel helper defaults to the sibling checkout's
 `backend/target/debug/examples/safe_shutdown_shell(.exe)`, built with
-`cargo build --example safe_shutdown_shell --manifest-path ../herdr-bot/backend/Cargo.toml`.
-For a checkout elsewhere (including a temporary worktree), set `HERDR_BOT_BINARY` to that safe example
-and `HERDR_BOT_METADATA` to its delivered `meta-data/task-options.toml`. The helper rejects a missing
+`cargo build --example safe_shutdown_shell --manifest-path ../pi-argonauts/backend/Cargo.toml`.
+For a checkout elsewhere, set `PI_ARGONAUTS_REPO` to its absolute path,
+`PI_ARGONAUTS_BINARY` to the safe example and `PI_ARGONAUTS_METADATA` to the delivered
+`meta-data/task-options.toml`. The helper rejects a missing
 example with build instructions and rejects a non-safe backend before sending any panel requests;
 it never falls back to the production executable, whose power-off action is real. Each instance
 uses its own configuration and storage, binds an ephemeral loopback port, and reads both subscription
@@ -230,13 +231,13 @@ included. Every event uses `POST /api/sessions/events`.
 
 | Event | Envelope |
 | --- | --- |
-| `register` | `{kind,sessionId,data:{agentType,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
+| `register` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
 | `launch_identity`, `launch_ready`, `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
-| `heartbeat`, `state`, `unregister` | `{kind,chatId,data?}` |
+| `heartbeat`, `state`, `unregister` | `{kind,agentId,data?}` |
 
 Only register and launch observations are unauthenticated bootstrap events. Other events carry
-`x-herdr-chat-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
-offline retained Chat. An invalid token ends local reporting without attempting to register.
+`x-argo-agent-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
+offline retained Agent. An invalid token ends local reporting without attempting to register.
 
 Pi and OMP report the current native session name in `register.data.sessionName`. A string gives
 its name, `null` clears it, and an omitted field leaves the panel's name unchanged when the host
@@ -262,7 +263,7 @@ concatenated as raw bytes. Key: the 32 bytes of SHA-256 over UTF-8 of the curren
 `connect-bot/result/v1` followed by the **request** nonce bytes. Neither a stale listener nor a
 plain HTTP success can authenticate the result. A new admission requires a fresh token.
 
-- Request: `{chatId:string,agentType:"pi"|"omp",sessionId:string,input,mode?:"followUp"|"steer"}`.
+- Request: `{agentId:string,harness:"pi"|"omp",sessionId:string,input,mode?:"followUp"|"steer"}`.
   All three identities must match. Supply a literal string or a Skill object
   `{name:string,args:string,instructions:string}`. Use empty strings for absent arguments or
   instructions. The default is `followUp`; Skill steering is refused, never approximated.
@@ -273,7 +274,7 @@ plain HTTP success can authenticate the result. A new admission requires a fresh
 Interoperability example (test token `fixture-only`, fixed test nonces only; hex shows all wire bytes):
 
 ```text
-{"chatId":"c","agentType":"pi","sessionId":"s","input":"hello"}
+{"agentId":"c","harness":"pi","sessionId":"s","input":"hello"}
 000102030405060708090a0bae67f89bbd06cc305efb44f0808ca584206e5caab6161160cc0e36348772889cb38e3ead5f52aa641175735e1d5aab3f064e45148b9745aefb0b0fa4a48332ccb4beac8e5b9604f495bac5a25106bb
 {"status":"submitted"}
 0c0d0e0f1011121314151617f34d07c941eb6ad3cd034926372ced957d1f0f371e62c29be9c2cbd1f2a97092b9790069c217
@@ -310,7 +311,7 @@ registration (the panel's row) is a different thing from Panel session online st
 judgement that a row has been heard from recently enough). The panel's two session windows
 (`[sessions] online_timeout_seconds`, delivered default 10s, and `offline_retention_seconds`,
 default 30s) and its fixed 5s scan cadence are server-side numbers derived from nothing this
-extension sends, so adjusting `requestTimeoutMs` requires **no change to herdr-bot**
+extension sends, so adjusting `requestTimeoutMs` requires **no change to Pi-Argonauts**
 ([`tests/connect-bot/panel-registration-lifecycle.test.ts`](../../tests/connect-bot/panel-registration-lifecycle.test.ts)).
 Both terms are this context's vocabulary in [GLOSSARY.md](GLOSSARY.md).
 
@@ -328,9 +329,9 @@ isolated panel; do not point any of this at the formal panel, the default agent 
 session.
 
 The real-panel test helper copies the sibling checkout's `meta-data/task-options.toml` into each
-run's temporary working directory. Current herdr-bot requires that catalog at startup; relative
+run's temporary working directory. Pi-Argonauts requires that catalog at startup; relative
 paths resolve from the process working directory, not from `--config`. Only the delivered metadata
-is copied: `.data/` and all runtime state stay isolated. `HERDR_BOT_BINARY` overrides the executable,
+is copied: `.data/` and all runtime state stay isolated. `PI_ARGONAUTS_BINARY` overrides the executable,
 not the catalog source, so it must accept the current sibling checkout's metadata format.
 
 ```bash
@@ -342,16 +343,22 @@ mkdir -p "$ACCEPT_ROOT/agent-state" "$ACCEPT_ROOT/sessions" "$ACCEPT_ROOT/work" 
 cp -r framework adapters entrypoints "$ACCEPT_ROOT/deployment/"
 cp -r extensions/connect-bot "$ACCEPT_ROOT/deployment/extensions/"
 
-# An isolated herdr-bot: its own metadata and working directory, mDNS off.
+# An isolated Pi-Argonauts panel: its own metadata and working directory, mDNS off.
 # Reserve 18788 for this run; the formal panel uses 18787.
 mkdir -p "$ACCEPT_ROOT/panel/meta-data"
-cp ../herdr-bot/meta-data/task-options.toml "$ACCEPT_ROOT/panel/meta-data/"
-PANEL_BINARY=$(realpath "${HERDR_BOT_BINARY:-../herdr-bot/backend/target/release/herdr-bot.exe}")
-cat > "$ACCEPT_ROOT/panel/herdr-bot.toml" <<'TOML'
+PROJECT=$(realpath "${PI_ARGONAUTS_REPO:-../pi-argonauts}")
+cp "${PI_ARGONAUTS_METADATA:-$PROJECT/meta-data/task-options.toml}" "$ACCEPT_ROOT/panel/meta-data/"
+PANEL_BINARY=$(realpath "${PI_ARGONAUTS_BINARY:-$PROJECT/backend/target/debug/examples/safe_shutdown_shell.exe}")
+cat > "$ACCEPT_ROOT/panel/pi-argonauts.toml" <<TOML
+core.node = 'node'
+core.roots.data = '.'
+[core.server]
 listen_addr = "127.0.0.1:18788"
 
-[herdr]
-workspace_name = 'unused'
+[core.agent_host]
+active = 'tui'
+implementations.tui.entry = '$PROJECT/agent-host/herdr-tui/index.mts'
+implementations.tui.config = { workspace_name = 'unused', executable = 'unused-herdr.exe' }
 
 [sessions]
 online_timeout_seconds = 30
@@ -368,15 +375,15 @@ working_directory = '.'
 [mdns]
 enabled = false
 TOML
-(cd "$ACCEPT_ROOT/panel" && "$PANEL_BINARY" --config herdr-bot.toml)
+(cd "$ACCEPT_ROOT/panel" && "$PANEL_BINARY" --config pi-argonauts.toml)
 
 # In another terminal, point only the deployment copy at that panel.
 printf 'endpoint: "http://127.0.0.1:18788"\nrequestTimeoutMs: 1000\n' \
   > "$ACCEPT_ROOT/deployment/extensions/connect-bot/config.yaml"
 ```
 
-The command's `${HERDR_BOT_BINARY:-…}` fallback names the sibling checkout's release build; set
-`HERDR_BOT_BINARY` when the panel binary lives elsewhere. The isolated agent state starts empty, so
+Use only `safe_shutdown_shell` for this check. Set `PI_ARGONAUTS_BINARY` to its absolute path
+if you built it outside the default debug directory. The isolated agent state starts empty, so
 authenticate the chosen model for that state by the host's normal login/API-key step, as the
 [framework isolation rule](../../framework/README.md#human-acceptance-and-cutover) describes — never
 by reading the formal configuration. Launch the automatic entrypoint with that isolated state, and
@@ -391,7 +398,7 @@ PI_CODING_AGENT_DIR="$PWD/$ACCEPT_ROOT/agent-state" "${OMP_CLI:-omp}" \
 
 **P18 — the marker follows the receipt.** At the session's start there is no `🤖 connectBot` line
 and no enabled notice. The startup register is attempted without a command; once the isolated panel
-answers, the notification `已接入 herdr-bot 面板（当前 1 个在线会话）` appears (the count is the
+answers, the notification `已接入 Pi-Argonauts 面板（当前 1 个在线会话）` appears (the count is the
 panel's own) and the marker line appears with it. A recording from before launch through that
 notice is the evidence. A prompt submitted before admission must not send a model request until
 admission is confirmed. The panel's read side
@@ -401,10 +408,10 @@ exactly by the held-register case above; the visual check confirms how those two
 
 **P19 — a failed registration stays off.** Stop the panel, exit the session, and launch the same
 automatic entrypoint again in a fresh process. The terminal shows
-`无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态`, no marker and no enabled notice. Type a prompt: the
+`无法连接 Pi-Argonauts，未启用；连接失败，请检查面板地址和监听状态`, no marker and no enabled notice. Type a prompt: the
 input is refused without reaching the model. Restart the panel, then run `/connect-bot`; the marker
 and connected notice appear. Submit a new prompt and verify only that prompt runs. Alternatively,
-use `/connect-bot off` to continue ordinary conversation without Chat authority.
+use `/connect-bot off` to continue ordinary conversation without Agent authority.
 
 Until the user confirms these rendered observations, the visual part of P18/P19 stays
 **unverified**; the automated results prove the protocol, State latch and order, not how the

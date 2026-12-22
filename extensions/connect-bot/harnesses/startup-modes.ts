@@ -32,7 +32,7 @@ export const MANUAL_STARTUP_POLICY = join(EXTENSION_REPOSITORY_ROOT, "entrypoint
 export const AUTOMATIC_STARTUP_POLICY = join(EXTENSION_REPOSITORY_ROOT, "entrypoints", "startup", "auto.yaml");
 
 export function connectBotStartupMode(entrypoint: string | undefined, launchId: string | undefined): "normal" | "managed" | "skip" {
-	const selected = process.env.HERDR_BOT_CONNECT_BOT_ENTRYPOINT;
+	const selected = process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT;
 	if (!selected || !launchId) return "normal";
 	if (!entrypoint) return "skip";
 	try {

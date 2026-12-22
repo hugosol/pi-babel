@@ -100,8 +100,8 @@ export function pushResultObserver(readSession: () => BotSession): PushResultObs
 		const session = readSession();
 		if (session.connection.signal.aborted) return;
 		const code = outcome && eventRejection(outcome);
-		if (code === "chat-offline") return;
-		if (code === "invalid-chat-credentials") {
+		if (code === "agent-offline") return;
+		if (code === "invalid-agent-credentials") {
 			disarmLocally(session.capability.state, session);
 			publishFeedback(session.capability.feedback, { trigger: "connection-revoked" });
 			return;

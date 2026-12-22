@@ -20,9 +20,9 @@ function nodePanel() {
 		const envelope = await request.json() as { kind?: string; data?: { business?: boolean } };
 		if (pathname === "/api/sessions/events" && envelope.kind === "register") {
 			admitted = envelope.data?.business === true;
-			return Response.json({ outcome: "registered", chatId: "skill-node", token: "fixture-token", onlineCount: 1, historySaved: true });
+			return Response.json({ outcome: "registered", agentId: "skill-node", token: "fixture-token", onlineCount: 1, historySaved: true });
 		}
-		if (!admitted || request.headers.get("authorization") !== "Bearer fixture-token" || request.headers.get("x-herdr-chat-id") !== "skill-node") {
+		if (!admitted || request.headers.get("authorization") !== "Bearer fixture-token" || request.headers.get("x-argo-agent-id") !== "skill-node") {
 			return new Response(null, { status: 401 });
 		}
 		if (pathname === "/api/workflow/node/context") return Response.json({ runId: "skill-run", nodeId: "skill-node", executionId: "AH03-execution" });
@@ -31,14 +31,14 @@ function nodePanel() {
 }
 
 function deployNode(base: string, host: string, endpoint: string) {
-	for (const tree of ["framework", "adapters", "entrypoints", "extensions/chat-connection.ts", "extensions/connect-bot", "extensions/workflow-chat", "tests/harness-dock/fixtures/active-input"]) {
+	for (const tree of ["framework", "adapters", "entrypoints", "extensions/agent-connection.ts", "extensions/connect-bot", "extensions/workflow-agent", "tests/harness-dock/fixtures/active-input"]) {
 		cpSync(join(REPO_ROOT, tree), join(base, tree), { recursive: true, filter: path => path !== join(REPO_ROOT, "framework/.runtime") });
 	}
 	cpSync(join(REPO_ROOT, "node_modules/yaml"), join(base, "node_modules/yaml"), { recursive: true, dereference: true });
 	const config = `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\n`;
 	writeFileSync(join(base, "extensions/connect-bot/config.yaml"), config);
-	writeFileSync(join(base, "extensions/workflow-chat/config.yaml"), config + "collectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n");
-	return ["node-chat", "connect-bot"].map(name => join(base, "entrypoints", host + "-auto", name + ".ts"));
+	writeFileSync(join(base, "extensions/workflow-agent/config.yaml"), config + "collectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n");
+	return ["node-agent", "connect-bot"].map(name => join(base, "entrypoints", host + "-auto", name + ".ts"));
 }
 
 // S4 / P35: a receipt or a correct transcript chip cannot establish the model's role.

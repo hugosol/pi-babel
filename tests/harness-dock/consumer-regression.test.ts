@@ -43,8 +43,8 @@ const BUDGET_COMMAND = "budget";
  * What connect-bot's own words say about an arm the panel refused, and about one it accepted: the
  * receipt names the sessions the panel reports online, which the run's own panel answers with one.
  */
-const ARM_REFUSED_MESSAGE = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
-const ARM_ACCEPTED_MESSAGE = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const ARM_REFUSED_MESSAGE = "无法连接 Pi-Argonauts，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
+const ARM_ACCEPTED_MESSAGE = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 
 /**
  * How long the run's capture endpoint holds the exchange that gets cancelled: long enough that the
@@ -75,7 +75,7 @@ const DEPLOYED_TREES = [
 	"adapters",
 	"framework",
 	path.join("extensions", "connect-bot"),
-	path.join("extensions", "chat-connection.ts"),
+	path.join("extensions", "agent-connection.ts"),
 	path.join("extensions", "codebase-tools"),
 	path.join("extensions", "model-cost"),
 	path.join("entrypoints", "omp"),
@@ -146,7 +146,7 @@ class PanelDouble {
 				});
 				if (double.#refusing) return Response.json({ error: "the panel refuses this session" }, { status: 503 });
 				return Response.json(envelope.kind === "register"
-					? { outcome: "registered", onlineCount: 1, chatId: "consumer-chat", token: "consumer-test-token", historySaved: true }
+					? { outcome: "registered", onlineCount: 1, agentId: "consumer-agent", token: "consumer-test-token", historySaved: true }
 					: { outcome: "accepted" });
 			},
 		});
@@ -164,7 +164,7 @@ class PanelDouble {
 		return this.#events.filter(event => event.kind === kind);
 	}
 
-	/** The agent states the extension reported to it, in arrival order. */
+	/** The session states the extension reported to it, in arrival order. */
 	reportedStates(): readonly unknown[] {
 		return this.kinds("state").map(event => event.value);
 	}

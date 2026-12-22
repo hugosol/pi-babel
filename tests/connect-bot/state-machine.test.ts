@@ -1,5 +1,5 @@
 /**
- * The agent-state machine at the OMP extension seam (E12, P33, P6): the value a session reports
+ * The session-state machine at the OMP extension seam (E12, P33, P6): the value a session reports
  * once it is armed, the semantic round edges that move it, and when a move is worth reporting.
  *
  * The extension is driven exactly as the loader drives it: its OMP assembly binds the definition
@@ -127,7 +127,7 @@ describe("arming reports the state the idle fact answers (E12, P33, story 74)", 
 		// wait's real length is established in `request-timeout.test.ts`.
 		expect(requests[1]?.init.timeoutMs).toBe(connectBotConfig().requestTimeoutMs);
 		expect(JSON.parse(requests[1]?.init.body ?? "")).toEqual({
-			chatId: "test-chat",
+			agentId: "test-agent",
 			kind: "state",
 			data: { value: "idle", roundSequence: 0 },
 		});
@@ -313,7 +313,7 @@ describe("the heartbeat carries the state and never moves it (E12, story 76)", (
 		const first = requests.filter(request => envelopeOf(request).kind === "heartbeat");
 		expect(first).toHaveLength(1);
 		expect(JSON.parse(first[0]?.init.body ?? "")).toEqual({
-			chatId: "test-chat",
+			agentId: "test-agent",
 			kind: "heartbeat",
 			data: { value: "working", roundSequence: 1 },
 		});

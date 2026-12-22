@@ -513,7 +513,7 @@ or arbitrary extension traffic.
 
 **Proactive plain text.** A successful Pi or OMP binding exposes
 `await binding.submitText(sessionId, text)`. Use the current owner session's native ID, not its
-Chat or display name. The same input deadline covers initialization, admission and role checks.
+Agent or display name. The same input deadline covers initialization, admission and role checks.
 With role tools, the admission check must confirm `businessAdmission` with a live `validWhile` lease,
 and each applicable role check must supply its system context. Local dialogue without these grants
 does not authorize proactive business input. Closing readiness disables proactive submission until
@@ -601,7 +601,7 @@ empty-stop recovery, a compaction or stop-hook turn, a pending asynchronous wake
 round and not a `round_end`, and a settle while no round is open closes nothing, because there is no round
 whose end it could be evidence of. Error and abort terminals end the round the same way an ordinary answer
 does. The framework applies no behavior of its own to a round beyond the identity and its lifetime:
-three-value agent state is not framework State, so a round edge is a subscription and nothing else.
+three-value session state is not framework State, so a round edge is a subscription and nothing else.
 
 **A session's own disposal closes the round it leaves behind.** A host that is disposing an actual
 session reports that fact at its own awaitable exit position (`onDisposal` on the port, which the `pi`

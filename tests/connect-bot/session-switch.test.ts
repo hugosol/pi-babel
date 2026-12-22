@@ -33,7 +33,7 @@ import { type OmpDouble, ompDouble } from "./support/omp-double";
 /** The owner key the framework resolves for one main session. */
 const ownerKey = (sessionId: string) => `main:${sessionId}`;
 /** Arm success, verbatim, for one online session. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 
 /** One outbound request the extension made, as the framework's call received it. */
 interface Request {
@@ -114,8 +114,8 @@ afterEach(() => {
 // A readiness request in flight still belongs to the originating native owner.
 test("launch evidence retires with the originating native owner without blocking ordinary registration", async () => {
 	jest.useFakeTimers();
-	const previousId = process.env.HERDR_BOT_LAUNCH_ID;
-	process.env.HERDR_BOT_LAUNCH_ID = "dock-launch-first-owner";
+	const previousId = process.env.PI_ARGONAUTS_LAUNCH_ID;
+	process.env.PI_ARGONAUTS_LAUNCH_ID = "dock-launch-first-owner";
 	const readyResponse = Promise.withResolvers<HttpRequestResult>();
 	const peer = panel(kind => kind === "launch_ready" ? readyResponse.promise : panelAnswer(200, {}));
 	const host = bound(peer.request);
@@ -137,7 +137,7 @@ test("launch evidence retires with the originating native owner without blocking
 		jest.advanceTimersByTime(100);
 		await settleAll();
 		const launchData = {
-			launchId: "dock-launch-first-owner", agentType: "omp", pid: process.pid,
+			launchId: "dock-launch-first-owner", harness: "omp", pid: process.pid,
 			sessionFile: "E:/owned/sessions/native-origin.jsonl", cwd: "E:/work/launch",
 		};
 		expect(events()).toEqual([
@@ -158,9 +158,9 @@ test("launch evidence retires with the originating native owner without blocking
 		host.run("connect-bot", "", replacement);
 		await notified;
 		await settleAll();
-		expect(events().map(({ kind, sessionId, chatId }) => [kind, sessionId ?? chatId])).toEqual([
+		expect(events().map(({ kind, sessionId, agentId }) => [kind, sessionId ?? agentId])).toEqual([
 			["launch_identity", "native-origin"], ["launch_ready", "native-origin"], ["launch_ended", "native-origin"],
-			["register", "native-other"], ["state", "test-chat"],
+			["register", "native-other"], ["state", "test-agent"],
 		]);
 		host.shutdown(replacement);
 		const reloaded = bound(peer.request);
@@ -173,7 +173,7 @@ test("launch evidence retires with the originating native owner without blocking
 		]);
 		reloaded.shutdown(active);
 
-		process.env.HERDR_BOT_LAUNCH_ID = "dock-launch-terminates-before-ready";
+		process.env.PI_ARGONAUTS_LAUNCH_ID = "dock-launch-terminates-before-ready";
 		const terminating = bound(peer.request);
 		terminating.startSession(active);
 		terminating.shutdown(active);
@@ -186,8 +186,8 @@ test("launch evidence retires with the originating native owner without blocking
 		]);
 	} finally {
 		readyResponse.resolve(panelAnswer(200, {}));
-		if (previousId === undefined) delete process.env.HERDR_BOT_LAUNCH_ID;
-		else process.env.HERDR_BOT_LAUNCH_ID = previousId;
+		if (previousId === undefined) delete process.env.PI_ARGONAUTS_LAUNCH_ID;
+		else process.env.PI_ARGONAUTS_LAUNCH_ID = previousId;
 	}
 });
 
@@ -205,7 +205,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 			const kind = envelopeOf(request).kind;
 			if (kind === "register") {
 				const entered = envelopeOf(request).sessionId === "switch-new";
-				return panelAnswer(200, registered(1, entered ? "entered-chat" : "left-chat", entered ? "entered-token" : "left-token"));
+				return panelAnswer(200, registered(1, entered ? "entered-agent" : "left-agent", entered ? "entered-token" : "left-token"));
 			}
 			if (kind === "state") return panelAnswer(200, {});
 			atRemoval = {
@@ -236,9 +236,9 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 
 		releaseUnregister();
 		await settleAll();
-		expect(requests.map(envelopeOf).map(event => [event.kind, event.sessionId ?? event.chatId])).toEqual([
-			["register", "switch-old"], ["state", "left-chat"], ["unregister", "left-chat"],
-			["register", "switch-new"], ["state", "entered-chat"],
+		expect(requests.map(envelopeOf).map(event => [event.kind, event.sessionId ?? event.agentId])).toEqual([
+			["register", "switch-old"], ["state", "left-agent"], ["unregister", "left-agent"],
+			["register", "switch-new"], ["state", "entered-agent"],
 		]);
 		expect(envelopeOf(requests[3]!).data).toMatchObject({ sessionName: "After switch" });
 		expect(new Headers(requests[4]!.init.headers).get("authorization")).toBe("Bearer entered-token");
@@ -284,7 +284,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		double.switchSession(double.context({ sessionId: "switch-entered", cwd: "E:/work/switch" }), "new");
 		await settleAll();
 
-		expect(botSessions.get(ownerKey("switch-entered"))?.connection.chatId).toBe("test-chat");
+		expect(botSessions.get(ownerKey("switch-entered"))?.connection.agentId).toBe("test-agent");
 		expect(botSessions.get(ownerKey("switch-left"))).toBeUndefined();
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister", "register", "state"]);
@@ -316,7 +316,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		await settleAll();
 
 		expect(requests[2]?.init.timeoutMs).toBe(connectBotConfig().requestTimeoutMs);
-		expect(double.notifications).toEqual([CONNECTED, "已在本地断开 herdr-bot；远端注销未确认"]);
+		expect(double.notifications).toEqual([CONNECTED, "已在本地断开 Pi-Argonauts；远端注销未确认"]);
 		expect(botSessions.get(ownerKey("switch-silent-new"))).toBeUndefined();
 		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
 	});

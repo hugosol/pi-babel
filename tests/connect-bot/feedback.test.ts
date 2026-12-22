@@ -19,43 +19,43 @@ const ROWS: readonly Row[] = [
 		letter: "A",
 		label: "an arm the panel registered, with the online count it reported",
 		input: { trigger: "arm", register: { onlineCount: 3 } },
-		says: { level: "info", message: "已接入 herdr-bot 面板（当前 3 个在线会话）" },
+		says: { level: "info", message: "已接入 Pi-Argonauts 面板（当前 3 个在线会话）" },
 	},
 	{
 		letter: "B",
 		label: "an arm no panel registered: this session is not being monitored",
 		input: { trigger: "arm-failed", failure: { kind: "transport" } },
-		says: { level: "error", message: "无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态" },
+		says: { level: "error", message: "无法连接 Pi-Argonauts，未启用；连接失败，请检查面板地址和监听状态" },
 	},
 	{
 		letter: "C",
 		label: "an off the panel answered",
 		input: { trigger: "off", enabledBefore: true, releaseConfirmed: true },
-		says: { level: "info", message: "已断开 herdr-bot 面板" },
+		says: { level: "info", message: "已断开 Pi-Argonauts 面板" },
 	},
 	{
 		letter: "D",
 		label: "an off the panel never answered",
 		input: { trigger: "off", enabledBefore: true, releaseConfirmed: false },
-		says: { level: "error", message: "已在本地断开 herdr-bot；远端注销未确认" },
+		says: { level: "error", message: "已在本地断开 Pi-Argonauts；远端注销未确认" },
 	},
 	{
 		letter: "E",
 		label: "the first failure of an outage, announced once",
 		input: { trigger: "push-failure", action: "notify-first" },
-		says: { level: "error", message: "与 herdr-bot 面板连接中断；若持续失败将自动断开" },
+		says: { level: "error", message: "与 Pi-Argonauts 面板连接中断；若持续失败将自动断开" },
 	},
 	{
 		letter: "F",
 		label: "the failure that exhausts the budget: the connection ended and needs the command again",
 		input: { trigger: "push-failure", action: "notify-disarm" },
-		says: { level: "error", message: "与 herdr-bot 连接中断，已断开；重新执行 /connect-bot 可重连" },
+		says: { level: "error", message: "与 Pi-Argonauts 连接中断，已断开；重新执行 /connect-bot 可重连" },
 	},
 	{
 		letter: "G",
-		label: "the backend revoked the current Chat connection",
+		label: "the backend revoked the current Agent connection",
 		input: { trigger: "connection-revoked" },
-		says: { level: "error", message: "herdr-bot 接入已失效；如需重新接入，请运行 /connect-bot" },
+		says: { level: "error", message: "Pi-Argonauts 接入已失效；如需重新接入，请运行 /connect-bot" },
 	},
 	{
 		letter: "H",
@@ -63,7 +63,7 @@ const ROWS: readonly Row[] = [
 		input: { trigger: "unknown-argument", argument: "offline" },
 		says: {
 			level: "error",
-			message: "未知参数「offline」；用法：/connect-bot（接入 herdr-bot 面板）或 /connect-bot off（断开）。",
+			message: "未知参数「offline」；用法：/connect-bot（接入 Pi-Argonauts 面板）或 /connect-bot off（断开）。",
 		},
 	},
 	{
@@ -84,7 +84,7 @@ const ROWS: readonly Row[] = [
 		letter: "K",
 		label: "a new activation while the requested unregister is still in flight",
 		input: { trigger: "disconnecting" },
-		says: { level: "error", message: "正在断开 herdr-bot 面板，请稍后重试" },
+		says: { level: "error", message: "正在断开 Pi-Argonauts 面板，请稍后重试" },
 	},
 ];
 

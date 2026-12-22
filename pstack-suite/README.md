@@ -37,7 +37,7 @@ Windows 比较示例：`bun run pstack:upstream -- --local "C:/src/cursor/plugin
 | 资料 | 上游技能内 `references/`，或 `pstack/docs/`；pstack MIT | 随实际消费项登记。当前包括决策日志 TSV 模板与 TypeScript 模式参考。 |
 | 必要外部技能 | Cursor Team Kit 1.2.0 的 `cursor-team-kit/skills/{deslop,control-cli,control-ui}/SKILL.md`；[单独的 MIT 授权](generated/licenses/cursor-team-kit.txt) | 仅交付这三个技能，不加载整个插件。使用原生 `/skill:deslop`、`/skill:control-cli`、`/skill:control-ui` 显式读取。 |
 
-直接打开生成文件可阅读方法；文件存在不能证明任务调用、运行取证或其他工具机制已经接上。[交付闭包](delivery-closure.json) 分开声明固定来源及许可证、包内引用、嵌入探针、运行工具和项目产物。herdr-bot 的 `scripts/check-pstack-delivery.py` 只读取实际文件和引用，不替代本包的生成检查，也不认证原生宿主行为。纯本地方法与需要后续资产的工作流分开。当前不交付以下上游能力；没有默认路由或占位技能，读取普通模型回复不表示已执行这些能力。
+直接打开生成文件可阅读方法；文件存在不能证明任务调用、运行取证或其他工具机制已经接上。[交付闭包](delivery-closure.json) 分开声明固定来源及许可证、包内引用、嵌入探针、运行工具和项目产物。`pi-argonauts` 的 `scripts/check-pstack-delivery.py` 只读取实际文件和引用，不替代本包的生成检查，也不认证原生宿主行为。纯本地方法与需要后续资产的工作流分开。当前不交付以下上游能力；没有默认路由或占位技能，读取普通模型回复不表示已执行这些能力。
 
 | 未交付能力 | 上游来源与边界 |
 | --- | --- |
@@ -75,7 +75,7 @@ bun run pstack:check
 
 ### 并行工作流
 
-[Swarm](generated/skills/swarm/SKILL.md) 做分片、同题竞速或混合；[arena](generated/skills/arena/SKILL.md) 对独立候选评分、选基底、综合并验证；[interrogate](generated/skills/interrogate/SKILL.md) 逐条复跑对抗评审的发现。三者共用 [原生 task 派发说明](generated/skills/arena/SKILL.md#native-panel-dispatch)。面板 persona 共用执行正文；单次 native task 可并行运行多个独立席位，等待各自返回终态。每个可写候选需独占产物路径或工作树；使用原生隔离时应关闭自动应用，分别读回保留的 patch 或分支。不创建 herdr Map，也不把工作树当安全沙箱。
+[Swarm](generated/skills/swarm/SKILL.md) 做分片、同题竞速或混合；[arena](generated/skills/arena/SKILL.md) 对独立候选评分、选基底、综合并验证；[interrogate](generated/skills/interrogate/SKILL.md) 逐条复跑对抗评审的发现。三者共用 [原生 task 派发说明](generated/skills/arena/SKILL.md#native-panel-dispatch)。面板 persona 共用执行正文；单次 native task 可并行运行多个独立席位，等待各自返回终态。每个可写候选需独占产物路径或工作树；使用原生隔离时应关闭自动应用，分别读回保留的 patch 或分支。不创建 Pi-Argonauts Map，也不把工作树当安全沙箱。
 
 同一个 `-e …/pstack-suite/generated` 加载原生 task 的只读结果观察器。对已确认角色的终态结果，观察器追加 `pstack task facts`，区分配置的模型、原生有效选择器、实际模型身份、provider 路由、推理等级和已观察到的偏离；不改变任务或重新派发。没有可用实际值时报告未知。Provider 路由不一定等于模型厂商；只有以已知的实际模型和厂商资料核实后，才能计入跨厂商比较，不从席位名推断。模型效果、评分和综合质量不在机制验证范围内。
 

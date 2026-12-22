@@ -36,13 +36,13 @@ const MARKER_AREA_PLACEMENT = "aboveEditor";
 /** The extension's marker text: what the area shows while `enabled`. */
 const MARKER_TEXT = "🤖 connectBot";
 /** What the operator is told when the panel did not answer as a register. */
-const ARM_FAILED = "无法连接 herdr-bot，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
+const ARM_FAILED = "无法连接 Pi-Argonauts，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
 /** What the operator is told when a registered session is connected. */
-const CONNECTED = "已接入 herdr-bot 面板（当前 1 个在线会话）";
+const CONNECTED = "已接入 Pi-Argonauts 面板（当前 1 个在线会话）";
 /** What the operator is told when an explicit off removed the row. */
-const DISCONNECTED = "已断开 herdr-bot 面板";
+const DISCONNECTED = "已断开 Pi-Argonauts 面板";
 /** What the operator is told when an activation arrives while the unregister is on the wire. */
-const DISCONNECTING = "正在断开 herdr-bot 面板，请稍后重试";
+const DISCONNECTING = "正在断开 Pi-Argonauts 面板，请稍后重试";
 /** What a session without a UI is told when an activation is attempted. */
 const NO_UI_REFUSAL = "当前模式无 UI，不支持接入面板";
 /** The endpoint the extension's own `config.yaml` ships; the file is the only source. */
@@ -221,11 +221,11 @@ describe("the automatic entrypoint activates without a command (P3, P16, P33)", 
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "startup-auto",
 			kind: "register",
-			data: { cwd: "E:/work/auto", agentType: "omp", model: "deepseek", sessionName: "startup-auto", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "startup-auto", reason: "unreadable" }] },
+			data: { cwd: "E:/work/auto", harness: "omp", model: "deepseek", sessionName: "startup-auto", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "startup-auto", reason: "unreadable" }] },
 		});
 
 		// The accepted receipt is what the operator hears, and only then does the area show the line.
-		expect(double.notifications).toEqual(["已接入 herdr-bot 面板（当前 1 个在线会话）"]);
+		expect(double.notifications).toEqual(["已接入 Pi-Argonauts 面板（当前 1 个在线会话）"]);
 		// The start itself published the area cleared (the declared value was off), and the receipt's
 		// write published the line: what matters is that the last render is the marker.
 		expect(double.widgets[double.widgets.length - 1]).toEqual({
@@ -244,7 +244,7 @@ describe("the automatic entrypoint activates without a command (P3, P16, P33)", 
 		double.timers[0]?.callback();
 		expect(await waitFor(() => requests.some(sent => envelopeOf(sent).kind === "heartbeat"))).toBe(true);
 		expect(JSON.parse(requests[requests.length - 1]?.init.body ?? "")).toEqual({
-			chatId: "test-chat",
+			agentId: "test-agent",
 			kind: "heartbeat",
 			data: { value: "idle", roundSequence: 0 },
 		});
@@ -295,7 +295,7 @@ describe("the marker follows the receipt, not the attempt (P18, P19)", () => {
 		double.run("connect-bot", "", ctx);
 		await succeeded;
 		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "register", "state"]);
-		expect(double.notifications).toEqual([ARM_FAILED, "已接入 herdr-bot 面板（当前 1 个在线会话）"]);
+		expect(double.notifications).toEqual([ARM_FAILED, "已接入 Pi-Argonauts 面板（当前 1 个在线会话）"]);
 		expect(double.widgets[double.widgets.length - 1]?.lines).toEqual([MARKER_TEXT]);
 		expect(double.timers).toHaveLength(1);
 	});
@@ -444,9 +444,9 @@ interface RegisterFailure {
  */
 const REGISTER_FAILURES: readonly RegisterFailure[] = [
 	{ label: "a refusal", expected: ARM_FAILED, status: 503, body: { error: "refused" } },
-	{ label: "a 2xx answer that is not the registered receipt", expected: "无法连接 herdr-bot，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本", status: 200, body: { outcome: "accepted" } },
-	{ label: "a registered-shaped answer without its online count", expected: "无法连接 herdr-bot，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本", status: 200, body: { outcome: "registered" } },
-	{ label: "a request the transport rejects (unreachable panel or the wait running out)", expected: "无法连接 herdr-bot，未启用；连接失败，请检查面板地址和监听状态", rejection: new Error("The request timed out") },
+	{ label: "a 2xx answer that is not the registered receipt", expected: "无法连接 Pi-Argonauts，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本", status: 200, body: { outcome: "accepted" } },
+	{ label: "a registered-shaped answer without its online count", expected: "无法连接 Pi-Argonauts，未启用；HTTP 200，登记回执无效，请核对扩展与后端版本", status: 200, body: { outcome: "registered" } },
+	{ label: "a request the transport rejects (unreachable panel or the wait running out)", expected: "无法连接 Pi-Argonauts，未启用；连接失败，请检查面板地址和监听状态", rejection: new Error("The request timed out") },
 ];
 
 /**

@@ -51,7 +51,7 @@ export function startHeartbeat(timers: ManagedTimers, session: BotSession): Time
 	let active = true;
 	const cancel = timers.every(HEARTBEAT_INTERVAL_MS, () => {
 		if (!active || session.connection.signal.aborted) return;
-		session.outbox.enqueue({ chatId: session.connection.chatId, kind: "heartbeat", data: { value: session.state, roundSequence: session.roundSequence } });
+		session.outbox.enqueue({ agentId: session.connection.agentId, kind: "heartbeat", data: { value: session.state, roundSequence: session.roundSequence } });
 	});
 	return () => { active = false; cancel(); };
 }

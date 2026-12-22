@@ -4,13 +4,13 @@ import type { HttpRequestOptions } from "../../../framework/interface/general/ht
 
 export { EVENTS_PATH, setPanelRequestForTest, type PanelRequest } from "../../../extensions/connect-bot/shared-logic/panel/client";
 
-export function registered(onlineCount = 1, chatId = "test-chat", token = "test-token") {
-	return { outcome: "registered", onlineCount, chatId, token, historySaved: true };
+export function registered(onlineCount = 1, agentId = "test-agent", token = "test-token") {
+	return { outcome: "registered", onlineCount, agentId, token, historySaved: true };
 }
 
 export interface WireEnvelope {
 	readonly sessionId?: string;
-	readonly chatId?: string;
+	readonly agentId?: string;
 	readonly kind: string;
 	readonly data?: unknown;
 }
@@ -19,11 +19,11 @@ export function envelopeOf({ init }: { readonly init: HttpRequestOptions; readon
 	const event = JSON.parse(init.body ?? "") as WireEnvelope;
 	const headers = new Headers(init.headers);
 	if (event.kind === "register" || event.kind.startsWith("launch_")) {
-		if (!event.sessionId || event.chatId || headers.has("authorization") || headers.has("x-herdr-chat-id")) {
+		if (!event.sessionId || event.agentId || headers.has("authorization") || headers.has("x-argo-agent-id")) {
 			throw new Error("invalid bootstrap envelope");
 		}
-	} else if (!event.chatId || event.sessionId || headers.get("x-herdr-chat-id") !== event.chatId || !headers.get("authorization")?.startsWith("Bearer ")) {
-		throw new Error("invalid authenticated Chat envelope");
+	} else if (!event.agentId || event.sessionId || headers.get("x-argo-agent-id") !== event.agentId || !headers.get("authorization")?.startsWith("Bearer ")) {
+		throw new Error("invalid authenticated Agent envelope");
 	}
 	return event;
 }

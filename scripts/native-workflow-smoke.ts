@@ -9,7 +9,7 @@ import * as sdk from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { createNativeWorkflow } from "../entrypoints/pi-durable/durable-workflow";
 
-const delegation = { botId: "smoke", zoneId: "smoke-zone", managerTaskId: "smoke-manager", materials: [], output_rule: [{ id: "result" }],
+const delegation = { botId: "smoke", dockId: "smoke-dock", managerTaskId: "smoke-manager", materials: [], output_rule: [{ id: "result" }],
 	input: "Dispatch worker, collect its report, explicitly complete worker after approval and report, then finish this Map with the reported result path. Do not call produce_artifact yourself." };
 const controlled = process.argv.includes("--controlled");
 const provider = controlled ? "native-smoke" : process.env.DURABLE_PROVIDER;

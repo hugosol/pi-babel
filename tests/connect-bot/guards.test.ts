@@ -30,7 +30,7 @@ function bound(): { readonly double: OmpDouble; readonly attempts: Attempt[] } {
 	const attempts: Attempt[] = [];
 	const request: PanelRequest = async (url, init = {}) => {
 		attempts.push({ url, init });
-		return ({ ok: true as const, response: new Response(JSON.stringify({ outcome: "registered", onlineCount: 1, chatId: "guard-chat", token: "guard-test-token", historySaved: true }), { status: 200 }) });
+		return ({ ok: true as const, response: new Response(JSON.stringify({ outcome: "registered", onlineCount: 1, agentId: "guard-agent", token: "guard-test-token", historySaved: true }), { status: 200 }) });
 	};
 	const double = ompDouble();
 	connectBot(double.api);

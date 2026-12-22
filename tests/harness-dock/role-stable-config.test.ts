@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
-import { promptDock } from "../workflow-chat/support/prompt-dock";
-import { nativeIdentity, roleCall } from "../workflow-chat/support/role-tools";
+import { promptDock } from "../workflow-agent/support/prompt-dock";
+import { nativeIdentity, roleCall } from "../workflow-agent/support/role-tools";
 
 test("P7 node uses the deployment endpoint and request budget, not cwd or ID-derived configuration", async () => {
 	const fallbackCalls: string[] = [];
@@ -48,7 +48,7 @@ test("P7 node uses the deployment endpoint and request budget, not cwd or ID-der
 			expect(elapsed).toBeLessThan(3000);
 			expect(fallbackCalls).toEqual([]);
 			expect(calls).toEqual(["P7 explicit config", "P7 ordinary budget"].map(body => ({
-				path: "/api/workflow/node/report", body: { chatId: `fixture-chat-${nodeId}`, body, canComplete: false },
+				path: "/api/workflow/node/report", body: { agentId: `fixture-agent-${nodeId}`, body, canComplete: false },
 			})));
 		} finally { await node.close(); }
 	} finally {

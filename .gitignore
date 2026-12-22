@@ -3,6 +3,7 @@ node_modules/
 .codebase-memory/
 .cache/
 framework/.runtime/
+/native/durable-workflow.mjs
 # Disposable workflow acceptance evidence is retained locally, not shipped.
 /.scratch
 /pstack-suite/mapping.html

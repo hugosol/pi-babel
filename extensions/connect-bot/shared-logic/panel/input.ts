@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { InputSubmission, SkillInvocation, WorkingInputMode } from "../../../../framework/interface";
-import type { ChatConnection } from "../../../chat-connection";
+import type { AgentConnection } from "../../../agent-connection";
 
 export interface InputBinding {
 	submitSkill(sessionId: string, skill: SkillInvocation, signal?: AbortSignal): Promise<InputSubmission>;
@@ -10,9 +10,9 @@ export interface InputBinding {
 
 interface Admission {
 	readonly key: Buffer;
-	readonly connection: ChatConnection;
+	readonly connection: AgentConnection;
 	readonly binding: InputBinding;
-	readonly agentType: string;
+	readonly harness: string;
 	readonly seen: Set<string>;
 }
 
@@ -55,9 +55,9 @@ async function receive(request: IncomingMessage, response: ServerResponse, admis
 	try { body = open(key, packet); }
 	catch { response.writeHead(403).end(); return; }
 	const id = packet.toString("hex", 0, 12);
-	const { chatId, agentType, sessionId, input, mode } = (body ?? {}) as Record<string, unknown>;
+	const { agentId, harness, sessionId, input, mode } = (body ?? {}) as Record<string, unknown>;
 	let result: InputSubmission;
-	if (connection.signal.aborted || connection.chatId !== chatId || connection.sessionId !== sessionId || admission.agentType !== agentType) {
+	if (connection.signal.aborted || connection.agentId !== agentId || connection.sessionId !== sessionId || admission.harness !== harness) {
 		result = { status: "rejected", reason: "Input target does not match this admission." };
 	} else if (admission.seen.has(id)) {
 		result = { status: "rejected", reason: "Repeated input request." };
@@ -100,8 +100,8 @@ export function listenForInput(stopped: AbortSignal) {
 	return {
 		port: ready.promise,
 		close,
-		admit(connection: ChatConnection, token: string, agentType: string, binding: InputBinding) {
-			admission = { connection, agentType, seen: new Set(), key: createHash("sha256").update(token).digest(), binding };
+		admit(connection: AgentConnection, token: string, harness: string, binding: InputBinding) {
+			admission = { connection, harness, seen: new Set(), key: createHash("sha256").update(token).digest(), binding };
 			connection.signal.addEventListener("abort", close, { once: true });
 		},
 	};
