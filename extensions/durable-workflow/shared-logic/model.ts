@@ -48,7 +48,7 @@ export type FrozenMapDefinition = Omit<MapDefinition, "outputs" | "nodes" | "inp
 
 export type JsonObject = { [key: string]: JsonValue };
 export type OutputBinding = { id: string; path: string };
-export type FileBinding = { id: string; path: string; zoneId?: string };
+export type FileBinding = { id: string; path: string; dockId?: string };
 export type WorkflowModel = { provider: string; modelId: string };
 type ChiefDelegationPreview = { title: string; message: string };
 export type ChiefDelegationPlan = ChiefDelegationPreview & ({ kind: "task" } | {
@@ -56,7 +56,7 @@ export type ChiefDelegationPlan = ChiefDelegationPreview & ({ kind: "task" } | {
 	map: string;
 	definition: MapDefinition;
 	request: string;
-	zoneId?: string;
+	dockId?: string;
 	managerTaskId?: string;
 	parameters?: JsonObject;
 	files?: FileBinding[];
@@ -66,7 +66,7 @@ export type ChiefDelegationPlan = ChiefDelegationPreview & ({ kind: "task" } | {
 	model?: WorkflowModel;
 });
 type ApprovedChiefPlan = (ChiefDelegationPreview & { kind: "task" })
-	| (ChiefDelegationPreview & { kind: "map"; zoneId?: string; managerTaskId?: string; inputs?: MapParameterInput[]; parameters?: JsonObject });
+	| (ChiefDelegationPreview & { kind: "map"; dockId?: string; managerTaskId?: string; inputs?: MapParameterInput[]; parameters?: JsonObject });
 
 export type ParentNode = { callId: string; nodeId: string; attemptId: string };
 export type WorkflowRole = { origin: "root" }
@@ -108,9 +108,9 @@ export type Collection = {
 };
 
 export type WorkflowThinking = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
-export type MapOrigin = { kind: "chief"; conversationId: number; zoneId: string; outputIds: string[] }
+export type MapOrigin = { kind: "chief"; conversationId: number; dockId: string; outputIds: string[] }
 	| { kind: "scheduler"; launchId: string; instructions?: string; thinkingLevel?: WorkflowThinking }
-	| { kind: "parent"; parent: ParentNode; zoneId?: string };
+	| { kind: "parent"; parent: ParentNode; dockId?: string };
 
 export type MapInvocation = {
 	id: string;

@@ -130,7 +130,7 @@ async function scene(definitions: Maps = maps, now = Date.now, adapter: SceneAda
 	}
 	const pending = (conversation: sdk.ConversationId) => until(async () => (await runtime.pendingApprovals()).find(item => item.conversationId === conversation), "pending approval");
 	function mapArguments(map: string, input = `Execute the ${map} Map and deliver its declared outputs.`): ChiefDelegateArguments {
-		return { botId: map, zoneId: "operator-zone", input, materials: [], managerTaskId: "test-manager",
+		return { botId: map, dockId: "operator-dock", input, materials: [], managerTaskId: "test-manager",
 			output_rule: definitions[map]?.outputs.map(id => ({ id })) ?? [] };
 	}
 	async function delegate(map: string, request?: string) {
@@ -262,9 +262,9 @@ test("scheduler resolves only each node's mapped parameter values after reopenin
 	} finally { await s.close(); }
 });
 
-const scriptMap: MapDefinition = { limit: 1, outputs: ["registered_zone"], nodes: {
+const scriptMap: MapDefinition = { limit: 1, outputs: ["registered_dock"], nodes: {
 	W1: { approval: "auto", target: { bot: "github-clone" }, parameterBindings: { clone_request: "clone_request" }, outputs: ["cloned_repository"] },
-	W2: { approval: "auto", target: { bot: "register-zone" }, dependsOn: ["W1"], outputs: ["registered_zone"] },
+	W2: { approval: "auto", target: { bot: "register-dock" }, dependsOn: ["W1"], outputs: ["registered_dock"] },
 } };
 
 test("native Script Bots return their PID before delivery and hand readable W1 outputs to W2 after explicit completion", async () => {
@@ -292,13 +292,13 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 				}));
 				return { pid: 311 };
 			}
-			expect(expectedOutputs).toEqual(["registered_zone"]);
+			expect(expectedOutputs).toEqual(["registered_dock"]);
 			if (typeof input.repository !== "string") throw new Error("Missing repository material");
 			const repository = JSON.parse(await readFile(input.repository, "utf8"));
-			const path = `${s.artifact}.registered-zone.json`;
-			await writeFile(path, JSON.stringify({ id: "fixture-zone", cwd: repository.path }));
+			const path = `${s.artifact}.registered-dock.json`;
+			await writeFile(path, JSON.stringify({ id: "fixture-dock", cwd: repository.path }));
 			// The host can already have the result by the time it acknowledges launch.
-			results.set(parent.attemptId, Promise.resolve({ body: "Zone registered.", canComplete: true, outputs: [{ id: "registered_zone", path }] }));
+			results.set(parent.attemptId, Promise.resolve({ body: "Dock registered.", canComplete: true, outputs: [{ id: "registered_dock", path }] }));
 			return { pid: 322 };
 		},
 		async awaitScript({ parent }) {
@@ -350,13 +350,13 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 		await s.invoke(manager, "run", { action: "complete", nodeId: "W1", reason: "Accepted the cloned repository." });
 		const w2 = await dispatch("W2");
 		expect(w2).toEqual({ attemptId: expect.any(String), pid: 322 });
-		const registered = { id: "registered_zone", path: `${s.artifact}.registered-zone.json` };
+		const registered = { id: "registered_dock", path: `${s.artifact}.registered-dock.json` };
 		expect(await s.invoke(manager, "collect")).toMatchObject({ occupied: 0, reports: [
-			{ nodeId: "W2", attemptId: w2.attemptId, body: "Zone registered.", canComplete: true, outputs: [registered] },
+			{ nodeId: "W2", attemptId: w2.attemptId, body: "Dock registered.", canComplete: true, outputs: [registered] },
 		] });
-		expect(JSON.parse(await readFile(registered.path, "utf8"))).toEqual({ id: "fixture-zone", cwd: "fixture-workspace/project" });
+		expect(JSON.parse(await readFile(registered.path, "utf8"))).toEqual({ id: "fixture-dock", cwd: "fixture-workspace/project" });
 		await s.invoke(manager, "run", { action: "finish", outputs: [registered] }, true);
-		await s.invoke(manager, "run", { action: "complete", nodeId: "W2", reason: "Accepted the registered zone." });
+		await s.invoke(manager, "run", { action: "complete", nodeId: "W2", reason: "Accepted the registered Dock." });
 		expect(await s.invoke<{ status: string; outputs: Reply["outputs"] }>(manager, "run", { action: "finish", outputs: [registered] }))
 			.toEqual({ status: "finished", outputs: [registered] });
 		await s.reopen();
@@ -492,8 +492,8 @@ test("chief freezes named parameters for the root manager and node mapping", asy
 
 test("scheduler and child Map persist file bindings and expose them to managers", async () => {
 	const childDefinition: MapDefinition = { limit: 1, outputs: [], nodes: {} };
-	const files = [{ id: "brief", path: "/tmp/parent-brief.txt", zoneId: "operator-zone" }];
-	const childFiles = [{ id: "request", path: "/tmp/child-brief.txt", zoneId: "operator-zone" }];
+	const files = [{ id: "brief", path: "/tmp/parent-brief.txt", dockId: "operator-dock" }];
+	const childFiles = [{ id: "request", path: "/tmp/child-brief.txt", dockId: "operator-dock" }];
 	const seen: unknown[] = [];
 	const s = await scene({ "child.json": childDefinition }, Date.now, {
 		async resolveNode(input) { seen.push(input.files); return { kind: "map", map: "child.json", files: childFiles }; },
@@ -568,35 +568,52 @@ test("Map Bot and static child Maps persist bound parameters and pass them to th
 	} finally { await s.close(); }
 });
 
+test("a saved Map with an unmigrated Dock cannot resume without its approved execution location", async () => {
+	const s = await scene();
+	try {
+		const { callId } = await s.delegate("inner");
+		const stored = sdk.defineDoc<{ calls: Record<string, { origin: sdk.JsonObject }> }>({
+			kind: "durable-workflow.state", version: 1, scope: "session",
+			initial: () => ({ calls: {} }), checkpointWhen: () => false,
+		});
+		await s.harness.commit(async tx => {
+			const origin = (await tx.doc(stored)).calls[callId]!.origin;
+			origin.zoneId = origin.dockId!;
+			delete origin.dockId;
+		}, context);
+		await expect(s.reopen()).rejects.toThrow(`Migrate the stored Dock bindings for Map call ${callId}`);
+	} finally { await s.close(); }
+});
+
 test("chief Map launch reuses the defaults shown for approval", async () => {
-	let defaults = { zoneId: "approved-zone", managerTaskId: "approved-manager" };
+	let defaults = { dockId: "approved-dock", managerTaskId: "approved-manager" };
 	const requests: ChiefDelegateArguments[] = [];
 	const s = await scene({}, Date.now, {
 		async prepareDelegation(args) {
 			requests.push(args);
-			const zoneId = args.zoneId ?? defaults.zoneId;
+			const dockId = args.dockId ?? defaults.dockId;
 			const managerTaskId = args.managerTaskId ?? defaults.managerTaskId;
-			return { kind: "map", title: "Confirm Bot delegation", message: `${managerTaskId} in ${zoneId}`, map: "child.json",
-				definition: { limit: 1, outputs: [], nodes: {} }, request: args.input, zoneId, managerTaskId };
+			return { kind: "map", title: "Confirm Bot delegation", message: `${managerTaskId} in ${dockId}`, map: "child.json",
+				definition: { limit: 1, outputs: [], nodes: {} }, request: args.input, dockId, managerTaskId };
 		},
 	});
 	try {
 		const args = { botId: "child.json", input: "Approved work", materials: [] };
 		const command = await s.send(s.chief.id, "chief_delegate", args);
 		const approval = await s.pending(s.chief.id);
-		expect(approval).toMatchObject({ plan: { message: "approved-manager in approved-zone" } });
-		defaults = { zoneId: "changed-zone", managerTaskId: "changed-manager" };
+		expect(approval).toMatchObject({ plan: { message: "approved-manager in approved-dock" } });
+		defaults = { dockId: "changed-dock", managerTaskId: "changed-manager" };
 		expect(await s.runtime.answerApproval(approval.id, true)).toBe(true);
 		const launch = await s.settle(command);
 		const call = (await s.runtime.snapshot()).calls[launch.callId]!;
 		expect(call.request).toBe(args.input);
-		expect(call.origin).toMatchObject({ kind: "chief", zoneId: "approved-zone" });
-		expect(requests).toEqual([args, { ...args, zoneId: "approved-zone", managerTaskId: "approved-manager" }]);
+		expect(call.origin).toMatchObject({ kind: "chief", dockId: "approved-dock" });
+		expect(requests).toEqual([args, { ...args, dockId: "approved-dock", managerTaskId: "approved-manager" }]);
 	} finally { await s.close(); }
 });
 
 test("chief delegation freezes prepared file bindings", async () => {
-	const files = [{ id: "brief", path: "/tmp/chief-brief.txt", zoneId: "operator-zone" }];
+	const files = [{ id: "brief", path: "/tmp/chief-brief.txt", dockId: "operator-dock" }];
 	const s = await scene({}, Date.now, {
 		async prepareDelegation({ input }) {
 			return { kind: "map", title: "Confirm Bot delegation", message: input, map: "child.json",
@@ -772,8 +789,8 @@ test("native approval rejects cancelled and stale calls and preserves a refusal"
 });
 
 const taskArguments: ChiefDelegateArguments = {
-	botId: "delivery-bot", zoneId: "delivery-zone", input: "Deliver the revised result.",
-	materials: [{ id: "seed", zoneId: "input-zone", path: "seed.txt" }], output_rule: [{ id: "result" }],
+	botId: "delivery-bot", dockId: "delivery-dock", input: "Deliver the revised result.",
+	materials: [{ id: "seed", dockId: "input-dock", path: "seed.txt" }], output_rule: [{ id: "result" }],
 };
 const taskPreview = { kind: "task", title: "确认 Bot 委派启动", message: "Start an independent Task Agent." } as const;
 
@@ -783,6 +800,19 @@ const taskReport = {
 		summary: "Delivered the revised result.", deliverables: ["Result file"], pendingDecisions: [],
 		outputs: [{ id: "result", path: "/delivery/result.txt" }] },
 };
+
+test("chief lists registered Docks without accepting an ID filter", async () => {
+	const s = await scene({}, Date.now, {
+		async chiefDefinitions({ kind }) {
+			if (kind !== "docks") throw new Error("Unexpected definition request");
+			return [{ id: "project", path: "/work/project" }];
+		},
+	});
+	try {
+		await s.invoke(s.chief.id, "chief_definitions", { kind: "docks", id: "project" }, true);
+		expect(await s.invoke<unknown>(s.chief.id, "chief_definitions", { kind: "docks" })).toEqual([{ id: "project", path: "/work/project" }]);
+	} finally { await s.close(); }
+});
 
 test("chief rejects malformed or identity-bearing calls and does not launch a refused Task", async () => {
 	const previews: ChiefDelegateArguments[] = [];
@@ -800,7 +830,7 @@ test("chief rejects malformed or identity-bearing calls and does not launch a re
 		const invalidArguments: sdk.JsonObject[] = [
 			{ map: "legacy.json", request: "legacy" }, { ...taskArguments, agentId: "some-other-chief" },
 			{ ...taskArguments, approved: true }, { ...taskArguments, input: " " },
-			{ ...taskArguments, materials: [{ id: "seed", zoneId: "input-zone", path: "seed.txt", sessionId: "forged" }] },
+			{ ...taskArguments, materials: [{ id: "seed", dockId: "input-dock", path: "seed.txt", sessionId: "forged" }] },
 			{ ...taskArguments, output_rule: [{ id: "result", path: "forged.txt" }] },
 		];
 		for (const args of invalidArguments) await s.invoke(chief, "chief_delegate", args, true);
@@ -1040,7 +1070,7 @@ test("frozen dependencies require explicit completion even after report collecti
 	} finally { await s.close(); }
 });
 
-test("chief Map starts only with current authority and preserves manager settings and child zone", async () => {
+test("chief Map starts only with current authority and preserves manager settings and child Dock", async () => {
 	const rootDefinition: MapDefinition = { limit: 1, outputs: ["result", "trace"], nodes: {
 		nested: { target: { bot: "nested-bot" }, approval: "auto", outputs: ["result", "trace"] },
 	} };
@@ -1051,7 +1081,7 @@ test("chief Map starts only with current authority and preserves manager setting
 	const childCwd = process.cwd();
 	const model = { provider: "native-workflow-test", modelId: "manager" };
 	const childManager = { provider: "native-workflow-test", modelId: "manager" };
-	const zones: (string | undefined)[] = [];
+	const docks: (string | undefined)[] = [];
 	let chiefActive = true;
 	const s = await scene({ "child.json": childDefinition }, Date.now, {
 		async prepareDelegation({ input }) {
@@ -1060,8 +1090,8 @@ test("chief Map starts only with current authority and preserves manager setting
 		},
 		async authorizeChief() { if (!chiefActive) throw new Error("Chief authority ended"); },
 		async resolveNode(input) {
-			zones.push(input.zoneId);
-			return input.map === "root.json" ? { kind: "map", map: "child.json", zoneId: "child-zone", cwd: childCwd,
+			docks.push(input.dockId);
+			return input.map === "root.json" ? { kind: "map", map: "child.json", dockId: "child-dock", cwd: childCwd,
 				model: childManager, instructions: "Child manager Task instructions", thinkingLevel: "low" }
 				: { kind: "external", input: input.target };
 		},
@@ -1100,7 +1130,7 @@ test("chief Map starts only with current authority and preserves manager setting
 		expect(await s.harness.snapshot(sdk.AgentDoc, child.conversationId, context)).toMatchObject({ cwd: childCwd,
 			model: childManager, instructions: "Child manager Task instructions", thinkingLevel: "low" });
 		const worker = await s.invoke(child.conversationId, "run", { action: "dispatch", nodeId: "worker" });
-		expect(zones).toEqual(["operator-zone", "child-zone"]);
+		expect(docks).toEqual(["operator-dock", "child-dock"]);
 		const outputs = [{ id: "result", path: s.artifact }, { id: "trace", path: join(childCwd, "trace.txt") }];
 		await s.runtime.approveNode(worker.agentId!, worker.attemptId, "auto");
 		await s.runtime.reportNode(worker.agentId!, { reportId: "worker-report", body: "Both files are ready.", canComplete: true, outputs });
@@ -1209,7 +1239,7 @@ test("trusted external Agent approval and reports drive the same native Map hand
 		const status = await s.invoke<{ nodes: Record<string, { execution: unknown }> }>(manager, "run", { action: "status" });
 		expect(status.nodes.worker.execution).toEqual({ kind: "external", agentId: "original-agent" });
 		const request = "Use the seed.\n\nParent Map request:\nShip the artifact requested by the operator.";
-		expect(resolved).toEqual([{ parent, map: "external.json", target: { bot: "source-worker", task: "original-task" }, request, dependencies: [{ nodeId: "prepare", outputs: [seed] }], zoneId: "operator-zone" }]);
+		expect(resolved).toEqual([{ parent, map: "external.json", target: { bot: "source-worker", task: "original-task" }, request, dependencies: [{ nodeId: "prepare", outputs: [seed] }], dockId: "operator-dock" }]);
 		expect(launched).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request, expectedOutputs: ["result"] }]);
 		expect(submitted).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request, expectedOutputs: ["result"], agentId: "original-agent" }]);
 		const waiting = await s.send(manager, "collect");

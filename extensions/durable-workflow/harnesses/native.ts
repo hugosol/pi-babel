@@ -25,9 +25,9 @@ export type ResolveNodeInput = {
 	dependencies: { nodeId: string; outputs: OutputBinding[] }[];
 	parameters?: JsonObject;
 	files?: FileBinding[];
-	zoneId?: string;
+	dockId?: string;
 };
-export type ResolvedNode = { kind: "map"; map: string; zoneId?: string; cwd?: string;
+export type ResolvedNode = { kind: "map"; map: string; dockId?: string; cwd?: string;
 	model?: WorkflowModel; instructions?: string; thinkingLevel?: WorkflowThinking; files?: FileBinding[]; parameters?: JsonObject }
 	| { kind: "external"; input: JsonObject } | { kind: "script"; input: JsonObject } | { kind: "end"; input: JsonObject };
 export type LaunchNodeInput = { parent: ParentNode; input: JsonObject; request: string; expectedOutputs: readonly string[]; end?: true };
@@ -107,12 +107,28 @@ type WorkflowData = WorkflowSnapshot & {
 type NodeOwner = { ref: ParentNode; parent: MapInvocation; node: NodeDispatch; definition: NodeDefinition };
 type Invocation = Pick<MapInvocation, "map" | "definition" | "request" | "origin" | "parameters" | "files">;
 type PreparedDelegation = Extract<ChiefDelegationPlan, { kind: "task" }>
-	| (Extract<ChiefDelegationPlan, { kind: "map" }> & { definition: FrozenMapDefinition; zoneId: string });
+	| (Extract<ChiefDelegationPlan, { kind: "map" }> & { definition: FrozenMapDefinition; dockId: string });
 
 function fileBindings(value: unknown): value is FileBinding[] {
 	return Array.isArray(value) && value.every(item => record(item)
-		&& Object.keys(item).every(key => key === "id" || key === "path" || key === "zoneId")
-		&& text(item.id) && text(item.path) && (item.zoneId === undefined || text(item.zoneId)));
+		&& Object.keys(item).every(key => key === "id" || key === "path" || key === "dockId")
+		&& text(item.id) && text(item.path) && (item.dockId === undefined || text(item.dockId)));
+}
+
+function requireMigratedDocks(state: WorkflowSnapshot) {
+	function unmigrated(value: object) {
+		return "zoneId" in value;
+	}
+	for (const id in state.calls) {
+		const { origin, files } = state.calls[id];
+		if (unmigrated(origin) || files?.some(unmigrated)) throw new Error(`Migrate the stored Dock bindings for Map call ${id} before opening this workflow`);
+	}
+	for (const id in state.approvals) {
+		const approval = state.approvals[id];
+		if (approval.tool === "chief_delegate" && (unmigrated(approval.args) || unmigrated(approval.plan) || approval.args.materials.some(unmigrated))) {
+			throw new Error(`Migrate the stored Dock bindings for approval ${id} before opening this workflow`);
+		}
+	}
 }
 
 function errorMessage(error: unknown): string {
@@ -483,9 +499,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			return { kind: "task", title: plan.title, message: plan.message };
 		}
 		if (plan.kind !== "map") return refuse("Invalid chief Map preview");
-		const zoneId = args.zoneId ?? plan.zoneId;
-		if (!text(plan.map) || !text(plan.request) || !text(zoneId)
-			|| (plan.zoneId !== undefined && plan.zoneId !== zoneId)
+		const dockId = args.dockId ?? plan.dockId;
+		if (!text(plan.map) || !text(plan.request) || !text(dockId)
+			|| (plan.dockId !== undefined && plan.dockId !== dockId)
 			|| (plan.managerTaskId === undefined ? args.managerTaskId === undefined : !text(plan.managerTaskId) || (args.managerTaskId !== undefined && plan.managerTaskId !== args.managerTaskId))
 			|| (plan.parameters !== undefined && !record(plan.parameters))
 			|| (plan.files !== undefined && !fileBindings(plan.files))
@@ -498,7 +514,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		const definition = copyJson(plan.definition, { omitUndefinedProperties: true });
 		validateDefinition(plan.map, definition);
 		const { map, request, managerTaskId, parameters, files, instructions, thinkingLevel, cwd, model } = plan;
-		return { kind: "map", title: plan.title, message: plan.message, map, request, definition, zoneId,
+		return { kind: "map", title: plan.title, message: plan.message, map, request, definition, dockId,
 			...(managerTaskId === undefined ? {} : { managerTaskId }),
 			...(parameters === undefined || Object.keys(parameters).length === 0 ? {} : { parameters: copyJson(parameters) as JsonObject }),
 			...(files === undefined || files.length === 0 ? {} : { files: copyJson(files) as FileBinding[] }),
@@ -514,7 +530,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			if (plan.kind === "task") return { ...operation, plan: { kind: "task", ...preview } };
 			const inputs = plan.definition.inputs;
 			return { ...operation, plan: { kind: "map", ...preview,
-				...(args.zoneId === undefined && { zoneId: plan.zoneId }),
+				...(args.dockId === undefined && { dockId: plan.dockId }),
 				...(args.managerTaskId === undefined && { managerTaskId: plan.managerTaskId }),
 				...(inputs === undefined || inputs.length === 0 ? {} : { inputs: copyJson(inputs) as MapParameterInput[] }),
 				...(plan.parameters === undefined ? {} : { parameters: plan.parameters }) } };
@@ -539,7 +555,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			let prepared: PreparedDelegation;
 			try {
 				prepared = await prepareDelegationPlan({
-					...(plan.zoneId === undefined ? {} : { zoneId: plan.zoneId }),
+					...(plan.dockId === undefined ? {} : { dockId: plan.dockId }),
 					...(plan.managerTaskId === undefined ? {} : { managerTaskId: plan.managerTaskId }),
 					...args, ...(plan.parameters === undefined ? {} : { parameters: plan.parameters }),
 				});
@@ -552,7 +568,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				const existing = own(state.calls, id);
 				if (existing) return { callId: id, conversationId: existing.conversationId };
 				const { map, definition, request, parameters, files } = prepared;
-				const origin = { kind: "chief" as const, conversationId: api.conversationId, zoneId: prepared.zoneId,
+				const origin = { kind: "chief" as const, conversationId: api.conversationId, dockId: prepared.dockId,
 					outputIds: args.output_rule?.map(rule => rule.id) ?? [] };
 				const child = await spawn(tx, state, id, { ownership: { kind: "conversation" }, conversationId: api.conversationId, background: true },
 					{ invocation: { map, definition, request, origin, ...(parameters === undefined ? {} : { parameters }),
@@ -607,7 +623,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			const { definition } = preview;
 			const request = definition.target !== undefined && definition.request !== undefined
 				? `${definition.request}\n\nParent Map request:\n${call.request}` : call.request;
-			const zoneId = call.origin.kind === "scheduler" ? undefined : call.origin.zoneId;
+			const dockId = call.origin.kind === "scheduler" ? undefined : call.origin.dockId;
 			let target: ResolvedNode | undefined;
 			if (definition.map !== undefined) target = { kind: "map", map: definition.map, parameters: parametersForNode(call, definition) };
 			else if (definition.target !== undefined) {
@@ -615,10 +631,10 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				try {
 					const parameters = parametersForNode(call, definition);
 					target = await resolveNode({ parent, map: call.map, target: definition.target, request, dependencies: dependenciesOf(call, definition),
-						...(zoneId === undefined ? {} : { zoneId }), ...(parameters === undefined ? {} : { parameters }),
+						...(dockId === undefined ? {} : { dockId }), ...(parameters === undefined ? {} : { parameters }),
 						...(call.files === undefined ? {} : { files: call.files }) });
 					if (!record(target) || (target.kind === "map"
-						? !text(target.map) || (target.zoneId !== undefined && !text(target.zoneId)) || (target.cwd !== undefined && !text(target.cwd))
+						? !text(target.map) || (target.dockId !== undefined && !text(target.dockId)) || (target.cwd !== undefined && !text(target.cwd))
 							|| (target.files !== undefined && !fileBindings(target.files))
 							|| (target.parameters !== undefined && !record(target.parameters))
 							|| (target.instructions !== undefined && typeof target.instructions !== "string")
@@ -641,11 +657,11 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					if (errors.length) return refuse(`Invalid parameters for child Map ${target.map}: ${errors.join("\n")}`);
 				}
 				if (definition.outputs.some(output => !child.outputs.includes(output))) return refuse(`Child Map does not declare the outputs of ${call.map}/${nodeId}`);
-				const childZone = target.zoneId ?? zoneId;
+				const childDock = target.dockId ?? dockId;
 				const files = target.files === undefined ? undefined : copyJson(target.files) as FileBinding[];
 				const parameters = target.parameters === undefined ? undefined : copyJson(target.parameters) as JsonObject;
 				invocation = { map: target.map, definition: child, request: definition.request ?? child.request ?? nodeRequest(call, nodeId, definition),
-					origin: { kind: "parent", parent, ...(childZone === undefined ? {} : { zoneId: childZone }) },
+					origin: { kind: "parent", parent, ...(childDock === undefined ? {} : { dockId: childDock }) },
 					...(files === undefined || files.length === 0 ? {} : { files }), ...(parameters === undefined ? {} : { parameters }) };
 			} else if ((target?.kind === "external" || target?.kind === "end") && (!startNode || !submitNode)) return refuse("No external node launcher configured");
 			else if (target?.kind === "script") {
@@ -995,7 +1011,10 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					if (state.deployment == null) {
 						if (await tx.conversation(sdk.ROOT_CONVERSATION_ID)) throw new Error("Storage already contains an incompatible root");
 						state.deployment = fixed;
-					} else if (!sameConfig(state.deployment, fixed)) throw new Error("Stored workflow deployment differs from the requested deployment");
+					} else {
+						if (!sameConfig(state.deployment, fixed)) throw new Error("Stored workflow deployment differs from the requested deployment");
+						requireMigratedDocks(state);
+					}
 				}, context);
 			} catch (error) {
 				await opened.close(context);

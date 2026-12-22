@@ -75,7 +75,7 @@ input-preparation response uses `historyError: null`, not an omitted field. Role
 boundary checks observe separation of fixed/work input and extension guidance; they do
 not require obsolete wording from an earlier guide revision.
 
-Real-backend workflow fixtures register zones with explicit stable IDs (`{ id, path }`).
+Real-backend workflow fixtures register Docks with explicit stable IDs (`{ id, path }`).
 Map nodes and Run requests refer to those IDs, not filesystem paths; controlled Herdr
 cwd/identity observations continue to use the actual owned directories. Keep manager
 and node IDs distinct when their directories differ.

@@ -128,7 +128,7 @@ for (const point of ["wait-before", "wait-after", "report-after", "consume-after
 		}, "original collect sleeping");
 		try {
 			const chief = await processHandle.ready();
-			const delegation = await send(chief, "chief_delegate", { botId: "sample", zoneId: "test-zone", input: "Execute the sample Map", materials: [], managerTaskId: "test-manager" });
+			const delegation = await send(chief, "chief_delegate", { botId: "sample", dockId: "test-dock", input: "Execute the sample Map", materials: [], managerTaskId: "test-manager" });
 			const approval = await until(async () => (await rpc<PendingApproval[]>("approvals"))[0], "delegation approval");
 			expect(await rpc<boolean>("approve", approval.id)).toBe(true);
 			const launch = await rpc<Dispatch>("settle", delegation);

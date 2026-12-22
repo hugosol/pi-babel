@@ -49,7 +49,7 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 		const data = (await dock.state()).data;
 		if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native sender identity unavailable");
 		const nativeId = data.sessionId;
-		await backend.post("/api/zones", { id: "owned", path: dock.root.workDir });
+		await backend.post("/api/docks", { id: "owned", path: dock.root.workDir });
 		const tasks: Record<string, string> = {};
 		for (const [name, taskType, harness] of [["chief", "chief", "pi-durable"], ["sender", "normal", host]]) {
 			const result = await backend.post("/api/tasks", { name, taskType, harness, agentName: "{agent.no}", ...(harness === "pi-durable" ? { model: "gpt-6.2-sol", thinking: "high" } : { model: "default" }), prompt: "" });
@@ -65,12 +65,12 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 			}
 			throw new Error("Owned Agent did not finish startup");
 		}
-		chief = await backend.post("/api/agents/orchestrate", { zoneId: "owned", taskId: tasks.chief, purpose: "chief" });
+		chief = await backend.post("/api/agents/orchestrate", { dockId: "owned", taskId: tasks.chief, purpose: "chief" });
 		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender }));
 		const nativeFile = join(backend.root.path, "native-sender.jsonl");
 		writeFileSync(nativeFile, JSON.stringify({ type: "session", version: 3, id: nativeId, cwd: dock.root.workDir }) + "\n");
 		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir, input_port: address.port }));
-		const operation = { type: "nativeLaunchTask", delegationId: "chief:1", args: { botId: "sender", zoneId: "owned", input: "Summarize only", materials: [] } };
+		const operation = { type: "nativeLaunchTask", delegationId: "chief:1", args: { botId: "sender", dockId: "owned", input: "Summarize only", materials: [] } };
 		await backend.post(`/api/agents/orchestrate/${chief!.agentId}/input`, { runId: chief!.runId, requestId: "delegate", text: JSON.stringify(operation) });
 		const receipt = join(dock.root.workDir, "operation.json");
 		const updates = watch(dock.root.workDir);

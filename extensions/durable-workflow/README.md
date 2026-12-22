@@ -4,7 +4,7 @@
 
 ## Deployment
 
-Deploy the workflow module and the herdr-bot pi-durable host together. Workflow deployment v4 stores `agentId` on external dispatches and `launchId` on Task receipts. Start a new chief or Map after upgrading. Earlier deployments cannot be resumed or opened for history; keep both previous binaries and the original storage if you need to read them.
+Deploy the workflow module and the herdr-bot pi-durable host together. Workflow deployment v4 stores `agentId` on external dispatches and `launchId` on Task receipts. Before reopening existing v4 storage, migrate the Dock IDs in saved approvals, Map origins, and file bindings with the host offline. The workflow refuses unmigrated bindings rather than selecting a new Dock. Deployments before v4 cannot be resumed or opened for history. Keep both previous binaries and the original storage if you need to read them.
 
 Call `createNativeWorkflow(sdk, context, { loadMap, model, ...options })` with Pi Durable 1.7.0. Supply the default model as `{ provider, modelId }`.
 
@@ -36,7 +36,7 @@ After checking current chief authority and report provenance, the trusted host c
 
 The scheduler keeps its existing preview and commit interaction. A trusted caller opens storage, then calls `openMap({ launchId, map, definition, request, parameters?, files?, instructions?, thinkingLevel? })` with the approved frozen definition, named parameter values and file bindings. This does not call `loadMap` for the root or request chief approval. The manager uses the deployment model and the supplied Task instructions and thinking level. Nested Maps still load their definitions when dispatched.
 
-A file binding is `{ id, path, zoneId? }`. The invocation freezes the reference, not the file content. `path` is resolved when the binding is admitted; the file must still exist when a node consumes it. A node `run` rule selects a source binding by `run_file_ref` and names the delivered input by `id`. A nested Map receives the bindings of its node's input rules, and every required child root file must be bound explicitly. File bindings and named parameters are validated separately; a file binding is never converted into a parameter value.
+A file binding is `{ id, path, dockId? }`. The invocation freezes the reference, not the file content. `path` is resolved when the binding is admitted; the file must still exist when a node consumes it. A node `run` rule selects a source binding by `run_file_ref` and names the delivered input by `id`. A nested Map receives the bindings of its node's input rules, and every required child root file must be bound explicitly. File bindings and named parameters are validated separately; a file binding is never converted into a parameter value.
 
 `openMap` returns `{ launchId, callId, conversationId, anchorConversationId }`. The anchor is an idle native ownership root, not a chief. The manager owns the workflow tools; Pi/OMP nodes use their original execution entrypoints. Repeating the same admitted launch returns its receipt. Reusing its ID with different inputs is rejected.
 
@@ -50,8 +50,8 @@ The paired CLI uses the receipt's manager ID for its existing manager page and h
 
 | Role | Tool | Arguments |
 | --- | --- | --- |
-| Chief | `chief_definitions` | `{ kind: "bots" \| "tasks" \| "maps" \| "zones", id? }`. Only `tasks` and `maps` accept an ID. |
-| Chief | `chief_delegate` | `{ botId, zoneId, input, materials: [{ id, zoneId, path }], parameters?, managerTaskId?, output_rule?: [{ id }] }`. Use an empty array for no materials. Supply `managerTaskId` only for Maps. `parameters` is a named-value object accepted only by a native durable Map; Task delegations reject it. A Map input whose definition declares `parameters: "json"` is a named parameter and must be passed under `parameters` keyed by input ID, not in `materials`; `materials` carries only real file bindings. Each delegation requires operator approval. |
+| Chief | `chief_definitions` | `{ kind: "bots" \| "tasks" \| "maps" \| "docks", id? }`. Only `tasks` and `maps` accept an ID. |
+| Chief | `chief_delegate` | `{ botId, dockId, input, materials: [{ id, dockId, path }], parameters?, managerTaskId?, output_rule?: [{ id }] }`. Use an empty array for no materials. Supply `managerTaskId` only for Maps. `parameters` is a named-value object accepted only by a native durable Map; Task delegations reject it. A Map input whose definition declares `parameters: "json"` is a named parameter and must be passed under `parameters` keyed by input ID, not in `materials`; `materials` carries only real file bindings. Each delegation requires operator approval. |
 | Chief | `chief_read_report` | `{ id }`. Reads the complete saved report without admitting it again. |
 | Manager | `run` | `{ action: "status" }`, `{ action: "dispatch", nodeId }`, `{ action: "complete", nodeId, reason }`, or `{ action: "finish", outputs }`. |
 | Manager | `collect` | `{}`. Returns new reports once. If no report is ready and a slot is occupied, waits without another model request. |
