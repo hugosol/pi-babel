@@ -16,21 +16,21 @@ _Avoid_: Map definition, node dispatch
 The execution definition selected for one Map invocation. Each nested invocation selects its own definition when it begins; later definition changes do not alter an invocation already created.
 _Avoid_: Entire-run configuration snapshot, runtime state
 
-**Named parameter**:
-A structured or text input value identified by name within one Map invocation. The value admitted with the invocation is fixed, regardless of where it came from.
-_Avoid_: Named file input, free-form request
+**Map variable**:
+A name for one file in a Map invocation. The variable can receive its file from a public input, a default, or a node output.
+_Avoid_: Named parameter, file content
 
-**Parameter schema**:
-The declared field names, types, and requiredness of one named parameter value. The chief fills it, the approval form edits it, and the delegation boundary validates it.
-_Avoid_: Input file format, material list
-
-**Parameter mapping**:
-An explicit assignment of one whole named parameter to one input name on a node. Multiple mappings can assign the same source value to different nodes.
-_Avoid_: Implicit inheritance, field extraction
+**Public input**:
+A name the caller uses to provide text or an existing file for a Map variable. The invocation makes text available as a file.
+_Avoid_: Business request, node input
 
 **File binding**:
-A named input that points to a file instead of carrying its value. The invocation fixes the reference, not the content; a node reads the file when it consumes the input, so the file must still be available then. A file binding is never converted into a named parameter.
-_Avoid_: Named parameter, file parameter
+The association between a Map variable and one file. The association is fixed for the invocation, but the file contents can change.
+_Avoid_: File copy, content snapshot
+
+**Candidate output**:
+A file a node proposes under a local name in a ready report. It can change until the manager completes the node and binds its outputs.
+_Avoid_: File binding, public output
 
 **Node dispatch**:
 One assignment of a node's work within a Map invocation. A node dispatch may execute leaf work or manage a child Map invocation.

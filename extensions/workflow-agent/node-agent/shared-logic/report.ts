@@ -50,13 +50,16 @@ export class NodeReports {
 		}
 		if ("outputs" in params) {
 			const ids = new Set<string>();
+			let duplicate: string | undefined;
 			if (!Array.isArray(params.outputs) || params.outputs.some(output => {
 				if (!output || typeof output !== "object" || Array.isArray(output)
 					|| typeof output.id !== "string" || !output.id.trim() || typeof output.path !== "string"
-					|| Object.keys(output).some(key => !["id", "path"].includes(key)) || ids.has(output.id)) return true;
+					|| Object.keys(output).some(key => !["id", "path"].includes(key))) return true;
+				if (ids.has(output.id)) { duplicate = output.id; return true; }
 				ids.add(output.id);
 				return false;
 			})) {
+				if (duplicate) return { body: null, message: `report-output-duplicate: ${duplicate} 在同一份报告中重复，请只提交一次。`, isError: true };
 				return { body: null, message: "report outputs 必须是 {id,path} 数组；id 必须非空且不重复，path 必须是文件绝对地址字符串。", isError: true };
 			}
 		}
@@ -69,7 +72,10 @@ export class NodeReports {
 		const receipt = result.body;
 		if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) return result;
 		if (!result.isError && "saved" in receipt && receipt.saved === true) {
-			return { ...result, body: { ...receipt, guidance: "报告已保存；通知结果见 notification。" } };
+			const guidance = "missing" in receipt && Array.isArray(receipt.missing)
+				? receipt.missing.length ? "报告已保存。请按 missing 中的本地成果名补交文件，也可以更正候选地址。" : "报告已保存，没有缺项。节点仍需管理者确认完成。"
+				: "报告已保存；通知结果见 notification。";
+			return { ...result, body: { ...receipt, guidance } };
 		}
 		if (result.uncertain) {
 			return { ...result, body: { ...receipt, guidance: "无法确认报告是否已保存；请先核实实际结果。" } };

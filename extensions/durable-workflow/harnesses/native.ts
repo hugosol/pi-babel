@@ -4,41 +4,47 @@ import type { Conversation, ConversationId, Extension, Harness, HookApi, Storage
 import { createPiDurableDeployment } from "../../../adapters/pi-durable";
 import type { DurableOpenOptions, DurableSDK, DurableToolBridge } from "../../../adapters/pi-durable";
 import type { ToolExecutionDelivery } from "../../../framework/interface/tool";
-import { checkOutputs, mergeOutputs, occupied, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition, WorkflowRefusal } from "../shared-logic/model";
-import type { ApprovalOperation, AutoCloseFact, ChiefDelegationPlan, Collection, FileBinding, FrozenMapDefinition, JsonObject, MapDefinition, MapInvocation, MapParameterInput, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
+import { checkOutputs, mergeOutputs, missingOutputs, occupied, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition, WorkflowRefusal } from "../shared-logic/model";
+import type { ApprovalOperation, AutoCloseFact, ChiefDelegationPlan, Collection, FileBinding, FrozenMapDefinition, JsonObject, MapDefinition, MapInvocation, MapInput, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowReport, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
 import { parseDelegate, parseEmpty, parseExternalReport, parseWorkflowCommand, result, WORKFLOW_EXTENSION_IDS, WORKFLOW_TOOL_NAMES } from "../shared-logic/tools";
 import { chiefTools } from "../shared-logic/chief";
 import { managerTools } from "../shared-logic/manager";
 import { nodeTools } from "../shared-logic/node";
-import type { ReportArguments, RunArguments, WorkflowCommand } from "../shared-logic/tools";
+import type { ReportArguments, RunArguments, SubmittedReport, WorkflowCommand } from "../shared-logic/tools";
 import { isChiefReport } from "../../workflow-agent/common/chief-report";
 import type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../workflow-agent/common/chief-tool-contract";
 
 export type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../workflow-agent/common/chief-tool-contract";
-export type { ChiefDelegationPlan, Collection, MapDefinition, MapInvocation, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowReport, WorkflowRole, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
+export type { ChiefDelegationPlan, Collection, FileBinding, MapDefinition, MapInvocation, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowReport, WorkflowRole, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
 
+export type PrepareFilesInput = {
+	callId: string;
+	dockId?: string;
+	variables: MapDefinition["variables"];
+	inputBindings: MapDefinition["inputBindings"];
+	files?: FileBinding[];
+	parameters?: Record<string, string>;
+};
 export type ResolveNodeInput = {
 	parent: ParentNode;
 	map: string;
 	target: JsonObject;
 	request: string;
-	dependencies: { nodeId: string; outputs: OutputBinding[] }[];
-	parameters?: JsonObject;
-	files?: FileBinding[];
+	files: FileBinding[];
 	dockId?: string;
 };
 export type ResolvedNode = { kind: "map"; map: string; dockId?: string; cwd?: string;
-	model?: WorkflowModel; instructions?: string; thinkingLevel?: WorkflowThinking; files?: FileBinding[]; parameters?: JsonObject }
+	model?: WorkflowModel; instructions?: string; thinkingLevel?: WorkflowThinking }
 	| { kind: "external"; input: JsonObject } | { kind: "script"; input: JsonObject } | { kind: "end"; input: JsonObject };
 export type LaunchNodeInput = { parent: ParentNode; input: JsonObject; request: string; expectedOutputs: readonly string[]; end?: true };
 export type LaunchNodeSubmit = LaunchNodeInput & { agentId: string };
 export type ScriptLaunchReceipt = { pid: number };
 export type ScriptResult = ReportArguments;
-export type ExternalNodeReport = ReportArguments & { reportId: string };
+export type ExternalNodeReport = Omit<ReportArguments, "outputs"> & { reportId: string; outputs?: OutputBinding[] };
 type ApprovalSource = NodeDefinition["approval"];
 type LaunchReceipt = { agentId: string };
 type ApprovalReceipt = { approved: true; executionId: string; approvalSource: ApprovalSource };
-type ReportReceipt = { saved: true; reportId: string };
+type ReportReceipt = { saved: true; reportId: string; received: string[]; missing: string[] };
 export type NodeContext = {
 	runId: string;
 	nodeId: string;
@@ -50,6 +56,8 @@ export type NodeContext = {
 
 export type NativeWorkflowOptions = {
 	readonly loadMap: (name: string) => Promise<MapDefinition>;
+	readonly prepareFiles: (input: PrepareFilesInput) => Promise<FileBinding[]>;
+	readonly checkFiles: (input: { files: FileBinding[]; unique: boolean }) => Promise<void>;
 	readonly resolveNode?: (input: ResolveNodeInput) => Promise<ResolvedNode>;
 	/** Starts an external Agent and returns its identity; the initial work input is submitted only after that identity is durable. */
 	readonly startNode?: (input: LaunchNodeInput) => Promise<LaunchReceipt>;
@@ -71,7 +79,7 @@ export type OpenMapInput = {
 	map: string;
 	definition: MapDefinition;
 	request: string;
-	parameters?: JsonObject;
+	parameters?: Record<string, string>;
 	files?: FileBinding[];
 	instructions?: string;
 	thinkingLevel?: Extract<MapInvocation["origin"], { kind: "scheduler" }>["thinkingLevel"];
@@ -98,8 +106,9 @@ type TaskLaunch = { status: "starting" }
 	| { status: "started"; receipt: JsonObject }
 	| { status: "unconfirmed"; message: string };
 type WorkflowData = WorkflowSnapshot & {
-	deployment: { version: 4; model: WorkflowModel; baseExtensions: string[] } | null;
+	deployment: { version: 5; model: WorkflowModel; baseExtensions: string[] } | null;
 	collections: Record<string, CollectReceipt>;
+	inputReceipts: Record<string, true>;
 	launches: Record<string, MapLaunchReceipt>;
 	taskLaunches: Record<string, TaskLaunch>;
 	chiefReports: Record<string, true>;
@@ -229,22 +238,27 @@ function requireGrant(state: Readonly<WorkflowData>, tool: ApprovalOperation["to
 	return approval;
 }
 
-function dependenciesOf(parent: MapInvocation, node: NodeDefinition) {
-	return (node.dependsOn ?? []).map(nodeId => ({ nodeId, outputs: parent.nodes[nodeId].outputs }));
+function filesForNode(call: MapInvocation, node: NodeDefinition) {
+	const files: FileBinding[] = [];
+	const missing: string[] = [];
+	for (const [id, variable] of Object.entries(node.inputBindings)) {
+		const file = call.bindings.find(file => file.id === variable);
+		if (file) files.push({ ...file, id });
+		else {
+			const input = call.definition.inputs.find(input => call.definition.inputBindings[input.id] === variable);
+			if (!input || input.required) missing.push(`${id} (${input?.id ?? variable})`);
+		}
+	}
+	return { files, missing };
 }
 
-function parametersForNode(call: MapInvocation, node: NodeDefinition): JsonObject | undefined {
-	if (node.parameterBindings === undefined) return undefined;
-	const ids = Object.keys(node.parameterBindings);
-	if (ids.length === 0) return undefined;
-	const parameters: JsonObject = Object.create(null);
-	for (const id of ids) {
-		const source = node.parameterBindings[id];
-		const value = call.parameters === undefined ? undefined : own(call.parameters, source);
-		if (value === undefined) return refuse(`Missing Map parameter ${source} for input ${id}`);
-		parameters[id] = value;
-	}
-	return parameters;
+function handoffRequest(call: MapInvocation, node: NodeDefinition, request: string) {
+	if (!node.outputs.length) return request;
+	const items = node.outputs.map(id => {
+		const description = call.definition.variables.find(variable => variable.id === node.outputBindings[id])?.description;
+		return `- \x60${id}\x60${description ? `：${description}` : ""}`;
+	});
+	return [request, "请通过 report 提交下列文件的本地绝对路径：\n" + items.join("\n")].filter(Boolean).join("\n\n");
 }
 
 function nodeRequest(parent: MapInvocation, nodeId: string, node: NodeDefinition) {
@@ -253,17 +267,20 @@ function nodeRequest(parent: MapInvocation, nodeId: string, node: NodeDefinition
 
 function workForNode(parent: MapInvocation, nodeId: string, child?: MapInvocation) {
 	const node = parent.definition.nodes[nodeId];
-	return { role: child === undefined ? "node" : "manager and node", request: child?.request ?? nodeRequest(parent, nodeId, node), nodeId,
+	return { role: child === undefined ? "node" : "manager and node", nodeId,
+		request: child?.request ?? handoffRequest(parent, node, nodeRequest(parent, nodeId, node)),
 		parentMap: parent.map, parentRequest: parent.request, approval: node.approval, expectedOutputs: node.outputs,
-		dependencies: dependenciesOf(parent, node), ...(child === undefined ? {} : { map: child.map, definition: child.definition }),
-		...(child?.files === undefined ? {} : { files: child.files }),
-		...(child?.parameters === undefined ? {} : { parameters: child.parameters }) };
+		files: parent.nodes[nodeId].files, ...(child === undefined ? {} : { map: child.map, definition: child.definition, bindings: child.bindings }) };
+}
+
+function reportReceipt(report: WorkflowReport): ReportReceipt {
+	return { saved: true, reportId: report.id, received: report.canComplete ? report.outputs.map(file => file.id) : [], missing: [...report.missing] };
 }
 
 function managerStatus(call: MapInvocation) {
 	const { definition } = call;
 	return {
-		id: call.id, map: call.map, status: call.status, occupied: occupied(call), limit: definition.limit, outputs: call.outputs,
+		id: call.id, map: call.map, status: call.status, occupied: occupied(call), limit: definition.limit, outputs: call.outputs, bindings: call.bindings,
 		nodes: Object.fromEntries(Object.entries(definition.nodes).map(([id, node]) => {
 			const dispatch = own(call.nodes, id);
 			if (dispatch) {
@@ -271,7 +288,8 @@ function managerStatus(call: MapInvocation) {
 				return [id, report === undefined ? dispatch : { ...dispatch, latestReport: report }];
 			}
 			const dependsOn = node.dependsOn ?? [];
-			return [id, { decision: "undispatched", dependsOn, ready: dependsOn.every(id => own(call.nodes, id)?.decision === "completed") }];
+			const { missing } = filesForNode(call, node);
+			return [id, { decision: "undispatched", dependsOn, missing, ready: !missing.length && dependsOn.every(id => own(call.nodes, id)?.decision === "completed") }];
 		})),
 	};
 }
@@ -288,13 +306,13 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		}
 	}
 	if (!record(options.model) || !text(options.model.provider) || !text(options.model.modelId)) throw new Error("Expected a workflow model provider and model ID");
-	const fixed = { version: 4 as const, model: { provider: options.model.provider, modelId: options.model.modelId }, baseExtensions: base.map(extension => extension.name) };
+	const fixed = { version: 5 as const, model: { provider: options.model.provider, modelId: options.model.modelId }, baseExtensions: base.map(extension => extension.name) };
 	const { loadMap, resolveNode, startNode, submitNode, closeNode, launchScript, awaitScript, chiefDefinitions, prepareDelegation, authorizeChief, launchTask, readChiefReport } = options;
 	const changed = sdk.defineSignal({ name: "durable-workflow.reports", version: 1, schema: { type: "boolean" } });
 	const answer = sdk.defineSignal({ name: "durable-workflow.approval", version: 1, schema: { type: "boolean" } });
 	const ended = sdk.defineSignal({ name: "durable-workflow.ended", version: 1, schema: { type: "boolean" } });
 	const document = sdk.defineDoc<WorkflowData>({ kind: "durable-workflow.state", version: 1, scope: "session",
-		initial: () => ({ deployment: null, calls: {}, roles: {}, approvals: {}, collections: {}, launches: {}, taskLaunches: {}, chiefReports: {} }),
+		initial: () => ({ deployment: null, calls: {}, roles: {}, approvals: {}, collections: {}, inputReceipts: {}, launches: {}, taskLaunches: {}, chiefReports: {} }),
 		checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= 64 });
 	type ExternalLaunch = { phase: "start" } | ({ phase: "submit" } & LaunchReceipt);
 	const externalLaunch = sdk.defineTask<LaunchNodeInput, ExternalLaunch, LaunchReceipt>({
@@ -350,7 +368,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		phases: {
 			async deliver({ input: parent }, runtime, callContext) {
 				const reportId = `script-result:${parent.attemptId}`;
-				let args: ExternalNodeReport;
+				let args: SubmittedReport;
 				try {
 					if (!awaitScript) return refuse("No Script Bot result adapter configured");
 					const receipt = await awaitWithContext(awaitScript({ parent }), callContext);
@@ -408,9 +426,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				let conversationId: number;
 				let work: unknown;
 				if (parent === undefined) {
-					const { map, request, definition, conversationId: manager, parameters, files } = state.calls[id];
+					const { map, request, definition, conversationId: manager, bindings, files } = state.calls[id];
 					conversationId = manager;
-					work = { role: "manager", map, request, definition, ...(parameters === undefined ? {} : { parameters }),
+					work = { role: "manager", map, request, definition, bindings,
 						...(files === undefined ? {} : { files }) };
 				} else {
 					const owner = state.calls[parent.callId];
@@ -469,10 +487,48 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		}
 	}
 
+	async function checkFiles(files: FileBinding[], unique: boolean) {
+		if (!files.length) return;
+		try { await options.checkFiles({ files, unique }); }
+		catch (error) { return refuse(errorMessage(error)); }
+	}
+
+	async function prepareFiles(callId: string, work: Invocation) {
+		const { definition, files, parameters, origin } = work;
+		const errors = parameterErrors(definition.inputs, parameters ?? {});
+		if (errors.length) return refuse(errors.join("\n"));
+		for (const { id } of files ?? []) {
+			const input = definition.inputs.find(input => input.id === id);
+			if (!input) return refuse(`input-undeclared: ${id}`);
+			if (origin.kind !== "parent" && input.mode !== "file") return refuse(`Expected text for input ${id}`);
+		}
+		const dockId = origin.kind === "scheduler" ? undefined : origin.dockId;
+		try {
+			const bindings = await options.prepareFiles({ callId, variables: definition.variables, inputBindings: definition.inputBindings,
+				...(dockId === undefined ? {} : { dockId }), ...(files === undefined ? {} : { files }),
+				...(parameters === undefined ? {} : { parameters }) });
+			if (!fileBindings(bindings)) return refuse("Expected prepared Map file bindings");
+			return bindings;
+		} catch (error) { return refuse(errorMessage(error)); }
+	}
+
+	async function bindFiles(call: MapInvocation, additions: FileBinding[]) {
+		if (!additions.length) return;
+		const ids = new Set(call.bindings.map(binding => binding.id));
+		for (const file of additions) {
+			if (ids.has(file.id)) return refuse(`file-binding-conflict: variable ${file.id} is already bound`);
+			ids.add(file.id);
+		}
+		const bindings = call.bindings.concat(additions);
+		await checkFiles(bindings, true);
+		call.bindings = bindings;
+	}
+
 	async function spawn(tx: Tx, state: WorkflowData, id: string, owner: TaskOptions,
 		work: { parent: ParentNode; invocation?: Invocation } | { parent?: never; invocation: Invocation },
 		manager?: { instructions?: string; thinkingLevel?: WorkflowThinking; cwd?: string; model?: WorkflowModel }) {
 		const { parent, invocation } = work;
+		const bindings = invocation === undefined ? [] : await prepareFiles(id, invocation);
 		const taskId = await tx.createTask(lifetime, { id, ...(parent === undefined ? {} : { parent }) }, owner);
 		const { id: conversationId } = await tx.createConversation({ ownership: { kind: "task", taskId } });
 		const selected = invocation === undefined ? [...base, nodeExtension] : parent === undefined
@@ -482,7 +538,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		state.roles[String(conversationId)] = invocation === undefined ? { parent: work.parent! }
 			: { manages: id, ...(parent === undefined ? {} : { parent }) };
 		if (invocation !== undefined) {
-			state.calls[id] = { id, ...invocation, taskId, conversationId, status: "active",
+			state.calls[id] = { id, ...invocation, bindings, taskId, conversationId, status: "active",
 				nodes: {}, reports: [], checked: 0, waiter: null, outputs: [] };
 		}
 		return { taskId, conversationId };
@@ -495,6 +551,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			return refuse("Invalid chief delegation preview");
 		}
 		if (plan.kind === "task") {
+			if (args.parameters !== undefined) return refuse("Task delegations do not accept parameters");
 			if (!launchTask) return refuse("No chief Task launcher configured");
 			return { kind: "task", title: plan.title, message: plan.message };
 		}
@@ -514,9 +571,11 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		const definition = copyJson(plan.definition, { omitUndefinedProperties: true });
 		validateDefinition(plan.map, definition);
 		const { map, request, managerTaskId, parameters, files, instructions, thinkingLevel, cwd, model } = plan;
+		const errors = parameterErrors(definition.inputs, parameters ?? {});
+		if (errors.length) return refuse(errors.join("\n"));
 		return { kind: "map", title: plan.title, message: plan.message, map, request, definition, dockId,
 			...(managerTaskId === undefined ? {} : { managerTaskId }),
-			...(parameters === undefined || Object.keys(parameters).length === 0 ? {} : { parameters: copyJson(parameters) as JsonObject }),
+			...(parameters === undefined || Object.keys(parameters).length === 0 ? {} : { parameters: copyJson(parameters) as Record<string, string> }),
 			...(files === undefined || files.length === 0 ? {} : { files: copyJson(files) as FileBinding[] }),
 			...(instructions === undefined ? {} : { instructions }), ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 			...(cwd === undefined ? {} : { cwd }), ...(model === undefined ? {} : { model: { provider: model.provider, modelId: model.modelId } }) };
@@ -532,7 +591,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			return { ...operation, plan: { kind: "map", ...preview,
 				...(args.dockId === undefined && { dockId: plan.dockId }),
 				...(args.managerTaskId === undefined && { managerTaskId: plan.managerTaskId }),
-				...(inputs === undefined || inputs.length === 0 ? {} : { inputs: copyJson(inputs) as MapParameterInput[] }),
+				...(inputs.length === 0 ? {} : { inputs: copyJson(inputs) as MapInput[] }),
 				...(plan.parameters === undefined ? {} : { parameters: plan.parameters }) } };
 		} catch (error) {
 			const code = error !== null && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : undefined;
@@ -621,22 +680,21 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		if (preview.existing) node = preview.existing;
 		else {
 			const { definition } = preview;
+			const { files, missing } = filesForNode(call, definition);
+			if (missing.length) return refuse(`input-not-bound: ${missing.join(", ")}`);
+			await checkFiles(files, false);
 			const request = definition.target !== undefined && definition.request !== undefined
 				? `${definition.request}\n\nParent Map request:\n${call.request}` : call.request;
 			const dockId = call.origin.kind === "scheduler" ? undefined : call.origin.dockId;
 			let target: ResolvedNode | undefined;
-			if (definition.map !== undefined) target = { kind: "map", map: definition.map, parameters: parametersForNode(call, definition) };
+			if (definition.map !== undefined) target = { kind: "map", map: definition.map };
 			else if (definition.target !== undefined) {
 				if (!resolveNode) return refuse("No original node resolver configured");
 				try {
-					const parameters = parametersForNode(call, definition);
-					target = await resolveNode({ parent, map: call.map, target: definition.target, request, dependencies: dependenciesOf(call, definition),
-						...(dockId === undefined ? {} : { dockId }), ...(parameters === undefined ? {} : { parameters }),
-						...(call.files === undefined ? {} : { files: call.files }) });
+					target = await resolveNode({ parent, map: call.map, target: definition.target, request, files,
+						...(dockId === undefined ? {} : { dockId }) });
 					if (!record(target) || (target.kind === "map"
 						? !text(target.map) || (target.dockId !== undefined && !text(target.dockId)) || (target.cwd !== undefined && !text(target.cwd))
-							|| (target.files !== undefined && !fileBindings(target.files))
-							|| (target.parameters !== undefined && !record(target.parameters))
 							|| (target.instructions !== undefined && typeof target.instructions !== "string")
 							|| (target.thinkingLevel !== undefined && !["off", "minimal", "low", "medium", "high", "xhigh"].includes(target.thinkingLevel))
 							|| (target.model !== undefined && (!record(target.model) || !text(target.model.provider) || !text(target.model.modelId)))
@@ -652,17 +710,20 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			let invocation: Invocation | undefined;
 			if (target?.kind === "map") {
 				const child = await loadDefinition(target.map);
-				if (definition.map !== undefined) {
-					const errors = parameterErrors(child.inputs, target.parameters ?? {});
-					if (errors.length) return refuse(`Invalid parameters for child Map ${target.map}: ${errors.join("\n")}`);
+				for (const id of Object.keys(definition.inputBindings)) {
+					if (!own(child.inputBindings, id)) return refuse(`input-undeclared: ${id} in child Map ${target.map}`);
+				}
+				for (const input of child.inputs) {
+					if (input.required && !files.some(file => file.id === input.id)
+						&& !child.variables.find(variable => variable.id === child.inputBindings[input.id])?.default) {
+						return refuse(`input-not-bound: ${input.id} in child Map ${target.map}`);
+					}
 				}
 				if (definition.outputs.some(output => !child.outputs.includes(output))) return refuse(`Child Map does not declare the outputs of ${call.map}/${nodeId}`);
 				const childDock = target.dockId ?? dockId;
-				const files = target.files === undefined ? undefined : copyJson(target.files) as FileBinding[];
-				const parameters = target.parameters === undefined ? undefined : copyJson(target.parameters) as JsonObject;
 				invocation = { map: target.map, definition: child, request: definition.request ?? child.request ?? nodeRequest(call, nodeId, definition),
 					origin: { kind: "parent", parent, ...(childDock === undefined ? {} : { dockId: childDock }) },
-					...(files === undefined || files.length === 0 ? {} : { files }), ...(parameters === undefined ? {} : { parameters }) };
+					files };
 			} else if ((target?.kind === "external" || target?.kind === "end") && (!startNode || !submitNode)) return refuse("No external node launcher configured");
 			else if (target?.kind === "script") {
 				if (definition.approval !== "auto") return refuse("Script Bots require automatic approval");
@@ -677,7 +738,8 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				let taskId: TaskId;
 				let execution: NodeDispatch["execution"];
 				if (target?.kind === "external" || target?.kind === "script" || target?.kind === "end") {
-					const launch = { parent, input: target.input, request, expectedOutputs: definition.outputs,
+					const launch = { parent, input: target.input, expectedOutputs: definition.outputs,
+						request: target.kind === "external" ? handoffRequest(call, definition, request) : request,
 						...(target.kind === "end" ? { end: true as const } : {}) };
 					taskId = target.kind === "script" ? await tx.createTask(scriptLaunch, launch, owner) : await tx.createTask(externalLaunch, launch, owner);
 					if (target.kind === "end") execution = { kind: "end" };
@@ -688,7 +750,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					taskId = child.taskId;
 					execution = { kind: "native", conversationId: child.conversationId, ...(invocation === undefined ? {} : { childCallId: attemptId }) };
 				}
-				const saved: NodeDispatch = { attemptId, taskId, execution, approved: null, decision: "pending", collected: false, outputs: [] };
+				const saved: NodeDispatch = { attemptId, taskId, execution, approved: null, decision: "pending", collected: false, files, outputs: [] };
 				current.nodes[nodeId] = saved;
 				return saved;
 			}, callContext);
@@ -710,21 +772,33 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		const call = managerOf(state, api.conversationId);
 		const { definition } = call;
 		if (args.action === "status") return managerStatus(call);
+		if (args.action === "bind_input") {
+			const key = String(api.taskId);
+			if (own(state.inputReceipts, key)) return { bound: true, id: args.id };
+			if (call.status !== "active") return refuse("Map is not active");
+			const variable = own(definition.inputBindings, args.id) ?? refuse(`input-undeclared: ${args.id}`);
+			const existing = call.bindings.find(file => file.id === variable);
+			if (existing) return refuse(`input-already-bound: ${args.id} (${existing.path})`);
+			await bindFiles(call, [{ id: variable, path: args.path }]);
+			state.inputReceipts[key] = true;
+			return { bound: true, id: args.id };
+		}
 		if (args.action === "finish") {
 			if (call.status === "finished") return { status: call.status, outputs: call.outputs };
 			if (Object.keys(definition.nodes).some(id => own(call.nodes, id)?.decision !== "completed")) return refuse("Nodes are not complete");
-			if (definition.outputs.length === 0 && args.outputs.length > 0) return refuse("Map declares no public outputs; finish without outputs");
-			checkOutputs(args.outputs, definition.outputs, true);
-			for (const output of args.outputs) {
-				if (!Object.values(call.nodes).some(node => node.outputs.some(file => file.id === output.id && file.path === output.path))) {
-					return refuse("Map output must match an accepted node output");
-				}
+			const outputs: OutputBinding[] = [];
+			for (const id of definition.outputs) {
+				const binding = call.bindings.find(file => file.id === definition.outputBindings[id]);
+				if (binding) outputs.push({ id, path: binding.path });
 			}
+			const missing = missingOutputs(outputs, definition.outputs);
+			if (missing.length) return refuse(`map-outputs-incomplete: ${missing.join(", ")}`);
+			await checkFiles(outputs, false);
 			if (call.waiter) await tx.signal(call.waiter.taskId as TaskId, changed, call.waiter.key, true);
 			const role = state.roles[String(api.conversationId)];
 			if (!("parent" in role) || !role.parent) await tx.signal(call.taskId as TaskId, ended, "end", true);
-			state.calls[call.id] = { ...call, status: "finished", outputs: args.outputs };
-			return { status: "finished", outputs: args.outputs };
+			state.calls[call.id] = { ...call, status: "finished", outputs };
+			return { status: "finished", outputs };
 		}
 		const nodeDefinition = own(definition.nodes, args.nodeId) ?? refuse("Unknown node");
 		const node = own(call.nodes, args.nodeId) ?? refuse("Node not dispatched");
@@ -734,7 +808,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		if (!node.approved || node.latestReportIndex === undefined || !call.reports[node.latestReportIndex].canComplete) {
 			return refuse("Approved latest true report and reason required");
 		}
-		if (nodeDefinition.outputs.some(id => !node.outputs.some(output => output.id === id))) return refuse("Required output not registered");
+		const missing = missingOutputs(node.outputs, nodeDefinition.outputs);
+		if (missing.length) return refuse(`node-outputs-incomplete: ${missing.join(", ")}`);
+		await bindFiles(call, node.outputs.map(file => ({ id: nodeDefinition.outputBindings[file.id], path: file.path })));
 		if (node.execution.kind === "native") await tx.signal(node.taskId as TaskId, ended, "end", true);
 		call.nodes[args.nodeId] = { ...node, decision: "completed", reason: args.reason };
 		return { completed: true };
@@ -780,7 +856,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		return markApproved(node, definition.approval);
 	}
 
-	async function report(tx: Tx, state: WorkflowData, { ref, parent, node, definition }: NodeOwner, args: ExternalNodeReport): Promise<ReportReceipt> {
+	async function report(tx: Tx, state: WorkflowData, { ref, parent, node, definition }: NodeOwner, args: SubmittedReport): Promise<ReportReceipt> {
 		const { reportId } = args;
 		const previous = parent.reports.find(report => report.id === reportId);
 		if (previous) {
@@ -788,7 +864,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				&& (previous.body !== args.body || previous.canComplete !== args.canComplete || !sameConfig(previous.outputs, args.outputs)))) {
 				return refuse("Report ID already belongs to a different submission");
 			}
-			return { saved: true, reportId };
+			return reportReceipt(previous);
 		}
 		if (parent.status !== "active" || node.decision === "completed") return refuse("Node execution is not active");
 		let { body, canComplete, outputs: files } = args;
@@ -804,20 +880,28 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				});
 			}
 		}
-		if (node.execution.kind === "script") {
-			try { checkOutputs(files, definition.outputs, canComplete); }
-			catch (error) {
-				body = `Script result was not confirmed: ${errorMessage(error)}`;
-				canComplete = false;
-				files = [];
+		try {
+			checkOutputs(files, definition.outputs);
+			if (node.execution.kind === "script" && canComplete) {
+				const missing = missingOutputs(files, definition.outputs);
+				if (missing.length) return refuse(`missing-output: ${missing.join(", ")}`);
 			}
-			if (canComplete) node.approved = "auto";
-		} else checkOutputs(files, definition.outputs, false);
+			await checkFiles(files, false);
+		} catch (error) {
+			if (!(error instanceof WorkflowRefusal)) throw error;
+			if (node.execution.kind !== "script") return refuse(`${error.message}; allowed outputs: ${definition.outputs.join(", ")}`);
+			body = `Script result was not confirmed: ${error.message}`;
+			canComplete = false;
+			files = [];
+		}
+		if (node.execution.kind === "script" && canComplete) node.approved = "auto";
 		if (parent.waiter) await tx.signal(parent.waiter.taskId as TaskId, changed, parent.waiter.key, true);
-		if (files.length) node.outputs = mergeOutputs(node.outputs, files);
+		if (canComplete && files.length) node.outputs = mergeOutputs(node.outputs, files);
+		const received = { id: reportId, attemptId: node.attemptId, nodeId: ref.nodeId, body, canComplete, outputs: files,
+			missing: missingOutputs(node.outputs, definition.outputs) };
 		node.latestReportIndex = parent.reports.length;
-		parent.reports.push({ id: reportId, attemptId: node.attemptId, nodeId: ref.nodeId, body, canComplete, outputs: files });
-		return { saved: true, reportId };
+		parent.reports.push(received);
+		return reportReceipt(received);
 	}
 
 	function collect(state: WorkflowData, api: ToolExecutionApi): Collection | ParkCollect {
@@ -1038,8 +1122,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			}
 			const definition = copyJson(input.definition, { omitUndefinedProperties: true });
 			validateDefinition(map, definition);
-			const parameters = input.parameters === undefined ? undefined : copyJson(input.parameters);
-			if (parameters !== undefined && !record(parameters)) throw new TypeError("Expected a Map parameter object");
+			const errors = parameterErrors(definition.inputs, input.parameters === undefined ? {} : input.parameters);
+			if (errors.length) throw new TypeError(errors.join("\n"));
+			const parameters = input.parameters === undefined ? undefined : { ...input.parameters };
 			const files = input.files === undefined ? undefined : copyJson(input.files);
 			if (files !== undefined && !fileBindings(files)) throw new TypeError("Expected Map file bindings");
 			const origin: MapInvocation["origin"] = { kind: "scheduler", launchId,
@@ -1155,7 +1240,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					if (approval.plan.kind !== "map") throw new ParameterRefusal("Only a Map approval accepts parameters");
 					const errors = parameterErrors(approval.plan.inputs, parameters);
 					if (errors.length) throw new ParameterRefusal(errors.join("\n"));
-					approval.plan.parameters = copyJson(parameters) as JsonObject;
+					approval.plan.parameters = copyJson(parameters) as Record<string, string>;
 				}
 				const sent = await tx.signal(approval.taskId as TaskId, answer, id, approved);
 				if (sent !== "delivered") return false;

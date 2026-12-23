@@ -7,7 +7,8 @@ import type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../wo
 export type RunArguments = { action: "status" }
 	| { action: "dispatch"; nodeId: string }
 	| { action: "complete"; nodeId: string; reason: string }
-	| { action: "finish"; outputs: OutputBinding[] };
+	| { action: "bind_input"; id: string; path: string }
+	| { action: "finish" };
 export type ReportArguments = { body: string; canComplete: boolean; outputs: OutputBinding[] };
 export type WorkflowCommand = { tool: "chief_delegate"; args: ChiefDelegateArguments }
 	| { tool: "chief_definitions"; args: ChiefDefinitionsArguments }
@@ -25,12 +26,10 @@ export function result(value: unknown, isError = false): ToolExecutionResult {
 
 function outputs(value: unknown): OutputBinding[] {
 	if (!Array.isArray(value)) return refuse("Expected {id,path} output bindings");
-	const ids = new Set<string>();
 	return Array.from(value, file => {
-		if (!record(file) || !only(file, ["id", "path"]) || !text(file.id) || !text(file.path) || ids.has(file.id)) {
+		if (!record(file) || !only(file, ["id", "path"]) || !text(file.id) || !text(file.path)) {
 			return refuse("Invalid output binding");
 		}
-		ids.add(file.id);
 		return { id: file.id, path: file.path };
 	});
 }
@@ -52,9 +51,15 @@ function parseRun(input: Record<string, unknown>): RunArguments {
 				return { action: "complete", nodeId: input.nodeId, reason: input.reason };
 			}
 			break;
+		case "bind_input":
+			if (only(input, ["action", "id", "path"]) && text(input.id) && text(input.path)) {
+				return { action: "bind_input", id: input.id, path: input.path };
+			}
+			break;
 		case "finish":
 			if (input.reason !== undefined) return refuse("finish does not accept reason; use complete with a node reason");
-			if (only(input, ["action", "outputs"])) return { action: "finish", outputs: input.outputs === undefined ? [] : outputs(input.outputs) };
+			if (input.outputs !== undefined) return refuse("finish does not accept outputs; public outputs are selected by the Map");
+			if (only(input, ["action"])) return { action: "finish" };
 			break;
 	}
 	return refuse("Invalid run action arguments");
@@ -67,10 +72,12 @@ function parseReport(input: Record<string, unknown>): ReportArguments {
 	return { body: input.body, canComplete: input.can_complete, outputs: Object.prototype.hasOwnProperty.call(input, "outputs") ? outputs(input.outputs) : [] };
 }
 
-export function parseExternalReport(input: unknown): ReportArguments & { reportId: string } {
+export type SubmittedReport = ReportArguments & { reportId: string };
+
+export function parseExternalReport(input: unknown): SubmittedReport {
 	if (!record(input) || !only(input, ["reportId", "body", "canComplete", "outputs"]) || !text(input.reportId)
 		|| !text(input.body) || typeof input.canComplete !== "boolean") return refuse("Invalid external node report");
-	return { reportId: input.reportId, body: input.body, canComplete: input.canComplete, outputs: outputs(input.outputs) };
+	return { reportId: input.reportId, body: input.body, canComplete: input.canComplete, outputs: input.outputs === undefined ? [] : outputs(input.outputs) };
 }
 
 export function parseEmpty(input: unknown): Record<string, never> {

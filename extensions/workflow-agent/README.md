@@ -55,7 +55,7 @@ collectTimeoutMs: 5460000
 {"body":"源数据不全，需要用户补齐后继续。","can_complete":false}
 ```
 
-正文说明结论、阻塞、部分效果、限制和需要的干预。详细成果留在文件中。`outputs` 使用本次冻结声明中的局部 ID 和实际绝对路径。同 ID 更新地址，省略的 ID 保留，新执行不继承旧地址。重复 ID 或未声明 ID 不部分保存。原生子 Map 的正式交接使用已完成子 Map 的公开成果，由 pi-durable 处理。
+正文说明结论、阻塞、部分效果、限制和需要的干预。详细成果留在文件中。`outputs` 使用本次冻结声明中的局部 ID 和实际绝对路径。只有 `can_complete:true` 的报告更新候选文件。同 ID 更正地址，省略的 ID 保留，新执行不继承旧地址。回执的 `received` 列出本次接收项，`missing` 列出累计仍缺的成果名。已批准的执行无需为更正再次批准。重复 ID 或未声明 ID 不部分保存。原生子 Map 的正式交接使用已完成子 Map 的公开成果，由 pi-durable 处理。
 
 工具向 `POST /api/workflow/node/report` 提交 `{agentId,body,canComplete,outputs?}`。`agentId` 来自当前在线接入。模型不能提供执行身份、Run 或接收者。扩展拒绝旧请求形状、字符串布尔值、多余身份字段和错误类型，不替调用者转换或补齐。报告不询问发送确认，不改变批准状态。管理者仍须显式完成交接；`can_complete:true`、报告已保存、停轮和退出都不是 completed。
 

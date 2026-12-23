@@ -9,23 +9,33 @@ import * as sdk from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { createNativeWorkflow, type ChiefDelegateArguments, type MapDefinition, type NativeWorkflow, type NativeWorkflowOptions, type ResolvedNode, type ScriptResult } from "../../entrypoints/pi-durable/durable-workflow";
 
+import { nativeFiles } from "./support/native-files";
+
+const empty = { inputBindings: {}, outputBindings: {}, outputs: [] };
+const emptyMap = { ...empty, variables: [], inputs: [] };
+const resultPort = { inputBindings: {}, outputBindings: { result: "artifact" }, outputs: ["result"] };
+const resultMap = { ...resultPort, variables: [{ id: "artifact" }], inputs: [] };
+const bothPorts = { inputBindings: {}, outputBindings: { result: "document", trace: "audit" }, outputs: ["result", "trace"] };
+const bothMap = { ...bothPorts, variables: [{ id: "document" }, { id: "audit" }], inputs: [] };
+const briefMap = { ...emptyMap, variables: [{ id: "source" }], inputs: [{ id: "brief", mode: "file" as const, required: true }], inputBindings: { brief: "source" } };
+
 type Maps = Readonly<Record<string, MapDefinition>>;
 type Reply = { callId: string; conversationId: sdk.ConversationId; attemptId: string; agentId?: string; reportId: string; approved: boolean; approvalSource: string; occupied: number; reason: string; outputs: { id: string; path: string }[]; reports: { id: string; body: string; canComplete: boolean }[] };
 type Command = { id: string; submissionId: sdk.SubmissionId; conversationId: sdk.ConversationId };
 
 const maps: Maps = {
-	outer: { limit: 4, outputs: ["result"], request: "Manage outer invocation.", nodes: {
-		nested: { map: "middle", approval: "manual", outputs: ["result"] },
-		a: { approval: "auto", outputs: [] },
-		b: { approval: "manual", outputs: [] },
-		c: { approval: "auto", outputs: [] },
-		overflow: { approval: "auto", outputs: [] },
+	outer: { ...resultMap, limit: 4, request: "Manage outer invocation.", nodes: {
+		nested: { map: "middle", ...resultPort, approval: "manual" },
+		a: { ...empty, approval: "auto" },
+		b: { ...empty, approval: "manual" },
+		c: { ...empty, approval: "auto" },
+		overflow: { ...empty, approval: "auto" },
 	} },
-	middle: { limit: 1, outputs: ["result"], nodes: {
-		nested: { map: "inner", approval: "auto", outputs: ["result"] },
+	middle: { ...resultMap, limit: 1, nodes: {
+		nested: { map: "inner", ...resultPort, approval: "auto" },
 	} },
-	inner: { limit: 1, outputs: ["result"], nodes: {
-		worker: { approval: "auto", outputs: ["result"], request: "Produce the result artifact." },
+	inner: { ...resultMap, limit: 1, nodes: {
+		worker: { ...resultPort, approval: "auto", request: "Produce the result artifact." },
 	} },
 };
 
@@ -82,6 +92,7 @@ async function scene(definitions: Maps = maps, now = Date.now, adapter: SceneAda
 		return definitions[name];
 	}
 	const options: NativeWorkflowOptions = {
+		...nativeFiles(directory),
 		loadMap,
 		async prepareDelegation(args) {
 			prepares++;
@@ -149,7 +160,7 @@ async function scene(definitions: Maps = maps, now = Date.now, adapter: SceneAda
 	return {
 		get runtime() { return runtime; }, get harness() { return harness; }, get prepares() { return prepares; },
 		get chief() { if (!chief) throw new Error("This scene has no chief"); return chief; }, artifact, errors, requests, loaded,
-		get artifacts() { return artifacts; }, send, settle, invoke, pending, delegate, mapArguments, parked,
+		directory, get artifacts() { return artifacts; }, send, settle, invoke, pending, delegate, mapArguments, parked,
 		async reopen(resume = true) { await harness.close(context); return open(resume); },
 		async close() { await harness.close(context); await rm(directory, { recursive: true, force: true }); },
 	};
@@ -161,22 +172,22 @@ async function managerWorkInput(harness: sdk.Harness, conversationId: sdk.Conver
 		const message = (await conversation.entries({}, 50, undefined, context)).items.flatMap(entry => entry.model ?? [])
 			.find(message => message.role === "user" && contentText(message.content).startsWith("Workflow work input:"));
 		return message?.role === "user"
-			? JSON.parse(contentText(message.content).slice("Workflow work input:\n".length)) as { files?: unknown; parameters?: unknown }
+			? JSON.parse(contentText(message.content).slice("Workflow work input:\n".length)) as { files?: Reply["outputs"]; bindings: Reply["outputs"]; request: string }
 			: undefined;
 	}, "manager work input");
 }
 
-test("finish treats omitted outputs as empty only for a Map without public outputs", async () => {
+test("finish takes no files or reason and delivers an empty collection for a Map without outputs", async () => {
 	const s = await scene({}, Date.now, {}, false);
 	try {
 		const empty = { launchId: "empty-finish-omitted", map: "empty.json", request: "Empty Map.",
-			definition: { limit: 1, outputs: [], nodes: {} } };
+			definition: { ...emptyMap, limit: 1, nodes: {} } };
 		const receipt = await s.runtime.openMap(empty);
 		expect(await s.invoke(receipt.conversationId as sdk.ConversationId, "run", { action: "finish", reason: "done" }, true))
 			.toContain("finish does not accept reason");
 		expect(await s.invoke(receipt.conversationId as sdk.ConversationId, "run",
 			{ action: "finish", outputs: [{ id: "other", path: "other.txt" }] }, true))
-			.toContain("Map declares no public outputs");
+			.toContain("finish does not accept outputs");
 		expect(await s.invoke<{ status: string; outputs: { id: string; path: string }[] }>(
 			receipt.conversationId as sdk.ConversationId, "run", { action: "finish" }))
 			.toEqual({ status: "finished", outputs: [] });
@@ -187,7 +198,7 @@ test("scheduler admission freezes its approved Map and preserves its identity ac
 	const s = await scene({}, Date.now, {}, false);
 	try {
 		const input = { launchId: "approved-launch", map: "approved.json", request: "Operator launch input",
-			definition: { limit: 1, outputs: [], nodes: {} }, instructions: "Original manager Task prompt", thinkingLevel: "high" as const };
+			definition: { ...emptyMap, limit: 1, nodes: {} }, instructions: "Original manager Task prompt", thinkingLevel: "high" as const };
 		const [receipt, repeated] = await Promise.all([s.runtime.openMap(input), s.runtime.openMap(structuredClone(input))]);
 		expect(repeated).toEqual(receipt);
 		expect(receipt.conversationId).not.toBe(receipt.anchorConversationId);
@@ -210,7 +221,7 @@ test("scheduler admission freezes its approved Map and preserves its identity ac
 		const detached = (await s.runtime.mapLaunch(input.launchId))!;
 		detached.callId = "tampered-return";
 		expect(await s.runtime.mapLaunch(input.launchId)).toEqual(receipt);
-		await s.invoke(receipt.conversationId as sdk.ConversationId, "run", { action: "finish", outputs: [] });
+		await s.invoke(receipt.conversationId as sdk.ConversationId, "run", { action: "finish" });
 		await until(async () => {
 			const task = await s.harness.commit(tx => tx.task(snapshot.calls[receipt.callId]!.taskId as sdk.TaskId), context);
 			return task?.state.status === "terminal" ? true : undefined;
@@ -226,46 +237,70 @@ test("scheduler admission freezes its approved Map and preserves its identity ac
 	} finally { await s.close(); }
 });
 
-test("scheduler resolves only each node's mapped parameter values after reopening", async () => {
-	const resolved = new Map<string, unknown>();
-	const s = await scene({}, Date.now, {
-		async resolveNode(input) {
-			resolved.set(input.parent.nodeId, input.parameters);
-			throw new Error("Stop at node input resolution");
-		},
-	}, false);
+test("scheduler materializes text once, freezes local files, and binds only missing public inputs", async () => {
+	const s = await scene({}, Date.now, {}, false);
 	try {
-		const mapped = { approval: "auto" as const, target: { botId: "worker" }, outputs: [] };
-		const input = {
-			launchId: "named-parameters", map: "parameter-sources.json", request: "Unchanged request",
-			parameters: { source: { owner: "original", depth: 1 }, unrelated: "not mapped" },
-			definition: { limit: 1, outputs: [], nodes: {
-				first: { ...mapped, parameterBindings: { request: "source" } },
-				second: { ...mapped, parameterBindings: { seed: "source" } },
-				unmapped: mapped,
-				missing: { ...mapped, parameterBindings: { required: "optional" } },
-			} },
-		};
-		const receipt = await s.runtime.openMap(input);
-		expect(await s.runtime.openMap(structuredClone(input))).toEqual(receipt);
-		input.parameters.source.owner = "edited";
+		const mapped = { ...empty, approval: "auto" as const, inputBindings: { source: "doc", hint: "focus" } };
+		const definition: MapDefinition = { ...emptyMap, limit: 2,
+			variables: [{ id: "doc" }, { id: "focus" }, { id: "rules", default: { text: "默认说明" } }, { id: "title", default: { text: "fallback" } }],
+			inputs: [{ id: "draft", mode: "file", required: true }, { id: "notes", mode: "text", required: false }, { id: "subject", mode: "text", required: true }],
+			inputBindings: { draft: "doc", notes: "focus", subject: "title" }, outputs: ["published"], outputBindings: { published: "doc" },
+			nodes: { first: mapped, second: { ...mapped, dependsOn: ["first"] }, independent: { ...empty, approval: "auto", inputBindings: { rules: "rules", title: "title" } } } };
+		const input = { launchId: "named-files", map: "bindings.json", request: "Edit", parameters: { subject: "" }, definition };
+		const root = await s.runtime.openMap(input);
+		const manager = root.conversationId as sdk.ConversationId;
+		const run = (action: sdk.JsonObject) => s.invoke(manager, "run", action);
+		const reject = (action: sdk.JsonObject) => s.invoke(manager, "run", action, true);
+		const independent = await run({ action: "dispatch", nodeId: "independent" });
+		const prepared = (await managerWorkInput(s.harness, independent.conversationId)).files!;
+		expect(await Promise.all(prepared.map(file => readFile(file.path, "utf8")))).toEqual(["默认说明", ""]);
+		await s.invoke(independent.conversationId, "approve");
+		await s.invoke(independent.conversationId, "report", { body: "Review complete", can_complete: true });
+		await s.invoke(manager, "collect");
+		await run({ action: "complete", nodeId: "independent", reason: "Done" });
+		expect(await reject({ action: "dispatch", nodeId: "first" })).toContain("input-not-bound");
+		expect((await s.runtime.snapshot()).calls[root.callId].nodes.first).toBeUndefined();
+		await writeFile(s.artifact, "original");
+		const bind = { action: "bind_input", id: "draft", path: s.artifact };
+		expect(await reject({ ...bind, id: "doc" })).toContain("input-undeclared");
+		expect(await reject({ ...bind, path: s.artifact + ".absent" })).toContain("file-unreadable");
+		expect(await reject({ ...bind, path: prepared[0].path })).toContain("file-binding-conflict");
+		await run(bind);
+		expect(await reject(bind)).toContain("input-already-bound");
+		const first = await run({ action: "dispatch", nodeId: "first" });
+		const firstFiles = (await managerWorkInput(s.harness, first.conversationId)).files!;
+		expect(firstFiles).toEqual([{ id: "source", path: s.artifact }]);
+		await writeFile(firstFiles[0].path, "revised");
+		await writeFile(s.artifact + ".hint", "focus");
+		await run({ action: "bind_input", id: "notes", path: s.artifact + ".hint" });
 		await s.reopen();
-		await expect(s.runtime.openMap(input)).rejects.toThrow("different input");
-		for (const nodeId of ["first", "second", "unmapped", "missing"]) {
-			await s.invoke(receipt.conversationId as sdk.ConversationId, "run", { action: "dispatch", nodeId }, true);
-		}
-		expect([...resolved]).toEqual([
-			["first", { request: { owner: "original", depth: 1 } }],
-			["second", { seed: { owner: "original", depth: 1 } }],
-			["unmapped", undefined],
-		]);
+		expect(await s.runtime.openMap(input)).toEqual(root);
+		await expect(s.runtime.openMap({ ...input, parameters: { subject: "new" } })).rejects.toThrow("different input");
+		expect((await s.runtime.snapshot()).calls[root.callId].nodes.first.files).toEqual(firstFiles);
+		await s.invoke(first.conversationId, "approve");
+		await s.invoke(first.conversationId, "report", { body: "Revised", can_complete: true });
+		await run({ action: "complete", nodeId: "first", reason: "Checked" });
+		const second = await run({ action: "dispatch", nodeId: "second" });
+		const secondFiles = (await managerWorkInput(s.harness, second.conversationId)).files!;
+		expect(secondFiles).toEqual([...firstFiles, { id: "hint", path: s.artifact + ".hint" }]);
+		expect(await readFile(secondFiles[0].path, "utf8")).toBe("revised");
+		await s.invoke(second.conversationId, "approve");
+		await s.invoke(second.conversationId, "report", { body: "Done", can_complete: true });
+		await run({ action: "complete", nodeId: "second", reason: "Checked" });
+		expect((await run({ action: "finish" })).outputs).toEqual([{ id: "published", path: s.artifact }]);
 	} finally { await s.close(); }
 });
 
-const scriptMap: MapDefinition = { limit: 1, outputs: ["registered_dock"], nodes: {
-	W1: { approval: "auto", target: { bot: "github-clone" }, parameterBindings: { clone_request: "clone_request" }, outputs: ["cloned_repository"] },
-	W2: { approval: "auto", target: { bot: "register-dock" }, dependsOn: ["W1"], outputs: ["registered_dock"] },
-} };
+const cloneRequest = { github_url: "https://github.com/example/project", parent_directory: "fixture-workspace" };
+const scriptMap: MapDefinition = { limit: 1, outputs: ["registered_dock"], outputBindings: { registered_dock: "dock" },
+	variables: [{ id: "url" }, { id: "directory" }, { id: "repository" }, { id: "dock" }],
+	inputs: [{ id: "github_url", mode: "text", required: true }, { id: "parent_directory", mode: "text", required: true }],
+	inputBindings: { github_url: "url", parent_directory: "directory" }, nodes: {
+		W1: { approval: "auto", target: { bot: "github-clone" }, inputBindings: { github_url: "url", parent_directory: "directory" },
+			outputs: ["cloned_repository"], outputBindings: { cloned_repository: "repository" } },
+		W2: { approval: "auto", target: { bot: "register-dock" }, dependsOn: ["W1"], inputBindings: { repository: "repository" },
+			outputs: ["registered_dock"], outputBindings: { registered_dock: "dock" } },
+	} };
 
 test("native Script Bots return their PID before delivery and hand readable W1 outputs to W2 after explicit completion", async () => {
 	const clone = Promise.withResolvers<void>();
@@ -273,19 +308,17 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 	const launches: string[] = [];
 	const waits: string[] = [];
 	const results = new Map<string, Promise<ScriptResult>>();
-	const cloneRequest = { github_url: "https://github.com/example/project", parent_directory: "fixture-workspace" };
 	const s = await scene({}, Date.now, {
-		async resolveNode({ parent, parameters, dependencies }): Promise<ResolvedNode> {
-			if (parent.nodeId === "W1") return { kind: "script", input: { clone_request: parameters?.clone_request ?? null } };
-			return { kind: "script", input: { repository: dependencies[0]?.outputs[0]?.path ?? null } };
+		async resolveNode({ files }): Promise<ResolvedNode> {
+			return { kind: "script", input: Object.fromEntries(files.map(file => [file.id, file.path])) };
 		},
 		async launchScript({ parent, input, expectedOutputs }) {
 			launches.push(parent.attemptId);
 			if (parent.nodeId === "W1") {
 				expect(expectedOutputs).toEqual(["cloned_repository"]);
-				await writeFile(`${s.artifact}.clone-request.json`, JSON.stringify(input.clone_request));
+				const request = { github_url: await readFile(String(input.github_url), "utf8"), parent_directory: await readFile(String(input.parent_directory), "utf8") };
+				expect(request).toEqual(cloneRequest);
 				results.set(parent.attemptId, clone.promise.then(async () => {
-					const request = JSON.parse(await readFile(`${s.artifact}.clone-request.json`, "utf8"));
 					const path = `${s.artifact}.cloned-repository.json`;
 					await writeFile(path, JSON.stringify({ path: `${request.parent_directory}/project`, url: request.github_url }));
 					return { body: "Repository cloned.", canComplete: true, outputs: [{ id: "cloned_repository", path }] };
@@ -313,13 +346,12 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 	}, false);
 	try {
 		const root = await s.runtime.openMap({ launchId: "github-scripts", map: "github-repository-exploration.json", definition: scriptMap,
-			request: "Explore the repository.", parameters: { clone_request: cloneRequest } });
+			request: "Explore the repository.", parameters: cloneRequest });
 		const manager = root.conversationId as sdk.ConversationId;
 		const dispatch = (nodeId: string) => s.invoke<{ attemptId: string; pid: number }>(manager, "run", { action: "dispatch", nodeId });
 		const w1 = await dispatch("W1");
 		expect(w1).toEqual({ attemptId: expect.any(String), pid: 311 });
 		await cloneWait.promise;
-		expect(JSON.parse(await readFile(`${s.artifact}.clone-request.json`, "utf8"))).toEqual(cloneRequest);
 		const state = (await s.runtime.snapshot()).calls[root.callId]!;
 		expect(state.reports).toEqual([]);
 		expect(state.nodes.W1!.approved).toBeNull();
@@ -355,9 +387,9 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 			{ nodeId: "W2", attemptId: w2.attemptId, body: "Dock registered.", canComplete: true, outputs: [registered] },
 		] });
 		expect(JSON.parse(await readFile(registered.path, "utf8"))).toEqual({ id: "fixture-dock", cwd: "fixture-workspace/project" });
-		await s.invoke(manager, "run", { action: "finish", outputs: [registered] }, true);
+		await s.invoke(manager, "run", { action: "finish" }, true);
 		await s.invoke(manager, "run", { action: "complete", nodeId: "W2", reason: "Accepted the registered Dock." });
-		expect(await s.invoke<{ status: string; outputs: Reply["outputs"] }>(manager, "run", { action: "finish", outputs: [registered] }))
+		expect(await s.invoke<{ status: string; outputs: Reply["outputs"] }>(manager, "run", { action: "finish" }))
 			.toEqual({ status: "finished", outputs: [registered] });
 		await s.reopen();
 		expect((await s.invoke(manager, "collect")).reports).toEqual([]);
@@ -372,7 +404,7 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 	}
 });
 
-test.each(["failure", "missing output", "duplicate output", "result wait error"] as const)("native Script Bot %s is reported without releasing dependents", async outcome => {
+test.each(["failure", "missing output", "duplicate output", "unreadable output", "result wait error"] as const)("native Script Bot %s is reported without releasing dependents", async outcome => {
 	let launches = 0;
 	const s = await scene({}, Date.now, {
 		async resolveNode() { return { kind: "script", input: {} }; },
@@ -381,12 +413,12 @@ test.each(["failure", "missing output", "duplicate output", "result wait error"]
 			if (outcome === "result wait error") throw new Error("Result connection closed");
 			if (outcome === "failure") return { body: "Script exited with an error.", canComplete: false, outputs: [] };
 			const output = { id: "cloned_repository", path: s.artifact };
-			return { body: "Claimed success.", canComplete: true, outputs: outcome === "missing output" ? [] : [output, output] };
+			return { body: "Claimed success.", canComplete: true, outputs: outcome === "missing output" ? [] : outcome === "unreadable output" ? [output] : [output, output] };
 		},
 	}, false);
 	try {
 		const root = await s.runtime.openMap({ launchId: "failed-script", map: "github-repository-exploration.json", definition: scriptMap,
-			request: "Explore the repository.", parameters: { clone_request: {} } });
+			request: "Explore the repository.", parameters: cloneRequest });
 		const manager = root.conversationId as sdk.ConversationId;
 		const w1 = await s.invoke<{ attemptId: string; pid: number }>(manager, "run", { action: "dispatch", nodeId: "W1" });
 		expect(w1.pid).toBe(411);
@@ -428,7 +460,7 @@ test.each(["manual approval", "invalid PID", "uncertain startup"] as const)("nat
 			...scriptMap, nodes: { ...scriptMap.nodes, W1: { ...scriptMap.nodes.W1, approval: "manual" } },
 		};
 		const root = await s.runtime.openMap({ launchId: "nonstarted-script", map: "github-repository-exploration.json", definition,
-			request: "Explore the repository.", parameters: { clone_request: {} } });
+			request: "Explore the repository.", parameters: cloneRequest });
 		const manager = root.conversationId as sdk.ConversationId;
 		await s.invoke(manager, "run", { action: "dispatch", nodeId: "W1" }, true);
 		await s.reopen();
@@ -445,32 +477,21 @@ test.each(["manual approval", "invalid PID", "uncertain startup"] as const)("nat
 	} finally { await s.close(); }
 });
 
-test("chief freezes named parameters for the root manager and node mapping", async () => {
-	const inputs = [{ id: "clone", required: true, schema: {
-		type: "object" as const,
-		properties: { github_url: { type: "string" as const }, parent_directory: { type: "string" as const } },
-		required: ["github_url", "parent_directory"],
-		additionalProperties: false,
-	} }];
-	const definitions: Record<string, MapDefinition> = { "chief-parameters.json": { limit: 1, outputs: [], inputs, nodes: {
-		first: { approval: "auto", target: { botId: "worker" }, outputs: [], parameterBindings: { request: "clone" } },
-	} } };
-	const resolved: unknown[] = [];
-	const s = await scene(definitions, Date.now, {
-		async resolveNode(input) {
-			resolved.push(input.parameters);
-			throw new Error("Stop at node input resolution");
-		},
-	});
+test("chief approval accepts edited text inputs, not structured parameters, and defers materialization", async () => {
+	const inputs = [{ id: "clone", required: true, mode: "text" as const, description: "Repository" }, { id: "extra", required: true, mode: "file" as const }];
+	const definitions: Maps = { "chief-parameters.json": { ...emptyMap, limit: 1, inputs, variables: [{ id: "url" }, { id: "attachment" }],
+		inputBindings: { clone: "url", extra: "attachment" }, nodes: { first: { ...empty, approval: "auto", inputBindings: { request: "url" } } } } };
+	const s = await scene(definitions);
 	try {
-		const parameters = { clone: { github_url: "git@github.com:example/repo.git", parent_directory: "/work/repos" } };
+		const parameters = { clone: "git@github.com:example/repo.git" };
 		const command = await s.send(s.chief.id, "chief_delegate", { ...s.mapArguments("chief-parameters.json"), parameters });
 		const approval = await s.pending(s.chief.id);
 		const plan = approval.tool === "chief_delegate" ? approval.plan : undefined;
 		expect(plan).toMatchObject({ kind: "map", inputs, parameters });
 		expect(plan).not.toHaveProperty("definition");
-		const edited = { clone: { ...parameters.clone, parent_directory: "/work/edited" } };
-		await expect(s.runtime.answerApproval(approval.id, true, { clone: { github_url: 1, parent_directory: "/work/repos" } })).rejects.toThrow(/github_url/);
+		const edited = { clone: "https://example.com/edited" };
+		await expect(s.runtime.answerApproval(approval.id, true, { clone: { url: "wrong" } })).rejects.toThrow(/clone/);
+		await expect(s.runtime.answerApproval(approval.id, true, { extra: "wrong" })).rejects.toThrow(/extra/);
 		expect((await s.runtime.pendingApprovals()).some(item => item.id === approval.id && item.status === "pending")).toBe(true);
 		expect(await s.runtime.answerApproval(approval.id, true, edited)).toBe(true);
 		const launch = await s.settle(command);
@@ -478,92 +499,54 @@ test("chief freezes named parameters for the root manager and node mapping", asy
 		const call = (await s.runtime.snapshot()).calls[launch.callId]!;
 		expect(call.parameters).toEqual(edited);
 		expect(call.definition.inputs).toEqual(inputs);
-		const manager = (await s.harness.conversation(launch.conversationId, context))!;
-		await manager.waitForIdle(context);
-		const work = (await manager.entries({}, 50, undefined, context)).items.flatMap(entry => entry.model ?? [])
-			.find(message => message.role === "user" && contentText(message.content).startsWith("Workflow work input:"));
-		if (work?.role !== "user") throw new Error("Missing manager work input");
-		const input = JSON.parse(contentText(work.content).slice("Workflow work input:\n".length));
-		expect(input.parameters).toEqual(edited);
-		await s.invoke(launch.conversationId, "run", { action: "dispatch", nodeId: "first" }, true);
-		expect(resolved).toEqual([{ request: structuredClone(edited.clone) }]);
+		const work = await managerWorkInput(s.harness, launch.conversationId);
+		expect(await readFile(work.bindings[0].path, "utf8")).toBe(edited.clone);
+		const dispatched = await s.invoke(launch.conversationId, "run", { action: "dispatch", nodeId: "first" });
+		expect((await managerWorkInput(s.harness, dispatched.conversationId)).files).toEqual([{ id: "request", path: work.bindings[0].path }]);
 	} finally { await s.close(); }
 });
 
-test("scheduler and child Map persist file bindings and expose them to managers", async () => {
-	const childDefinition: MapDefinition = { limit: 1, outputs: [], nodes: {} };
-	const files = [{ id: "brief", path: "/tmp/parent-brief.txt", dockId: "operator-dock" }];
-	const childFiles = [{ id: "request", path: "/tmp/child-brief.txt", dockId: "operator-dock" }];
+test("scheduler and both child Map paths preserve existing files even through public text inputs", async () => {
+	const child: MapDefinition = { ...emptyMap, limit: 1, variables: [{ id: "childDoc" }], inputs: [{ id: "brief", required: true, mode: "text" }],
+		inputBindings: { brief: "childDoc" }, nodes: { worker: { ...empty, approval: "auto", inputBindings: { request: "childDoc" } } } };
 	const seen: unknown[] = [];
-	const s = await scene({ "child.json": childDefinition }, Date.now, {
-		async resolveNode(input) { seen.push(input.files); return { kind: "map", map: "child.json", files: childFiles }; },
+	const s = await scene({ child }, Date.now, {
+		async resolveNode(input) { seen.push(input.files); return { kind: "map", map: "child" }; },
 	}, false);
 	try {
-		const definition: MapDefinition = { limit: 1, outputs: [], nodes: {
-			nested: { target: { bot: "child" }, approval: "auto", outputs: [] },
+		await writeFile(s.artifact, "Parent input");
+		const files = [{ id: "brief", path: s.artifact, dockId: "operator-dock" }];
+		const node = { ...empty, approval: "auto" as const, inputBindings: { brief: "source" } };
+		const definition: MapDefinition = { ...briefMap, limit: 2, nodes: {
+			bot: { ...node, target: { botId: "child-map" } }, static: { ...node, map: "child" },
+			missing: { ...node, map: "child", inputBindings: {} },
+			undeclared: { ...node, map: "child", inputBindings: { brief: "source", extra: "source" } },
 		} };
 		const input = { launchId: "file-launch", map: "root.json", definition, request: "Read the brief", files };
 		const root = await s.runtime.openMap(input);
 		expect(await s.runtime.openMap(structuredClone(input))).toEqual(root);
 		await expect(s.runtime.openMap({ ...input, files: [{ ...files[0]!, path: "/tmp/other.txt" }] })).rejects.toThrow("different input");
-		await expect(s.runtime.openMap({ ...input, launchId: "bad-files", files: [{ id: "brief" }] as unknown as typeof files }))
-			.rejects.toThrow("file bindings");
-		expect((await s.runtime.snapshot()).calls[root.callId]!.files).toEqual(files);
-		expect((await managerWorkInput(s.harness, root.conversationId as sdk.ConversationId)).files).toEqual(files);
-		const child = await s.invoke(root.conversationId as sdk.ConversationId, "run", { action: "dispatch", nodeId: "nested" });
-		expect(seen).toEqual([files]);
-		expect((await s.runtime.snapshot()).calls[child.attemptId]!.files).toEqual(childFiles);
-		expect((await managerWorkInput(s.harness, child.conversationId)).files).toEqual(childFiles);
-		expect(s.errors).toEqual([]);
-	} finally { await s.close(); }
-});
-
-test("Map Bot and static child Maps persist bound parameters and pass them to their nodes", async () => {
-	const childDefinition: MapDefinition = { limit: 1, outputs: [], inputs: [{ id: "brief", required: true }], nodes: {
-		worker: { target: { botId: "worker" }, approval: "auto", outputs: [], parameterBindings: { request: "brief" } },
-	} };
-	const resolved: unknown[] = [];
-	const s = await scene({ child: childDefinition, leaf: { limit: 1, outputs: [], nodes: {} } }, Date.now, {
-		async resolveNode(input) {
-			if (input.map === "root") return { kind: "map", map: "child", parameters: input.parameters };
-			resolved.push(input.parameters);
-			return { kind: "map", map: "leaf" };
-		},
-	}, false);
-	try {
-		const node = { approval: "auto" as const, outputs: [] };
-		const staticChild = { ...node, map: "child" };
-		const definition: MapDefinition = { limit: 2, outputs: [], inputs: [{ id: "source", required: true }, { id: "optional", required: false }], nodes: {
-			bot: { ...node, target: { botId: "child-map" }, parameterBindings: { brief: "source" } },
-			static: { ...staticChild, parameterBindings: { brief: "source" } },
-			missingSource: { ...staticChild, parameterBindings: { brief: "optional" } },
-			missingInput: staticChild,
-			undeclaredInput: { ...staticChild, parameterBindings: { brief: "source", extra: "source" } },
-		} };
-		const root = await s.runtime.openMap({ launchId: "child-parameters", map: "root", definition,
-			request: "Review the brief", parameters: { source: { topic: "Nested Map parameters" } } });
+		await expect(s.runtime.openMap({ ...input, launchId: "bad-files", files: [{ id: "brief" }] as unknown as typeof files })).rejects.toThrow("file bindings");
 		const manager = root.conversationId as sdk.ConversationId;
-		for (const [nodeId, detail] of [
-			["missingSource", "Missing Map parameter optional for input brief"],
-			["missingInput", "brief 缺少必填参数"],
-			["undeclaredInput", "不允许的参数：extra"],
-		] as const) {
+		expect((await s.runtime.snapshot()).calls[root.callId]!.files).toEqual(files);
+		expect((await managerWorkInput(s.harness, manager)).files).toEqual(files);
+		for (const [nodeId, detail] of [["missing", "input-not-bound"], ["undeclared", "input-undeclared"]]) {
 			expect(await s.invoke(manager, "run", { action: "dispatch", nodeId }, true)).toContain(detail);
 		}
 		const children = [];
-		const childParameters = { brief: { topic: "Nested Map parameters" } };
 		for (const nodeId of ["bot", "static"]) {
-			const child = await s.invoke(manager, "run", { action: "dispatch", nodeId });
-			children.push(child);
-			expect((await managerWorkInput(s.harness, child.conversationId)).parameters).toEqual(childParameters);
+			const nested = await s.invoke(manager, "run", { action: "dispatch", nodeId });
+			children.push(nested);
+			expect((await managerWorkInput(s.harness, nested.conversationId)).files).toEqual(files);
 		}
 		await s.reopen();
 		const snapshot = await s.runtime.snapshot();
-		for (const child of children) {
-			expect(snapshot.calls[child.attemptId]?.parameters).toEqual(childParameters);
-			await s.invoke(child.conversationId, "run", { action: "dispatch", nodeId: "worker" });
+		for (const nested of children) {
+			expect(snapshot.calls[nested.attemptId]?.bindings).toEqual([{ ...files[0], id: "childDoc" }]);
+			const worker = await s.invoke(nested.conversationId, "run", { action: "dispatch", nodeId: "worker" });
+			expect((await managerWorkInput(s.harness, worker.conversationId)).files).toEqual([{ ...files[0], id: "request" }]);
 		}
-		expect(resolved).toEqual([{ request: { topic: "Nested Map parameters" } }, { request: { topic: "Nested Map parameters" } }]);
+		expect(seen).toEqual([files]);
 		expect(s.errors).toEqual([]);
 	} finally { await s.close(); }
 });
@@ -594,7 +577,7 @@ test("chief Map launch reuses the defaults shown for approval", async () => {
 			const dockId = args.dockId ?? defaults.dockId;
 			const managerTaskId = args.managerTaskId ?? defaults.managerTaskId;
 			return { kind: "map", title: "Confirm Bot delegation", message: `${managerTaskId} in ${dockId}`, map: "child.json",
-				definition: { limit: 1, outputs: [], nodes: {} }, request: args.input, dockId, managerTaskId };
+				definition: { ...emptyMap, limit: 1, nodes: {} }, request: args.input, dockId, managerTaskId };
 		},
 	});
 	try {
@@ -613,14 +596,16 @@ test("chief Map launch reuses the defaults shown for approval", async () => {
 });
 
 test("chief delegation freezes prepared file bindings", async () => {
-	const files = [{ id: "brief", path: "/tmp/chief-brief.txt", dockId: "operator-dock" }];
+	const files: { id: string; path: string; dockId: string }[] = [];
 	const s = await scene({}, Date.now, {
 		async prepareDelegation({ input }) {
 			return { kind: "map", title: "Confirm Bot delegation", message: input, map: "child.json",
-				definition: { limit: 1, outputs: [], nodes: {} }, request: input, files };
+				definition: { ...briefMap, limit: 1, nodes: {} }, request: input, files };
 		},
 	});
 	try {
+		await writeFile(s.artifact, "Chief file");
+		files.push({ id: "brief", path: s.artifact, dockId: "operator-dock" });
 		const command = await s.send(s.chief.id, "chief_delegate", s.mapArguments("child.json"));
 		const approval = await s.pending(s.chief.id);
 		expect(await s.runtime.answerApproval(approval.id, true)).toBe(true);
@@ -660,8 +645,8 @@ test("chief receives needs-input when Map parameters are incomplete", async () =
 });
 
 test("scheduler root receives nested external-node results without a chief or delegated approval", async () => {
-	const definitions: Record<string, MapDefinition> = { "child.json": { limit: 1, outputs: ["result"], nodes: {
-		worker: { approval: "manual", target: { task: "original-task", suite: "original-suite" }, outputs: ["result"] },
+	const definitions: Record<string, MapDefinition> = { "child.json": { ...resultMap, limit: 1, nodes: {
+		worker: { ...resultPort, approval: "manual", target: { task: "original-task", suite: "original-suite" } },
 	} } };
 	const s = await scene(definitions, Date.now, {
 		async resolveNode(input) { return { kind: "external", input: input.target }; },
@@ -669,8 +654,8 @@ test("scheduler root receives nested external-node results without a chief or de
 		async submitNode() {},
 	}, false);
 	try {
-		const definition: MapDefinition = { limit: 1, outputs: ["result"], nodes: {
-			nested: { map: "child.json", approval: "auto", outputs: ["result"] },
+		const definition: MapDefinition = { ...resultMap, limit: 1, nodes: {
+			nested: { map: "child.json", ...resultPort, approval: "auto" },
 		} };
 		const root = await s.runtime.openMap({ launchId: "nested-launch", map: "root.json", definition, request: "Deliver from the original host." });
 		const manager = root.conversationId as sdk.ConversationId;
@@ -689,12 +674,12 @@ test("scheduler root receives nested external-node results without a chief or de
 		await s.runtime.reportNode(external.agentId!, { reportId: "scheduler-result", body: "External result ready.", canComplete: true, outputs });
 		await s.invoke(child.conversationId, "collect");
 		await s.invoke(child.conversationId, "run", { action: "complete", nodeId: "worker", reason: "Accepted external result." });
-		await s.invoke(child.conversationId, "run", { action: "finish", outputs });
+		await s.invoke(child.conversationId, "run", { action: "finish" });
 		await s.invoke(child.conversationId, "approve");
 		await s.invoke(child.conversationId, "report", { body: "Nested Map finished.", can_complete: true });
 		await s.invoke(manager, "collect");
 		await s.invoke(manager, "run", { action: "complete", nodeId: "nested", reason: "Accepted child output." });
-		await s.invoke(manager, "run", { action: "finish", outputs });
+		await s.invoke(manager, "run", { action: "finish" });
 		const snapshot = await s.runtime.snapshot();
 		expect(snapshot.calls[root.callId]).toMatchObject({ status: "finished", outputs, reports: [expect.objectContaining({ body: "Nested Map finished." })] });
 		expect(snapshot.calls[child.attemptId]).toMatchObject({ status: "finished", origin: { kind: "parent", parent: { callId: root.callId } } });
@@ -708,7 +693,7 @@ test("scheduler root receives nested external-node results without a chief or de
 test("scheduler admission cannot reuse a chief deployment", async () => {
 	const s = await scene();
 	try {
-		await expect(s.runtime.openMap({ launchId: "wrong-entry", map: "empty.json", definition: { limit: 1, outputs: [], nodes: {} }, request: "" }))
+		await expect(s.runtime.openMap({ launchId: "wrong-entry", map: "empty.json", definition: { ...emptyMap, limit: 1, nodes: {} }, request: "" }))
 			.rejects.toThrow("chief deployment");
 		expect(await s.runtime.mapLaunch("wrong-entry")).toBeNull();
 		expect((await s.runtime.snapshot()).calls).toEqual({});
@@ -1002,14 +987,14 @@ test("native workflow separates report collection, approval and three-level hand
 		await s.invoke(worker.conversationId, "report", { body: "artifact ready", can_complete: true, outputs: [{ id: "result", path: s.artifact }] });
 		await s.invoke(inner.conversationId, "collect");
 		await s.invoke(inner.conversationId, "run", { action: "complete", nodeId: "worker", reason: "accepted worker" });
-		await s.invoke(inner.conversationId, "run", { action: "finish", outputs: [{ id: "result", path: s.artifact }] });
+		await s.invoke(inner.conversationId, "run", { action: "finish" });
 		await s.invoke(middle, "run", { action: "complete", nodeId: "nested", reason: "finish is not approval" }, true);
 		await s.invoke(inner.conversationId, "approve");
 		await s.invoke(inner.conversationId, "report", { body: "override child output", can_complete: true, outputs: [{ id: "result", path: "different" }] }, true);
 		await s.invoke(inner.conversationId, "report", { body: "inner ready", can_complete: true });
 		await s.invoke(middle, "collect");
 		await s.invoke(middle, "run", { action: "complete", nodeId: "nested", reason: "accepted inner" });
-		await s.invoke(middle, "run", { action: "finish", outputs: [{ id: "result", path: s.artifact }] });
+		await s.invoke(middle, "run", { action: "finish" });
 		const approveMiddle = await s.send(middle, "approve");
 		const middleRequest = await s.pending(middle);
 		expect(await s.runtime.answerApproval(middleRequest.id, true)).toBe(true);
@@ -1022,9 +1007,9 @@ test("native workflow separates report collection, approval and three-level hand
 		expect((await s.invoke(manager, "collect")).occupied).toBe(0);
 		expect((await s.invoke(manager, "collect")).reason).toBe("no-running");
 		for (const nodeId of Object.keys(nodes)) await s.invoke(manager, "run", { action: "complete", nodeId, reason: `accepted ${nodeId}` });
-		const finish = await s.invoke(manager, "run", { action: "finish", outputs: [{ id: "result", path: s.artifact }] });
+		const finish = await s.invoke(manager, "run", { action: "finish" });
 		expect(finish.outputs).toEqual([{ id: "result", path: s.artifact }]);
-		expect((await s.invoke(manager, "run", { action: "finish", outputs: [] })).outputs).toEqual(finish.outputs);
+		expect((await s.invoke(manager, "run", { action: "finish" })).outputs).toEqual(finish.outputs);
 		const before = (await s.runtime.snapshot()).calls;
 		expect(Object.keys(before)).toHaveLength(3);
 		const chiefResults = async () => {
@@ -1049,9 +1034,9 @@ test("native workflow separates report collection, approval and three-level hand
 }, 15000);
 
 test("frozen dependencies require explicit completion even after report collection releases capacity", async () => {
-	const definitions = { steps: { limit: 1, outputs: [], nodes: {
-		first: { approval: "auto" as const, outputs: [] },
-		second: { approval: "auto" as const, outputs: [], dependsOn: ["first"] },
+	const definitions = { steps: { ...emptyMap, limit: 1, nodes: {
+		first: { ...empty, approval: "auto" as const },
+		second: { ...empty, approval: "auto" as const, dependsOn: ["first"] },
 	} } };
 	const s = await scene(definitions);
 	try {
@@ -1071,11 +1056,11 @@ test("frozen dependencies require explicit completion even after report collecti
 });
 
 test("chief Map starts only with current authority and preserves manager settings and child Dock", async () => {
-	const rootDefinition: MapDefinition = { limit: 1, outputs: ["result", "trace"], nodes: {
-		nested: { target: { bot: "nested-bot" }, approval: "auto", outputs: ["result", "trace"] },
+	const rootDefinition: MapDefinition = { ...resultMap, limit: 1, nodes: {
+		nested: { target: { bot: "nested-bot" }, ...resultPort, approval: "auto" },
 	} };
-	const childDefinition: MapDefinition = { limit: 1, outputs: ["result", "trace"], nodes: {
-		worker: { target: { bot: "worker-bot" }, approval: "auto", outputs: ["result", "trace"] },
+	const childDefinition: MapDefinition = { ...bothMap, limit: 1, nodes: {
+		worker: { target: { bot: "worker-bot" }, ...bothPorts, approval: "auto" },
 	} };
 	const rootCwd = tmpdir();
 	const childCwd = process.cwd();
@@ -1131,15 +1116,16 @@ test("chief Map starts only with current authority and preserves manager setting
 			model: childManager, instructions: "Child manager Task instructions", thinkingLevel: "low" });
 		const worker = await s.invoke(child.conversationId, "run", { action: "dispatch", nodeId: "worker" });
 		expect(docks).toEqual(["operator-dock", "child-dock"]);
-		const outputs = [{ id: "result", path: s.artifact }, { id: "trace", path: join(childCwd, "trace.txt") }];
+		const outputs = [{ id: "result", path: s.artifact }, { id: "trace", path: s.artifact + ".trace" }];
+		await Promise.all(outputs.map(file => writeFile(file.path, file.id)));
 		await s.runtime.approveNode(worker.agentId!, worker.attemptId, "auto");
 		await s.runtime.reportNode(worker.agentId!, { reportId: "worker-report", body: "Both files are ready.", canComplete: true, outputs });
 		await s.invoke(child.conversationId, "run", { action: "complete", nodeId: "worker", reason: "Accepted both files." });
-		await s.invoke(child.conversationId, "run", { action: "finish", outputs });
+		await s.invoke(child.conversationId, "run", { action: "finish" });
 		await s.invoke(child.conversationId, "approve");
 		await s.invoke(child.conversationId, "report", { body: "Child Map finished.", can_complete: true });
 		await s.invoke(root.conversationId, "run", { action: "complete", nodeId: "nested", reason: "Accepted the child Map outputs." });
-		expect((await s.invoke(root.conversationId, "run", { action: "finish", outputs })).outputs).toEqual(outputs);
+		expect((await s.invoke(root.conversationId, "run", { action: "finish" })).outputs).toEqual([outputs[0]]);
 		const conversation = (await s.harness.conversation(chief, context))!;
 		const delivered = await until(async () => (await conversation.entries({}, 100, undefined, context)).items.flatMap(entry => entry.model ?? [])
 			.filter(message => message.role === "user").map(message => contentText(message.content))
@@ -1151,12 +1137,12 @@ test("chief Map starts only with current authority and preserves manager setting
 
 test("chief approval re-reads its Map at delegation and each child dispatch loads a fresh definition", async () => {
 	const definitions: Record<string, MapDefinition> = {
-		"root.json": { limit: 2, outputs: [], nodes: {
-			first: { target: { bot: "nested" }, approval: "auto", outputs: [] },
-			second: { map: "child.json", approval: "auto", outputs: [] },
-			missing: { map: "absent.json", approval: "auto", outputs: [] },
+		"root.json": { ...emptyMap, limit: 2, nodes: {
+			first: { target: { bot: "nested" }, ...empty, approval: "auto" },
+			second: { map: "child.json", ...empty, approval: "auto" },
+			missing: { map: "absent.json", ...empty, approval: "auto" },
 		} },
-		"child.json": { limit: 1, request: "Never dispatched.", outputs: [], nodes: {} },
+		"child.json": { ...emptyMap, limit: 1, request: "Never dispatched.", nodes: {} },
 	};
 	const s = await scene(definitions, Date.now, { async resolveNode() { return { kind: "map", map: "child.json" }; } });
 	try {
@@ -1175,11 +1161,11 @@ test("chief approval re-reads its Map at delegation and each child dispatch load
 		expect(rootCall.definition.limit).toBe(3);
 		expect(rootCall.definition.nodes).toHaveProperty("first");
 
-		definitions["child.json"] = { limit: 1, request: "The first child request.", outputs: [], nodes: {} };
+		definitions["child.json"] = { ...emptyMap, limit: 1, request: "The first child request.", nodes: {} };
 		const first = await s.invoke(root.conversationId, "run", { action: "dispatch", nodeId: "first" });
-		definitions["child.json"] = { limit: 2, request: "The second child request.", outputs: [], nodes: {} };
+		definitions["child.json"] = { ...emptyMap, limit: 2, request: "The second child request.", nodes: {} };
 		const second = await s.invoke(root.conversationId, "run", { action: "dispatch", nodeId: "second" });
-		await s.invoke(first.conversationId, "run", { action: "finish", outputs: [] });
+		await s.invoke(first.conversationId, "run", { action: "finish" });
 		await s.invoke(first.conversationId, "report", { body: "First child finished.", can_complete: true });
 		await s.invoke(root.conversationId, "collect");
 		await s.invoke(root.conversationId, "run", { action: "dispatch", nodeId: "missing" }, true);
@@ -1196,9 +1182,9 @@ test("chief approval re-reads its Map at delegation and each child dispatch load
 });
 
 test("trusted external Agent approval and reports drive the same native Map handoff", async () => {
-	const definitions: Maps = { "external.json": { limit: 1, outputs: ["result"], nodes: {
-		prepare: { approval: "auto", outputs: ["seed"] },
-		worker: { approval: "manual", target: { bot: "source-worker", task: "original-task" }, outputs: ["result"], dependsOn: ["prepare"], request: "Use the seed." },
+	const definitions: Maps = { "external.json": { ...resultMap, variables: [{ id: "artifact", description: "Delivered text" }, { id: "source" }], limit: 1, nodes: {
+		prepare: { approval: "auto", inputBindings: {}, outputBindings: { seed: "source" }, outputs: ["seed"] },
+		worker: { ...resultPort, approval: "manual", target: { bot: "source-worker", task: "original-task" }, inputBindings: { material: "source" }, dependsOn: ["prepare"], request: "Use the seed." },
 	} } };
 	const resolved: Parameters<NonNullable<NativeWorkflowOptions["resolveNode"]>>[0][] = [];
 	const launched: Parameters<NonNullable<NativeWorkflowOptions["startNode"]>>[0][] = [];
@@ -1239,9 +1225,9 @@ test("trusted external Agent approval and reports drive the same native Map hand
 		const status = await s.invoke<{ nodes: Record<string, { execution: unknown }> }>(manager, "run", { action: "status" });
 		expect(status.nodes.worker.execution).toEqual({ kind: "external", agentId: "original-agent" });
 		const request = "Use the seed.\n\nParent Map request:\nShip the artifact requested by the operator.";
-		expect(resolved).toEqual([{ parent, map: "external.json", target: { bot: "source-worker", task: "original-task" }, request, dependencies: [{ nodeId: "prepare", outputs: [seed] }], dockId: "operator-dock" }]);
-		expect(launched).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request, expectedOutputs: ["result"] }]);
-		expect(submitted).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request, expectedOutputs: ["result"], agentId: "original-agent" }]);
+		expect(resolved).toEqual([{ parent, map: "external.json", target: { bot: "source-worker", task: "original-task" }, request, files: [{ id: "material", path: seed.path }], dockId: "operator-dock" }]);
+		expect(launched).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request: expect.stringContaining("Delivered text"), expectedOutputs: ["result"] }]);
+		expect(submitted).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request: expect.stringContaining("Delivered text"), expectedOutputs: ["result"], agentId: "original-agent" }]);
 		const waiting = await s.send(manager, "collect");
 		const waiter = await until(async () => (await s.runtime.snapshot()).calls[root.callId]?.waiter ?? undefined, "external collect waiter");
 		await s.parked(waiter.taskId);
@@ -1252,17 +1238,18 @@ test("trusted external Agent approval and reports drive the same native Map hand
 		await expect(s.runtime.approveNode("unrelated-agent", dispatch.attemptId, "manual")).rejects.toThrow();
 		await expect(s.runtime.approveNode("original-agent", prepare.attemptId, "manual")).rejects.toThrow();
 		await expect(s.runtime.approveNode("original-agent", dispatch.attemptId, "auto")).rejects.toThrow();
-		const output = { id: "result", path: s.artifact };
+		const output = { id: "result", path: s.artifact + ".final" };
+		await writeFile(output.path, "Final result");
 		const report = { reportId: "external-delivery-id", body: "Original Agent completed the work.", canComplete: true, outputs: [output] };
 		await expect(s.runtime.reportNode("unrelated-agent", report)).rejects.toThrow();
 		await expect(s.runtime.reportNode("original-agent", { ...report, outputs: [seed] })).rejects.toThrow();
-		expect(await s.runtime.reportNode("original-agent", report)).toEqual({ saved: true, reportId: report.reportId });
+		expect(await s.runtime.reportNode("original-agent", report)).toEqual({ saved: true, reportId: report.reportId, received: ["result"], missing: [] });
 		expect(await s.settle(waiting)).toMatchObject({ occupied: 0, reports: [{ id: report.reportId, body: report.body }] });
 		await s.invoke(manager, "run", { action: "complete", nodeId: "worker", reason: "Not approved yet." }, true);
 		expect(await s.runtime.approveNode("original-agent", dispatch.attemptId, "manual")).toEqual({ approved: true, executionId: dispatch.attemptId, approvalSource: "manual" });
 		await s.invoke(manager, "run", { action: "complete", nodeId: "worker", reason: "Accepted the original Agent's work." });
-		expect((await s.invoke(manager, "run", { action: "finish", outputs: [output] })).outputs).toEqual([output]);
-		expect(await s.runtime.reportNode("original-agent", report)).toEqual({ saved: true, reportId: report.reportId });
+		expect((await s.invoke(manager, "run", { action: "finish" })).outputs).toEqual([output]);
+		expect(await s.runtime.reportNode("original-agent", report)).toEqual({ saved: true, reportId: report.reportId, received: ["result"], missing: [] });
 		await expect(s.runtime.reportNode("original-agent", { ...report, body: "Changed body" })).rejects.toThrow();
 		expect((await s.invoke(manager, "collect")).reports).toEqual([]);
 		expect(launched).toHaveLength(1);
@@ -1270,6 +1257,81 @@ test("trusted external Agent approval and reports drive the same native Map hand
 		expect(s.errors).toEqual([]);
 	} finally { await s.close(); }
 }, 10000);
+
+test("only ready reports accumulate candidates and completion binds the corrected group exactly once", async () => {
+	const definition: MapDefinition = { ...bothMap, limit: 1, outputBindings: { published: "document", log: "audit" }, outputs: ["published", "log"], nodes: {
+		design: { ...bothPorts, target: { bot: "writer" }, approval: "manual" },
+	} };
+	const s = await scene({}, Date.now, {
+		async resolveNode({ target }) { return { kind: "external", input: target }; },
+		async startNode() { return { agentId: "writer" }; },
+		async submitNode() {},
+	}, false);
+	try {
+		const root = await s.runtime.openMap({ launchId: "candidate-launch", map: "design", definition, request: "Write" });
+		const manager = root.conversationId as sdk.ConversationId;
+		const worker = await s.invoke(manager, "run", { action: "dispatch", nodeId: "design" });
+		const draft = { id: "result", path: s.artifact };
+		const revision = { id: "result", path: `${s.artifact}.revised` };
+		const trace = { id: "trace", path: `${s.artifact}.trace` };
+		for (const file of [draft, revision, trace]) await writeFile(file.path, "same bytes");
+		const report = (reportId: string, outputs: Reply["outputs"], canComplete = true) =>
+			s.runtime.reportNode("writer", { reportId, outputs, canComplete, body: reportId });
+		const complete = { action: "complete", nodeId: "design", reason: "Checked" };
+		const current = async () => (await s.runtime.snapshot()).calls[root.callId];
+		await s.runtime.approveNode("writer", worker.attemptId, "manual");
+		const first = await report("partial", [draft]);
+		expect(first).toMatchObject({ received: ["result"], missing: ["trace"] });
+		await s.invoke(manager, "collect");
+		expect(await s.invoke(manager, "run", complete, true)).toContain("node-outputs-incomplete: trace");
+		expect((await current()).bindings).toEqual([]);
+		await expect(report("unknown", [revision, { ...trace, id: "log" }])).rejects.toThrow(/report-output-unknown: log.*result, trace/);
+		await expect(report("duplicate", [draft, revision])).rejects.toThrow(/report-output-duplicate: result.*result, trace/);
+		await expect(report("absent", [revision, { ...trace, path: trace.path + ".missing" }])).rejects.toThrow(/file-unreadable: trace/);
+		expect((await current()).reports.map(item => item.id)).toEqual(["partial"]);
+		expect(await report("blocked", [revision, trace], false)).toMatchObject({ received: [], missing: ["trace"] });
+		expect((await current()).nodes.design.outputs).toEqual([draft]);
+		expect(await s.runtime.reportNode("writer", { reportId: "waiting", body: "Waiting", canComplete: false }))
+			.toMatchObject({ received: [], missing: ["trace"] });
+		await s.invoke(manager, "run", complete, true);
+		await s.reopen();
+		expect(await report("add", [trace])).toMatchObject({ received: ["trace"], missing: [] });
+		expect((await current()).nodes.design.outputs).toEqual([draft, trace]);
+		await report("alias", [{ ...draft, path: trace.path }]);
+		expect(await s.invoke(manager, "run", complete, true)).toContain("file-binding-conflict");
+		expect((await current()).bindings).toEqual([]);
+		expect((await current()).nodes.design.decision).toBe("pending");
+		await report("corrected", [revision]);
+		expect(await report("partial", [draft])).toEqual(first);
+		await rm(trace.path);
+		expect(await s.invoke(manager, "run", complete, true)).toContain("file-unreadable");
+		expect((await current()).bindings).toEqual([]);
+		await writeFile(trace.path, "restored");
+		await s.invoke(manager, "run", complete);
+		await s.invoke(manager, "run", complete);
+		await expect(report("late", [draft])).rejects.toThrow("not active");
+		expect((await current()).bindings).toEqual([{ id: "document", path: revision.path }, { id: "audit", path: trace.path }]);
+		await rm(trace.path);
+		expect(await s.invoke(manager, "run", { action: "finish" }, true)).toContain("file-unreadable");
+		await writeFile(trace.path, "restored");
+		expect((await s.invoke(manager, "run", { action: "finish" })).outputs).toEqual([{ id: "published", path: revision.path }, { id: "log", path: trace.path }]);
+	} finally { await s.close(); }
+});
+
+test("finish refuses an unbound public output and never accepts replacement addresses", async () => {
+	const s = await scene({}, Date.now, {}, false);
+	try {
+		const definition = { ...briefMap, limit: 1, outputs: ["result"], outputBindings: { result: "source" }, nodes: {} };
+		const root = await s.runtime.openMap({ launchId: "unbound", map: "publish", definition, request: "" });
+		const manager = root.conversationId as sdk.ConversationId;
+		expect(await s.invoke(manager, "run", { action: "finish" }, true)).toContain("map-outputs-incomplete: result");
+		await writeFile(s.artifact, "published");
+		const outputs = [{ id: "result", path: s.artifact }];
+		expect(await s.invoke(manager, "run", { action: "finish", outputs }, true)).toContain("does not accept outputs");
+		await s.invoke(manager, "run", { action: "bind_input", id: "brief", path: s.artifact });
+		expect((await s.invoke(manager, "run", { action: "finish" })).outputs).toEqual(outputs);
+	} finally { await s.close(); }
+});
 
 test("native workflow keeps role tools isolated and cancels only the current collect", async () => {
 	const s = await scene();
@@ -1306,9 +1368,9 @@ test("native workflow keeps role tools isolated and cancels only the current col
 });
 
 test("end node dispatch completes on startup, produces no report, and does not occupy a slot", async () => {
-	const definitions: Maps = { "end.json": { limit: 1, outputs: [], nodes: {
-		prepare: { approval: "auto", outputs: [] },
-		finish: { approval: "auto", outputs: [], target: { bot: "end-bot" }, dependsOn: ["prepare"], end: true },
+	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
+		prepare: { ...empty, approval: "auto" },
+		finish: { ...empty, approval: "auto", target: { bot: "end-bot" }, dependsOn: ["prepare"], end: true },
 	} } };
 	const resolved: Parameters<NonNullable<NativeWorkflowOptions["resolveNode"]>>[0][] = [];
 	const launched: Parameters<NonNullable<NativeWorkflowOptions["startNode"]>>[0][] = [];
@@ -1346,7 +1408,7 @@ test("end node dispatch completes on startup, produces no report, and does not o
 		await expect(s.runtime.approveNode("end-agent", dispatch.attemptId, "auto")).rejects.toThrow();
 		await expect(s.runtime.reportNode("end-agent", { reportId: "end-report", body: "not a node", canComplete: true, outputs: [] })).rejects.toThrow();
 		await s.invoke(manager, "collect");
-		await s.send(manager, "run", { action: "finish", outputs: [] });
+		await s.send(manager, "run", { action: "finish" });
 		expect(await until(async () => (await s.runtime.snapshot()).calls[root.callId]?.status === "finished" ? true : undefined, "finished Map")).toBe(true);
 		expect(resolved[0]?.parent.nodeId).toBe("finish");
 		expect(launched).toHaveLength(1);
@@ -1355,8 +1417,8 @@ test("end node dispatch completes on startup, produces no report, and does not o
 }, 10000);
 
 test("unconfirmed end node startup leaves a pending dispatch, blocks finish, and is not retried", async () => {
-	const definitions: Maps = { "end.json": { limit: 1, outputs: [], nodes: {
-		finish: { approval: "auto", outputs: [], target: { bot: "end-bot" }, end: true },
+	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
+		finish: { ...empty, approval: "auto", target: { bot: "end-bot" }, end: true },
 	} } };
 	let launches = 0;
 	const s = await scene(definitions, Date.now, {
@@ -1372,7 +1434,7 @@ test("unconfirmed end node startup leaves a pending dispatch, blocks finish, and
 		expect(call.nodes.finish).toEqual(expect.objectContaining({ decision: "pending", execution: { kind: "end" } }));
 		expect((await s.invoke<{ occupied: number }>(manager, "run", { action: "status" })).occupied).toBe(0);
 		expect((await s.invoke<{ reports: unknown[] }>(manager, "collect")).reports).toEqual([]);
-		await s.invoke(manager, "run", { action: "finish", outputs: [] }, true);
+		await s.invoke(manager, "run", { action: "finish" }, true);
 		await s.invoke(manager, "run", { action: "dispatch", nodeId: "finish" }, true);
 		expect(launches).toBe(1);
 		expect(s.errors).toEqual([]);
@@ -1380,9 +1442,9 @@ test("unconfirmed end node startup leaves a pending dispatch, blocks finish, and
 }, 10000);
 
 test("auto_close closes the completed external dispatch once and leaves other nodes alone", async () => {
-	const definitions: Maps = { "close.json": { limit: 1, outputs: [], nodes: {
-		worker: { target: { bot: "worker-bot" }, approval: "auto", outputs: [], autoClose: true, request: "Do the work." },
-		kept: { target: { bot: "kept-bot" }, approval: "auto", outputs: [], request: "Stay open." },
+	const definitions: Maps = { "close.json": { ...emptyMap, limit: 1, nodes: {
+		worker: { target: { bot: "worker-bot" }, ...empty, approval: "auto", autoClose: true, request: "Do the work." },
+		kept: { target: { bot: "kept-bot" }, ...empty, approval: "auto", request: "Stay open." },
 	} } };
 	const closes: { parent: { callId: string; nodeId: string; attemptId: string }; agentId: string }[] = [];
 	const s = await scene(definitions, Date.now, {
@@ -1418,8 +1480,8 @@ test("auto_close closes the completed external dispatch once and leaves other no
 }, 10000);
 
 test("a failed auto_close is recorded without blocking completion or finish", async () => {
-	const definitions: Maps = { "fail.json": { limit: 1, outputs: [], nodes: {
-		worker: { target: { bot: "worker-bot" }, approval: "auto", outputs: [], autoClose: true, request: "Do the work." },
+	const definitions: Maps = { "fail.json": { ...emptyMap, limit: 1, nodes: {
+		worker: { target: { bot: "worker-bot" }, ...empty, approval: "auto", autoClose: true, request: "Do the work." },
 	} } };
 	let attempts = 0;
 	const s = await scene(definitions, Date.now, {
@@ -1437,7 +1499,7 @@ test("a failed auto_close is recorded without blocking completion or finish", as
 		const completed = await s.invoke<{ completed: boolean; autoClose?: { status: string; code?: string; message?: string } }>(manager, "run",
 			{ action: "complete", nodeId: "worker", reason: "Accepted." });
 		expect(completed).toMatchObject({ completed: true, autoClose: { status: "failed", code: "tab-close-failed", message: "Host refused the close" } });
-		expect(await s.invoke<{ status: string; outputs: unknown[] }>(manager, "run", { action: "finish", outputs: [] })).toEqual({ status: "finished", outputs: [] });
+		expect(await s.invoke<{ status: string; outputs: unknown[] }>(manager, "run", { action: "finish" })).toEqual({ status: "finished", outputs: [] });
 		await s.reopen();
 		await s.invoke(manager, "run", { action: "complete", nodeId: "worker", reason: "Accepted." });
 		expect(attempts).toBe(1);
@@ -1448,10 +1510,10 @@ test("a failed auto_close is recorded without blocking completion or finish", as
 
 test("auto_close on a child Map dispatch is recorded as skipped, not closed", async () => {
 	const definitions: Maps = {
-		"parent.json": { limit: 1, outputs: [], nodes: {
-			child: { map: "leaf.json", approval: "auto", outputs: [], autoClose: true },
+		"parent.json": { ...emptyMap, limit: 1, nodes: {
+			child: { map: "leaf.json", ...empty, approval: "auto", autoClose: true },
 		} },
-		"leaf.json": { limit: 1, outputs: [], nodes: {} },
+		"leaf.json": { ...emptyMap, limit: 1, nodes: {} },
 	};
 	let closes = 0;
 	const s = await scene(definitions, Date.now, { async closeNode() { closes++; } });
@@ -1459,7 +1521,7 @@ test("auto_close on a child Map dispatch is recorded as skipped, not closed", as
 		const root = await s.delegate("parent.json");
 		const manager = root.conversationId;
 		const child = await s.invoke<{ conversationId: sdk.ConversationId }>(manager, "run", { action: "dispatch", nodeId: "child" });
-		await s.invoke(child.conversationId, "run", { action: "finish", outputs: [] });
+		await s.invoke(child.conversationId, "run", { action: "finish" });
 		await s.invoke(child.conversationId, "approve");
 		await s.invoke(child.conversationId, "report", { body: "Child Map finished.", can_complete: true, outputs: [] });
 		await s.invoke(manager, "collect");
