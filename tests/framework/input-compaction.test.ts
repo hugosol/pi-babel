@@ -107,16 +107,16 @@ test("session-identity-fork-groups P40/P44/P47 OMP refuses failed input and send
 	try {
 		const deployment = join(root.path, "deployment");
 		mkdirSync(deployment, { recursive: true });
-		for (const tree of ["adapters", "framework", "node_modules/yaml", "extensions/agent-connection.ts", "extensions/connect-bot", "extensions/workflow-agent", "entrypoints"]) {
+		for (const tree of ["adapters", "framework", "node_modules/yaml", "extensions/agent-connection.ts", "extensions/connect-argo", "extensions/workflow-agent", "entrypoints"]) {
 			cpSync(join(REPO_ROOT, tree), join(deployment, tree), { recursive: true, dereference: true,
 				filter: path => path !== join(REPO_ROOT, "framework", ".runtime") });
 		}
 		const endpoint = `endpoint: "${backend.url.origin}"\nrequestTimeoutMs: 2000\n`;
-		writeFileSync(join(deployment, "extensions/connect-bot/config.yaml"), endpoint);
+		writeFileSync(join(deployment, "extensions/connect-argo/config.yaml"), endpoint);
 		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `${endpoint}collectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
 		session = await ControlledSession.start({ harness: await resolveInstalledOmp(), runRoot: root,
 			extensions: [join(REPO_ROOT, "tests/harness-dock/fixtures/extension-root/provider.ts"),
-				join(deployment, "entrypoints/omp-auto/node-agent.ts"), join(deployment, "entrypoints/omp-auto/connect-bot.ts")],
+				join(deployment, "entrypoints/omp-auto/node-agent.ts"), join(deployment, "entrypoints/omp-auto/connect-argo.ts")],
 			model: DOCK_MODEL_SELECTOR, env: { [DOCK_CAPTURE_BASE_URL_ENV]: capture.baseUrl }, promptTimeoutMs: 5000 });
 		await session.request({ type: "negotiate_protocol", protocolVersion: 2 });
 		const refused = await session.request({ type: "prompt", message: "OMP must not send this input" });
@@ -125,7 +125,7 @@ test("session-identity-fork-groups P40/P44/P47 OMP refuses failed input and send
 		expect(session.frames()).toContainEqual(expect.objectContaining({ method: "notify", message: expect.stringContaining("role context is not ready") }));
 		expect(capture.requests()).toHaveLength(0);
 		rolesReady = true;
-		await session.request({ type: "prompt", message: "/connect-bot" });
+		await session.request({ type: "prompt", message: "/connect-argo" });
 		expect(capture.requests()).toHaveLength(0);
 		expect((await session.prompt("new OMP input after retry")).agentInvoked).toBe(true);
 		expect(roleReads).toBe(2);

@@ -8,7 +8,7 @@ import { defineExtension } from "../../framework/interface";
 import { agentCredentials, openAgentConnection } from "../../extensions/agent-connection";
 import { NODE_AGENT } from "../../extensions/workflow-agent/node-agent/definition";
 import { NODE_IMPLEMENTATION } from "../../extensions/workflow-agent/node-agent/shared-logic/implementation";
-import { ompDouble } from "../connect-bot/support/omp-double";
+import { ompDouble } from "../connect-argo/support/omp-double";
 
 // Seam: shipped node implementation through the native OMP adapter, with only HTTP and
 // the host loader doubled. A register receipt exists before the backend publishes the node

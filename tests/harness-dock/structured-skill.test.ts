@@ -31,14 +31,14 @@ function nodePanel() {
 }
 
 function deployNode(base: string, host: string, endpoint: string) {
-	for (const tree of ["framework", "adapters", "entrypoints", "extensions/agent-connection.ts", "extensions/connect-bot", "extensions/workflow-agent", "tests/harness-dock/fixtures/active-input"]) {
+	for (const tree of ["framework", "adapters", "entrypoints", "extensions/agent-connection.ts", "extensions/connect-argo", "extensions/workflow-agent", "tests/harness-dock/fixtures/active-input"]) {
 		cpSync(join(REPO_ROOT, tree), join(base, tree), { recursive: true, filter: path => path !== join(REPO_ROOT, "framework/.runtime") });
 	}
 	cpSync(join(REPO_ROOT, "node_modules/yaml"), join(base, "node_modules/yaml"), { recursive: true, dereference: true });
 	const config = `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\n`;
-	writeFileSync(join(base, "extensions/connect-bot/config.yaml"), config);
+	writeFileSync(join(base, "extensions/connect-argo/config.yaml"), config);
 	writeFileSync(join(base, "extensions/workflow-agent/config.yaml"), config + "collectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n");
-	return ["node-agent", "connect-bot"].map(name => join(base, "entrypoints", host + "-auto", name + ".ts"));
+	return ["node-agent", "connect-argo"].map(name => join(base, "entrypoints", host + "-auto", name + ".ts"));
 }
 
 // S4 / P35: a receipt or a correct transcript chip cannot establish the model's role.

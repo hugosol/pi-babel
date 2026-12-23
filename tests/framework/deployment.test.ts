@@ -1,7 +1,7 @@
 /**
  * Deployment seam for the first release: what the real OMP loader discovers from this
  * repository's OMP entrypoint directory, whether the thin entrypoint's imports outside
- * that directory resolve, whether each extension binds there (connect-bot's binding
+ * that directory resolve, whether each extension binds there (connect-argo's binding
  * included, which reads the configuration file its declaration requires), and how an
  * extension's original and replacement implementations are kept out of one process
  * (C11/C12/N8, P29/P30/P31/P42; see framework/docs/harness-support.md, "Shared-source
@@ -28,11 +28,11 @@ import { inWorkingDirectory } from "./support/working-directory";
 /** The OMP discovery root this repository deploys (ADR-0002; decision 07). */
 const OMP_ENTRYPOINT_DIR = path.join(REPO_ROOT, "entrypoints", "omp");
 const CODEBASE_TOOLS_ENTRYPOINT = path.join(OMP_ENTRYPOINT_DIR, "codebase-tools.ts");
-const CONNECT_BOT_ENTRYPOINT = path.join(OMP_ENTRYPOINT_DIR, "connect-bot.ts");
+const CONNECT_ARGO_ENTRYPOINT = path.join(OMP_ENTRYPOINT_DIR, "connect-argo.ts");
 const MODEL_COST_ENTRYPOINT = path.join(OMP_ENTRYPOINT_DIR, "model-cost.ts");
 
 /** The extension labels the repository's own OMP root binds, one per deployed entrypoint. */
-const DEPLOYED_EXTENSION_LABELS = ["codeBaseTools", "connectBot", "modelCost"];
+const DEPLOYED_EXTENSION_LABELS = ["codeBaseTools", "connectArgo", "modelCost"];
 
 /** The credential-free provider fixture; it keeps a controlled turn off the network. */
 const PROVIDER_FIXTURE = path.join(REPO_ROOT, "tests", "harness-dock", "fixtures", "extension-root", "provider.ts");
@@ -41,11 +41,11 @@ const PROVIDER_FIXTURE = path.join(REPO_ROOT, "tests", "harness-dock", "fixtures
 const DEPLOYED_ROOT_SET = [PROVIDER_FIXTURE, OMP_ENTRYPOINT_DIR] as const;
 
 /**
- * The convention path of connect-bot's declared configuration file, relative to the extension
+ * The convention path of connect-argo's declared configuration file, relative to the extension
  * repository root: the framework's own spelling of it, and the path a run root's working
  * directory would carry it at if a binding still resolved the declaration against the process.
  */
-const CONNECT_BOT_CONFIG_FILE = "extensions/connect-bot/config.yaml";
+const CONNECT_ARGO_CONFIG_FILE = "extensions/connect-argo/config.yaml";
 
 interface DiscoveredExtension {
 	readonly resolvedPath: string;
@@ -82,7 +82,7 @@ function discoverConfiguredRoots(roots: readonly string[], cwd = REPO_ROOT): Pro
 }
 
 /**
- * Writes a configuration file at connect-bot's convention path under a run root's working
+ * Writes a configuration file at connect-argo's convention path under a run root's working
  * directory — the one place its binding must not read.
  *
  * The file declares an endpoint of the wrong type, so a binding that resolved the declaration
@@ -90,8 +90,8 @@ function discoverConfiguredRoots(roots: readonly string[], cwd = REPO_ROOT): Pro
  * registering: it is the control that tells "the extension bound" apart from "the extension bound
  * from whatever this directory happens to carry".
  */
-function writeDecoyConnectBotConfig(runRoot: RunRoot): string {
-	const file = path.join(runRoot.workDir, CONNECT_BOT_CONFIG_FILE);
+function writeDecoyConnectArgoConfig(runRoot: RunRoot): string {
+	const file = path.join(runRoot.workDir, CONNECT_ARGO_CONFIG_FILE);
 	mkdirSync(path.dirname(file), { recursive: true });
 	writeFileSync(file, "endpoint: 8787\n");
 	return file;
@@ -122,12 +122,12 @@ describe("OMP entrypoint discovery (C12)", () => {
 		expect(discovered.length).toBe(3);
 		expect(discovered.map(file => path.relative(REPO_ROOT, file).replace(/\\/g, "/")).sort()).toEqual([
 			"entrypoints/omp/codebase-tools.ts",
-			"entrypoints/omp/connect-bot.ts",
+			"entrypoints/omp/connect-argo.ts",
 			"entrypoints/omp/model-cost.ts",
 		]);
 		expect(discovered.map(file => helpers.getExtensionNameFromPath(file)).sort()).toEqual([
 			"codebase-tools",
-			"connect-bot",
+			"connect-argo",
 			"model-cost",
 		]);
 	});
@@ -166,7 +166,7 @@ describe("OMP entrypoint discovery (C12)", () => {
 		const labelOf = (entrypoint: string) =>
 			result.extensions.find(extension => path.resolve(extension.resolvedPath) === path.resolve(entrypoint))?.label;
 		expect(labelOf(CODEBASE_TOOLS_ENTRYPOINT)).toBe("codeBaseTools");
-		expect(labelOf(CONNECT_BOT_ENTRYPOINT)).toBe("connectBot");
+		expect(labelOf(CONNECT_ARGO_ENTRYPOINT)).toBe("connectArgo");
 		expect(labelOf(MODEL_COST_ENTRYPOINT)).toBe("modelCost");
 	});
 
@@ -192,24 +192,24 @@ describe("OMP entrypoint discovery (C12)", () => {
 });
 
 /**
- * The connect-bot entrypoint's own load (P42): what the configured root yields for it, that
+ * The connect-argo entrypoint's own load (P42): what the configured root yields for it, that
  * its out-of-directory shared source resolves, and that the configuration file its binding
  * requires is the one under the extension repository root the assembly derives — including
  * from a working directory outside this repository.
  */
-describe("connect-bot entrypoint discovery and binding (P42)", () => {
-	test("the configured root yields the connect-bot entrypoint exactly once, under the extension's own name", async () => {
+describe("connect-argo entrypoint discovery and binding (P42)", () => {
+	test("the configured root yields the connect-argo entrypoint exactly once, under the extension's own name", async () => {
 		const discovered = await discoverConfiguredRoots([OMP_ENTRYPOINT_DIR]);
 
-		const connectBotPaths = discovered.filter(file => helpers.getExtensionNameFromPath(file) === "connect-bot");
-		expect(connectBotPaths.map(file => path.resolve(file))).toEqual([path.resolve(CONNECT_BOT_ENTRYPOINT)]);
+		const connectArgoPaths = discovered.filter(file => helpers.getExtensionNameFromPath(file) === "connect-argo");
+		expect(connectArgoPaths.map(file => path.resolve(file))).toEqual([path.resolve(CONNECT_ARGO_ENTRYPOINT)]);
 	});
 
 	test("the entrypoint's shared source resolves and its binding reads the declared configuration file", async () => {
-		// connect-bot declares a configuration, and the framework resolves it against the
+		// connect-argo declares a configuration, and the framework resolves it against the
 		// repository root the assembly derives from its own module location — not against the
 		// directory the process happens to be running in.
-		const result = await loader.loadExtensions([CONNECT_BOT_ENTRYPOINT], REPO_ROOT);
+		const result = await loader.loadExtensions([CONNECT_ARGO_ENTRYPOINT], REPO_ROOT);
 
 		// An unresolvable import anywhere in the entrypoint's graph surfaces here: its imports
 		// leave the discovery directory for the extension's own modules and for the framework
@@ -217,26 +217,26 @@ describe("connect-bot entrypoint discovery and binding (P42)", () => {
 		expect(result.errors).toEqual([]);
 		expect(result.extensions.length).toBe(1);
 		// The label is set only past the framework's configuration step, so a labeled binding is
-		// the evidence that `extensions/connect-bot/config.yaml` was found, parsed and validated
+		// the evidence that `extensions/connect-argo/config.yaml` was found, parsed and validated
 		// in this same load.
-		const connectBot = result.extensions.find(
-			extension => path.resolve(extension.resolvedPath) === path.resolve(CONNECT_BOT_ENTRYPOINT),
+		const connectArgo = result.extensions.find(
+			extension => path.resolve(extension.resolvedPath) === path.resolve(CONNECT_ARGO_ENTRYPOINT),
 		);
-		expect(connectBot?.label).toBe("connectBot");
+		expect(connectArgo?.label).toBe("connectArgo");
 	});
 
 	test("a working directory outside the repository still binds the extension, and its own file is ignored", async () => {
-		const runRoot = createRunRoot("connect-bot-external-cwd");
+		const runRoot = createRunRoot("connect-argo-external-cwd");
 		try {
 			// The one directory a binding must not read: a directory that is not the extension
 			// repository, carrying a file at the convention path whose endpoint is of the wrong
 			// type. A binding that resolved the declaration against it would be refused with a
 			// configuration error rather than contributing to the load set.
-			const decoy = writeDecoyConnectBotConfig(runRoot);
+			const decoy = writeDecoyConnectArgoConfig(runRoot);
 
 			const { stderr, value: result } = await withCapturedStderrAsync(() =>
 				inWorkingDirectory(runRoot.workDir, () =>
-					loader.loadExtensions([CONNECT_BOT_ENTRYPOINT], runRoot.workDir),
+					loader.loadExtensions([CONNECT_ARGO_ENTRYPOINT], runRoot.workDir),
 				),
 			);
 
@@ -246,7 +246,7 @@ describe("connect-bot entrypoint discovery and binding (P42)", () => {
 			// Binding is the evidence: this load ran in a directory that carries no valid file at
 			// the convention path, and the extension is in the load set with its label — which
 			// only the framework's configuration step sets.
-			expect(result.extensions[0]?.label).toBe("connectBot");
+			expect(result.extensions[0]?.label).toBe("connectArgo");
 			expect(stderr.split("\n").filter(line => line.includes("configuration error"))).toEqual([]);
 		} finally {
 			runRoot.dispose();
@@ -266,15 +266,15 @@ describe("load-source mutual exclusion (N8)", () => {
 	}
 
 	/**
-	 * The same stand-in for connect-bot: the extension's name, in a directory the loader can
+	 * The same stand-in for connect-argo: the extension's name, in a directory the loader can
 	 * discover, exporting a factory the loader can bind and a label of its own — so which
 	 * implementation a load set contains is readable from the labels it bound.
 	 */
-	function materializeLegacyConnectBot(runRoot: RunRoot): string {
-		const legacyRoot = path.join(runRoot.workDir, "legacy-extensions", "connect-bot");
+	function materializeLegacyConnectArgo(runRoot: RunRoot): string {
+		const legacyRoot = path.join(runRoot.workDir, "legacy-extensions", "connect-argo");
 		mkdirSync(legacyRoot, { recursive: true });
 		// A factory the loader can bind, labeling itself so a load set's contents are readable.
-		const source = `export default function legacyConnectBot(pi: { setLabel(label: string): void }): void {\n\tpi.setLabel("legacyConnectBot");\n}\n`;
+		const source = `export default function legacyConnectArgo(pi: { setLabel(label: string): void }): void {\n\tpi.setLabel("legacyConnectArgo");\n}\n`;
 		writeFileSync(path.join(legacyRoot, "index.ts"), source);
 		return legacyRoot;
 	}
@@ -289,7 +289,7 @@ describe("load-source mutual exclusion (N8)", () => {
 			const discovered = await discoverConfiguredRoots([OMP_ENTRYPOINT_DIR]);
 			expect(discovered.map(file => helpers.getExtensionNameFromPath(file)).sort()).toEqual([
 				"codebase-tools",
-				"connect-bot",
+				"connect-argo",
 				"model-cost",
 			]);
 			expect(discovered.map(file => path.resolve(file))).toContain(path.resolve(CODEBASE_TOOLS_ENTRYPOINT));
@@ -311,26 +311,26 @@ describe("load-source mutual exclusion (N8)", () => {
 			expect(discovered.map(file => helpers.getExtensionNameFromPath(file)).sort()).toEqual([
 				"codebase-tools",
 				"codebase-tools",
-				"connect-bot",
+				"connect-argo",
 				"model-cost",
 			]);
 			expect(discovered.map(file => path.resolve(file))).toContain(path.resolve(CODEBASE_TOOLS_ENTRYPOINT));
-			expect(discovered.map(file => path.resolve(file))).toContain(path.resolve(CONNECT_BOT_ENTRYPOINT));
+			expect(discovered.map(file => path.resolve(file))).toContain(path.resolve(CONNECT_ARGO_ENTRYPOINT));
 		} finally {
 			runRoot.dispose();
 		}
 	});
 
-	test("the explicit-only root reaches only this repository's connect-bot implementation", async () => {
-		const runRoot = createRunRoot("n8-connect-bot-explicit-only");
+	test("the explicit-only root reaches only this repository's connect-argo implementation", async () => {
+		const runRoot = createRunRoot("n8-connect-argo-explicit-only");
 		try {
-			const legacyRoot = materializeLegacyConnectBot(runRoot);
+			const legacyRoot = materializeLegacyConnectArgo(runRoot);
 			// The old implementation really exists on disk, just outside the configured root.
 			expect(existsSync(path.join(legacyRoot, "index.ts"))).toBe(true);
 
 			const discovered = await discoverConfiguredRoots([OMP_ENTRYPOINT_DIR]);
 			expect(discovered.some(file => path.resolve(file).startsWith(path.resolve(legacyRoot)))).toBe(false);
-			const named = discovered.filter(file => helpers.getExtensionNameFromPath(file) === "connect-bot");
+			const named = discovered.filter(file => helpers.getExtensionNameFromPath(file) === "connect-argo");
 			expect(named).toHaveLength(1);
 
 			// Binding the discovered set binds the repository's implementation and nothing else:
@@ -343,18 +343,18 @@ describe("load-source mutual exclusion (N8)", () => {
 		}
 	});
 
-	test("with both sources in the discovery range both connect-bot implementations are bound", async () => {
-		const runRoot = createRunRoot("n8-connect-bot-both-sources");
+	test("with both sources in the discovery range both connect-argo implementations are bound", async () => {
+		const runRoot = createRunRoot("n8-connect-argo-both-sources");
 		try {
-			const legacyRoot = materializeLegacyConnectBot(runRoot);
+			const legacyRoot = materializeLegacyConnectArgo(runRoot);
 			const discovered = await discoverConfiguredRoots([OMP_ENTRYPOINT_DIR, legacyRoot]);
 
 			// Two paths, one extension name: discovery does not deduplicate by name, so both
 			// implementations are visible to the load.
-			const connectBotPaths = discovered.filter(file => helpers.getExtensionNameFromPath(file) === "connect-bot");
-			expect(connectBotPaths).toHaveLength(2);
-			const resolved = connectBotPaths.map(file => path.resolve(file));
-			expect(resolved).toContain(path.resolve(CONNECT_BOT_ENTRYPOINT));
+			const connectArgoPaths = discovered.filter(file => helpers.getExtensionNameFromPath(file) === "connect-argo");
+			expect(connectArgoPaths).toHaveLength(2);
+			const resolved = connectArgoPaths.map(file => path.resolve(file));
+			expect(resolved).toContain(path.resolve(CONNECT_ARGO_ENTRYPOINT));
 			expect(resolved).toContain(path.resolve(legacyRoot, "index.ts"));
 
 			// Both are bound into one load set — two same-named factories, neither dropped —
@@ -364,8 +364,8 @@ describe("load-source mutual exclusion (N8)", () => {
 			expect(result.errors).toEqual([]);
 			expect(result.extensions.map(extension => extension.label).sort()).toEqual([
 				"codeBaseTools",
-				"connectBot",
-				"legacyConnectBot",
+				"connectArgo",
+				"legacyConnectArgo",
 				"modelCost",
 			]);
 		} finally {
@@ -420,25 +420,25 @@ describe("explicit-only isolated run (P31)", () => {
 });
 
 /**
- * connect-bot's binding on the real harness (P42).
+ * connect-argo's binding on the real harness (P42).
  *
  * The loader tests above observe a binding in this process; these runs observe it in the
  * deployment's own shape: the real CLI of the isolated install, the repository's OMP root as
- * the only configured discovery root, and a temporary agent state directory. What connect-bot
+ * the only configured discovery root, and a temporary agent state directory. What connect-argo
  * needs beyond its own source is its declared configuration file, and the process of this run
  * runs in the run root rather than in the extension repository: the framework resolves the
  * declaration against the repository root the assembly derives from its own module location, so
  * these runs — which is what a real session does — bind the extension with no configuration file
  * in their working directory at all.
  */
-describe("connect-bot on the real harness (P42)", () => {
+describe("connect-argo on the real harness (P42)", () => {
 	test("the run's working directory carries no configuration file, and the extension's command runs", async () => {
-		const runRoot = createRunRoot("connect-bot-bound");
+		const runRoot = createRunRoot("connect-argo-bound");
 		const capture = startCaptureServer({ dir: runRoot.captureDir });
 		try {
 			// The process is started with `--cwd <run root>`: a working directory outside the
-			// extension repository, which carries no `extensions/connect-bot/` at all.
-			expect(existsSync(path.join(runRoot.workDir, CONNECT_BOT_CONFIG_FILE))).toBe(false);
+			// extension repository, which carries no `extensions/connect-argo/` at all.
+			expect(existsSync(path.join(runRoot.workDir, CONNECT_ARGO_CONFIG_FILE))).toBe(false);
 
 			const session = await ControlledSession.start({
 				harness,
@@ -452,7 +452,7 @@ describe("connect-bot on the real harness (P42)", () => {
 				// configuration step — so an argument the panel protocol does not
 				// know is answered with the extension's own usage error, in this session that
 				// started nowhere near the file that declares the extension's configuration.
-				const usage = await session.prompt("/connect-bot unknown-argument");
+				const usage = await session.prompt("/connect-argo unknown-argument");
 				expect(usage.agentInvoked).toBe(false);
 				expect(usage.status).toBe("completed");
 				const notified = session
@@ -469,7 +469,7 @@ describe("connect-bot on the real harness (P42)", () => {
 				expect(exit.timedOut).toBe(false);
 				expect(exit.exitCode).toBe(0);
 				// Nothing refused the extension, so nothing about it reached the non-model channel.
-				expect(diagnosticsFor("connect-bot", session)).toEqual([]);
+				expect(diagnosticsFor("connect-argo", session)).toEqual([]);
 			} finally {
 				await session.stop({ timeoutMs: 5_000 }).catch(() => undefined);
 			}
@@ -480,13 +480,13 @@ describe("connect-bot on the real harness (P42)", () => {
 	}, 180_000);
 
 	test("a configuration file in the run's working directory is ignored: the binding reads the extension's own", async () => {
-		const runRoot = createRunRoot("connect-bot-decoy");
+		const runRoot = createRunRoot("connect-argo-decoy");
 		const capture = startCaptureServer({ dir: runRoot.captureDir });
 		try {
 			// The control for the run above: a file does exist at this working directory's
 			// convention path, and it declares an endpoint of the wrong type. A binding that read
 			// the process's own directory would be refused here with a configuration error.
-			const decoy = writeDecoyConnectBotConfig(runRoot);
+			const decoy = writeDecoyConnectArgoConfig(runRoot);
 			expect(readFileSync(decoy, "utf8")).toBe("endpoint: 8787\n");
 
 			const session = await ControlledSession.start({
@@ -500,13 +500,13 @@ describe("connect-bot on the real harness (P42)", () => {
 				// The command is registered all the same: what the binding read is the file under
 				// the extension's own repository root, and this directory's file reached neither
 				// the framework nor the extension.
-				const probe = await session.prompt("/connect-bot unknown-argument");
+				const probe = await session.prompt("/connect-argo unknown-argument");
 				expect(probe.agentInvoked).toBe(false);
 				expect(probe.status).toBe("completed");
 
 				const exit = await session.stop();
 				expect(exit.exitCode).toBe(0);
-				const reports = diagnosticsFor("connect-bot", session);
+				const reports = diagnosticsFor("connect-argo", session);
 				expect(reports).toEqual([]);
 			} finally {
 				await session.stop({ timeoutMs: 5_000 }).catch(() => undefined);

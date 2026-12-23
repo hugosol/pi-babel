@@ -494,7 +494,7 @@ describe("a relative declaration resolves against the assembly's configuration b
 	});
 
 	test("an absolute config.path is used as declared, whatever directory is supplied", () => {
-		const declared = path.resolve(path.sep, "etc", "connect-bot", "config.yaml");
+		const declared = path.resolve(path.sep, "etc", "connect-argo", "config.yaml");
 		const definition = declaringConfig("based-absolute", { path: declared, fields: { endpoint: "non-empty-string" } });
 		const read = recordingRead("endpoint: http://pi-argonauts.local:8787\n");
 

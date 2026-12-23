@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ControlledSession, createRunRoot, readSessionLog, resolveInstalledOmp, startCaptureServer } from ".";
-import { deliver, sealInput } from "../connect-bot/support/input-peer";
+import { deliver, sealInput } from "../connect-argo/support/input-peer";
 import { REPO_ROOT } from "./baseline";
 import { DOCK_MODEL_SELECTOR } from "./fixtures/extension-root/provider";
 import { PiSession, piVersion, resolvePiCli } from "./pi-session";
@@ -16,12 +16,12 @@ async function until(label: string, check: () => boolean) {
 }
 
 function deploy(base: string, host: string, endpoint: string) {
-	for (const tree of ["framework", "adapters", "entrypoints", "extensions/agent-connection.ts", "extensions/connect-bot"]) {
+	for (const tree of ["framework", "adapters", "entrypoints", "extensions/agent-connection.ts", "extensions/connect-argo"]) {
 		cpSync(join(REPO_ROOT, tree), join(base, tree), { recursive: true, filter: path => path !== join(REPO_ROOT, "framework/.runtime") });
 	}
 	cpSync(join(REPO_ROOT, "node_modules/yaml"), join(base, "node_modules/yaml"), { recursive: true, dereference: true });
-	writeFileSync(join(base, "extensions/connect-bot/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\n`);
-	return join(base, "entrypoints", host + "-auto", "connect-bot.ts");
+	writeFileSync(join(base, "extensions/connect-argo/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\n`);
+	return join(base, "entrypoints", host + "-auto", "connect-argo.ts");
 }
 
 // S3/S4/S6: start the production extension, not a probe which calls submit on its behalf.
@@ -126,8 +126,8 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 		expect(last.messages.filter(m => JSON.stringify(m.content).includes("/skill:not-installed AH04-MISSING")).map(m => m.role)).toEqual(["user"]);
 		expect(capture.requests().some(r => r.raw.includes(token))).toBe(false);
 		expect(JSON.stringify(readSessionLog(root.sessionDir).entries).includes(token)).toBe(false);
-		if (session instanceof PiSession) await session.request({ type: "prompt", message: "/connect-bot off" });
-		else await session.prompt("/connect-bot off");
+		if (session instanceof PiSession) await session.request({ type: "prompt", message: "/connect-argo off" });
+		else await session.prompt("/connect-argo off");
 		await until("authenticated release", () => released);
 		const stale = await sealInput(token, { ...target, input: "STALE" });
 		await expect(stale.post(data.inputPort)).rejects.toThrow();

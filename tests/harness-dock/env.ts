@@ -23,7 +23,7 @@ const OFFSET_EXACT: Record<string, true> = {
 const PI_ARGONAUTS_LAUNCH_OFFSETS: Record<string, true> = {
 	PI_ARGONAUTS_LAUNCH_ID: true,
 	PI_ARGONAUTS_LAUNCH_TARGET_ID: true,
-	PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: true,
+	PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT: true,
 };
 
 export function isPiArgonautsLaunchOffset(name: string): boolean {

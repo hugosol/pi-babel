@@ -29,18 +29,18 @@ const MARKER_AREA_KEY = "semantic-extensions";
 
 /**
  * The two lines the area carries, as each extension's own definition declares them. The area orders
- * them by extension id, and "codebase-tools" sorts before "connect-bot".
+ * them by extension id, and "codebase-tools" sorts before "connect-argo".
  */
 const CODEBASE_TOOLS_LINE = "◈ codeBaseTools";
-const CONNECT_BOT_LINE = "🤖 connectBot";
+const CONNECT_ARGO_LINE = "⚓ connectArgo";
 
 /** The two commands whose own State the area projects, and model-cost's own command beside them. */
 const CODEBASE_TOOLS_COMMAND = "codebase-tools";
-const CONNECT_BOT_COMMAND = "connect-bot";
+const CONNECT_ARGO_COMMAND = "connect-argo";
 const BUDGET_COMMAND = "budget";
 
 /**
- * What connect-bot's own words say about an arm the panel refused, and about one it accepted: the
+ * What connect-argo's own words say about an arm the panel refused, and about one it accepted: the
  * receipt names the sessions the panel reports online, which the run's own panel answers with one.
  */
 const ARM_REFUSED_MESSAGE = "无法连接 Pi-Argonauts，未启用；HTTP 503，后端拒绝登记，请检查后端日志";
@@ -74,7 +74,7 @@ const DEPLOYMENT_ROOT = path.join(REPO_ROOT, ".cache", `consumer-regression-${pr
 const DEPLOYED_TREES = [
 	"adapters",
 	"framework",
-	path.join("extensions", "connect-bot"),
+	path.join("extensions", "connect-argo"),
 	path.join("extensions", "agent-connection.ts"),
 	path.join("extensions", "codebase-tools"),
 	path.join("extensions", "model-cost"),
@@ -84,11 +84,11 @@ const DEPLOYED_TREES = [
 
 /**
  * Materialise one run's own deployment: this repository's real shared source and the three
- * consumers, copied verbatim, with the run's own connect-bot `config.yaml` in place of the shipped
+ * consumers, copied verbatim, with the run's own connect-argo `config.yaml` in place of the shipped
  * one.
  *
  * Copying is not editing: the modules the loader binds are the modules this repository ships, and
- * connect-bot derives the repository its configuration lives in from its own module location, so a
+ * connect-argo derives the repository its configuration lives in from its own module location, so a
  * run-local `config.yaml` is the only way to name an endpoint of the run's own without touching the
  * file the machine's deployment reads.
  */
@@ -104,13 +104,13 @@ function materializeDeployment(label: string, endpoint: string): string {
 		});
 	}
 	writeFileSync(
-		path.join(root, "extensions", "connect-bot", "config.yaml"),
+		path.join(root, "extensions", "connect-argo", "config.yaml"),
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\n`,
 	);
 	return root;
 }
 
-/** One push the run's panel endpoint received, as connect-bot's own wire envelope states it. */
+/** One push the run's panel endpoint received, as connect-argo's own wire envelope states it. */
 interface PanelEvent {
 	readonly sessionId: string;
 	readonly kind: string;
@@ -120,7 +120,7 @@ interface PanelEvent {
 
 /**
  * The scripted panel endpoint: it records every push it receives and answers the register receipt
- * connect-bot's own wire contract states, until a case asks it to refuse instead.
+ * connect-argo's own wire contract states, until a case asks it to refuse instead.
  *
  * A refusal is an HTTP status the extension's own client reads as "the panel did not answer as a
  * register" (any non-2xx, or a 2xx whose body is not that receipt). What a case observes either way
@@ -361,7 +361,7 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			// The panel refuses the other consumer's arm: the operator is told in that extension's own
 			// words and nothing is armed. The other consumer keeps its state while ordinary local input remains available.
 			run.panel.refuse();
-			const refused = await session.prompt(`/${CONNECT_BOT_COMMAND}`);
+			const refused = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(refused.status).toBe("completed");
 			expect(await noticeReaches(session, ARM_REFUSED_MESSAGE)).toBe(true);
 			expect(await waitFor(() => run.panel.kinds("register").length === 1)).toBe(true);
@@ -377,15 +377,15 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			// The panel answers as a register: the second consumer's line joins the first one's, in
 			// extension-id order, beside the line the first consumer still holds.
 			run.panel.accept();
-			const armed = await session.prompt(`/${CONNECT_BOT_COMMAND}`);
+			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.status).toBe("completed");
 			expect(await noticeReaches(session, ARM_ACCEPTED_MESSAGE)).toBe(true);
 			expect(await waitFor(() => run.panel.kinds("register").length === 2)).toBe(true);
-			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE])).toBe(true);
+			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
 
 			// The other direction of the same isolation: the second consumer's own `off` removes its
 			// own line and leaves the first consumer's activation, and its line, untouched.
-			const disarmed = await session.prompt(`/${CONNECT_BOT_COMMAND} off`);
+			const disarmed = await session.prompt(`/${CONNECT_ARGO_COMMAND} off`);
 			expect(disarmed.status).toBe("completed");
 			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE])).toBe(true);
 			expect(await waitFor(() => run.panel.kinds("unregister").length === 1)).toBe(true);
@@ -410,12 +410,12 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			session = await openSession(run);
 
 			// Both activations the cancelled exchange must leave alone: codebase-tools' own State, and
-			// connect-bot's armed connection.
+			// connect-argo's armed connection.
 			const enabled = await session.prompt(`/${CODEBASE_TOOLS_COMMAND}`);
 			expect(enabled.status).toBe("completed");
-			const armed = await session.prompt(`/${CONNECT_BOT_COMMAND}`);
+			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.status).toBe("completed");
-			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE])).toBe(true);
+			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
 
 			// An ordinary exchange first: the armed consumer reports its own progress over the shared
 			// round axis, which is the trace the cancelled one below is compared against.
@@ -443,14 +443,14 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			// `awaiting-input` report leaves for the panel on the framework's `round_end` — and the
 			// toggled one still holds its own activation, and its line.
 			expect(await waitFor(() => lastStateReport(run.panel)?.value === "awaiting-input")).toBe(true);
-			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE]);
+			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE]);
 
 			// The session does not stay held by the cancelled exchange: the next turn is served, and
 			// each consumer's own effects continue — the armed one moves again, the toggled one keeps
 			// the activation that survived the cancellation.
 			const after = await session.prompt("a turn served after the cancellation");
 			expect(after.status).toBe("completed");
-			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE])).toBe(true);
+			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
 			expect(await waitFor(() => lastStateReport(run.panel)?.value === "awaiting-input")).toBe(true);
 			expect(run.panel.reportedStates().filter(state => state === "working").length).toBeGreaterThan(
 				workingBefore,
@@ -474,9 +474,9 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			// The same two activations, and the trace the refused exchange is measured against.
 			const enabled = await session.prompt(`/${CODEBASE_TOOLS_COMMAND}`);
 			expect(enabled.status).toBe("completed");
-			const armed = await session.prompt(`/${CONNECT_BOT_COMMAND}`);
+			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.status).toBe("completed");
-			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE])).toBe(true);
+			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
 			expect(await waitFor(() => run.panel.kinds("state").length > 0)).toBe(true);
 			const statesBefore = run.panel.kinds("state").length;
 
@@ -502,10 +502,10 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 
 			// The toggled consumer's own activation, and both lines, survived the failure, and the
 			// failure is the exchange's rather than the session's: the next turn is served.
-			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE]);
+			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE]);
 			const after = await session.prompt("a turn served after the failure");
 			expect(after.status).toBe("completed");
-			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_BOT_LINE])).toBe(true);
+			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
 
 			const exit = await session.stop();
 			expect(exit.exitCode).toBe(0);

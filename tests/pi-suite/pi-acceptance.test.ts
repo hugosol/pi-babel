@@ -251,7 +251,7 @@ test("OMP runner isolates the parent Pi-Argonauts launch but preserves the paire
 	const inherited = {
 		PI_ARGONAUTS_LAUNCH_ID: "parent-launch",
 		PI_ARGONAUTS_LAUNCH_TARGET_ID: "parent-target",
-		PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: "parent-entrypoint.ts",
+		PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT: "parent-entrypoint.ts",
 		PI_ARGONAUTS_REPO: root,
 	};
 	await writeFile(path.join(root, "launch.test.ts"), `
@@ -259,7 +259,7 @@ test("OMP runner isolates the parent Pi-Argonauts launch but preserves the paire
 		test("independent test process", () => {
 			expect(process.env.PI_ARGONAUTS_LAUNCH_ID).toBeUndefined();
 			expect(process.env.PI_ARGONAUTS_LAUNCH_TARGET_ID).toBeUndefined();
-			expect(process.env.PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT).toBeUndefined();
+			expect(process.env.PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT).toBeUndefined();
 			expect(process.env.PI_ARGONAUTS_REPO).toBe(${JSON.stringify(root)});
 		});
 	`);

@@ -30,7 +30,7 @@ if (endpoint.hostname !== "127.0.0.1" || Number(endpoint.port) < 49152 || Number
 const root = { ...createRunRoot("ticket12-identity"), workDir: header.cwd };
 const env: Record<string, string | undefined> = Object.fromEntries(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"].map(name => [name, root.path]));
 env.OMP_CODING_AGENT_DIR = root.agentDir;
-for (const key of ["PI_ARGONAUTS_LAUNCH_ID", "PI_ARGONAUTS_LAUNCH_TARGET_ID", "PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT"]) env[key] = undefined;
+for (const key of ["PI_ARGONAUTS_LAUNCH_ID", "PI_ARGONAUTS_LAUNCH_TARGET_ID", "PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT"]) env[key] = undefined;
 const providerName = config.model.slice(0, config.model.indexOf("/"));
 for (const name of ["models.json", "models.yml"]) {
   const source = join(config.agent, name);
@@ -50,7 +50,7 @@ let session: ControlledSession | PiSession | undefined;
 const evidence: Record<string, unknown> = { passed: false, scope: "Controlled provider supplies only malformed arguments; actual installed native adapter/tool and backend remain real. Not model judgment or recovery acceptance.",
   sessionId: config.sessionId, header, cleanupErrors: [] };
 try {
-  const entries = [join(config.deployment, `entrypoints/${config.host}/connect-bot.ts`), join(config.deployment, `entrypoints/${config.host}-auto/node-agent.ts`)];
+  const entries = [join(config.deployment, `entrypoints/${config.host}/connect-argo.ts`), join(config.deployment, `entrypoints/${config.host}-auto/node-agent.ts`)];
   session = config.host === "omp"
     ? await ControlledSession.start({ harness: await resolveInstalledOmp(), runRoot: root, extensions: entries, model: config.model, env })
     : await PiSession.start({ cli: resolvePiCli(), runRoot: root, entrypoint: entries, selector: config.model, env });

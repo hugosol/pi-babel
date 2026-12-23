@@ -6,7 +6,7 @@ import { buildSessionEnv, createRunRoot, listSessionFiles, readSessionLog, resol
 import { piVersion, resolvePiCli, startPiRun, type PiCli } from "./pi-session";
 import type { InstalledOmp } from "./installed-omp";
 import { startSessionDaemon } from "./session";
-import { deliver } from "../connect-bot/support/input-peer";
+import { deliver } from "../connect-argo/support/input-peer";
 import { awaitFixtureRelease } from "./fixture-release";
 
 const PROBE = path.join(import.meta.dir, "fixtures/session-ready/entrypoint.ts");
@@ -14,18 +14,18 @@ const TRACE = "ready-trace.jsonl";
 const RELEASE = "release-hook";
 const WINDOW = 18_000;
 
-function deployConnectBot(root: RunRoot, entry: "omp" | "pi-auto", endpoint: string): string {
+function deployConnectArgo(root: RunRoot, entry: "omp" | "pi-auto", endpoint: string): string {
 	const repo = path.resolve(import.meta.dir, "../..");
 	const deployment = path.join(root.path, "toolkit");
 	mkdirSync(deployment);
-	for (const source of ["package.json", "adapters", "framework", "extensions/connect-bot", "extensions/agent-connection.ts", `entrypoints/${entry}`, ...(entry === "pi-auto" ? ["entrypoints/pi"] : []), "entrypoints/startup", "node_modules/yaml"]) {
+	for (const source of ["package.json", "adapters", "framework", "extensions/connect-argo", "extensions/agent-connection.ts", `entrypoints/${entry}`, ...(entry === "pi-auto" ? ["entrypoints/pi"] : []), "entrypoints/startup", "node_modules/yaml"]) {
 		cpSync(path.join(repo, source), path.join(deployment, source), {
 			recursive: true, dereference: true,
 			filter: file => path.basename(file) !== ".runtime",
 		});
 	}
-	writeFileSync(path.join(deployment, "extensions/connect-bot/config.yaml"), `endpoint: "${endpoint}"\nrequestTimeoutMs: 10000\n`);
-	return path.join(deployment, `entrypoints/${entry}/connect-bot.ts`);
+	writeFileSync(path.join(deployment, "extensions/connect-argo/config.yaml"), `endpoint: "${endpoint}"\nrequestTimeoutMs: 10000\n`);
+	return path.join(deployment, `entrypoints/${entry}/connect-argo.ts`);
 }
 
 type PanelMessage = { kind: string; sessionId: string; data?: unknown };
@@ -147,7 +147,7 @@ test("AH31 installed OMP keeps a selected cwd despite a live different header", 
 	} });
 	try {
 		const omp = await resolveInstalledOmp();
-		const connectBot = deployConnectBot(root, "omp", panel.url.origin);
+		const connectArgo = deployConnectArgo(root, "omp", panel.url.origin);
 		writeAgentSettings(root.agentDir, { "startup.setupWizard": false, "startup.checkUpdate": false, "composer.predictions": false });
 		const cwd = path.join(root.path, "old project");
 		mkdirSync(cwd);
@@ -156,8 +156,8 @@ test("AH31 installed OMP keeps a selected cwd despite a live different header", 
 		writeFileSync(file, JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd }) + "\n");
 		writeFileSync(path.join(root.captureDir, RELEASE), "release");
 		const run = await startTerminal(root, omp, [
-			"-e", connectBot, "--offline", "--no-lsp", "--no-title", `--cwd=${root.workDir}`, "--resume", file,
-		], { PI_ARGONAUTS_LAUNCH_ID: "omp-cwd", PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot });
+			"-e", connectArgo, "--offline", "--no-lsp", "--no-title", `--cwd=${root.workDir}`, "--resume", file,
+		], { PI_ARGONAUTS_LAUNCH_ID: "omp-cwd", PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT: connectArgo });
 		let confirmExit: (() => void) | undefined;
 		try {
 			const native = await run.until("resumed native session", () => run.observations().find(e => e.kind === "native-start-held"));
@@ -194,13 +194,13 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 	} });
 	try {
 		const omp = await resolveInstalledOmp();
-		const connectBot = deployConnectBot(root, "omp", `http://127.0.0.1:${panel.port}`);
+		const connectArgo = deployConnectArgo(root, "omp", `http://127.0.0.1:${panel.port}`);
 		const launch = { launchId: "dock-omp-invocation" };
 		writeAgentSettings(root.agentDir, { "startup.setupWizard": false, "startup.checkUpdate": false, "composer.predictions": false });
 		const run = await startTerminal(root, omp, [
-			"-e", path.join(import.meta.dir, "fixtures/extension-root/provider.ts"), "-e", connectBot,
+			"-e", path.join(import.meta.dir, "fixtures/extension-root/provider.ts"), "-e", connectArgo,
 			"--model", "dock-gateway/dock-model", "--offline", "--no-lsp", "--no-title",
-		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { DOCK_CAPTURE_BASE_URL: capture.baseUrl, PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT: connectArgo });
 		let confirmExit: (() => void) | undefined;
 		let exit: number;
 		try {
@@ -242,7 +242,7 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 			expect(messages.filter(message => message.kind === "launch_identity")).toEqual([identity]);
 			expect(run.observations().filter(event => event.kind === "session_ready")).toEqual([ready]);
 			expect(messages.filter(message => message.kind === "launch_ready")).toEqual([reported]);
-			run.type("/connect-bot off\r");
+			run.type("/connect-argo off\r");
 			await run.until("managed OMP unregister", () => messages.find(message => message.kind === "unregister" && "agentId" in message && message.agentId === "omp-managed"));
 			await run.until("OMP disconnect receipt", () => run.outputContains("已断开 Pi-Argonauts 面板") || undefined);
 		} finally {
@@ -277,8 +277,8 @@ test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on firs
 			: { outcome: "accepted" });
 	} });
 	try {
-		const connectBot = deployConnectBot(root, "pi-auto", panel.url.origin);
-		const args = ["-e", connectBot, "--model", selector, "--no-mcp", "--no-approve", "--tui-mode", "regular"];
+		const connectArgo = deployConnectArgo(root, "pi-auto", panel.url.origin);
+		const args = ["-e", connectArgo, "--model", selector, "--no-mcp", "--no-approve", "--tui-mode", "regular"];
 		let native: { id: string; file: string } | undefined;
 		for (const phase of ["first", "resume"] as const) {
 			writeFileSync(path.join(root.captureDir, TRACE), "");
@@ -288,7 +288,7 @@ test("AH16 AH18 AH30 AH31 AH33 installed Pi reports input initialization on firs
 				...args, ...(native === undefined ? [] : ["--session", native.file]),
 			], {
 				PI_PROGRAM_STATUS: "1", DOCK_READY_PI_MODAL: phase === "first" ? "1" : "0",
-				PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot,
+				PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT: connectArgo,
 			});
 			try {
 				if (phase === "first") {
@@ -367,13 +367,13 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 		return Response.json({ outcome: "accepted" });
 	} });
 	try {
-		const connectBot = deployConnectBot(root, "pi-auto", `http://127.0.0.1:${panel.port}`);
+		const connectArgo = deployConnectArgo(root, "pi-auto", `http://127.0.0.1:${panel.port}`);
 		const launch = { launchId: "dock-pi-invocation" };
-		const ambientManual = path.join(root.path, "toolkit", "entrypoints", "pi", "connect-bot.ts");
+		const ambientManual = path.join(root.path, "toolkit", "entrypoints", "pi", "connect-argo.ts");
 		const run = await startTerminal(root, cli, [
-			"-e", ambientManual, "-e", connectBot,
+			"-e", ambientManual, "-e", connectArgo,
 			"--model", selector, "--no-mcp", "--no-approve", "--tui-mode", "regular",
-		], { PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT: connectBot });
+		], { PI_ARGONAUTS_LAUNCH_ID: launch.launchId, PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT: connectArgo });
 		try {
 			const identity = await run.until("production launch identity", () => messages.find(message => message.kind === "launch_identity"));
 			const ready = await run.until("production launch ready", () => messages.find(message => message.kind === "launch_ready"));
@@ -403,7 +403,7 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 			expect(authenticated).toContainEqual({ kind: "unregister", agentId: "pi-agent-1", authorization: "Bearer pi-test-token-1" });
 			expect(messages.filter(message => message.kind === "register" || message.kind === "unregister").map(message => message.kind)).toEqual(["register", "unregister", "register"]);
 
-			run.type("/connect-bot off\r");
+			run.type("/connect-argo off\r");
 			await run.until("authenticated off", () => authenticated.find(event => event.kind === "unregister" && event.agentId === "pi-agent-2"));
 			await run.until("local off receipt", () => run.outputContains("已断开 Pi-Argonauts 面板") || undefined);
 			run.type("/new\r");
@@ -412,7 +412,7 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 			run.type(`${offlineInput}\r`);
 			await run.until("native session still accepts input without an Agent", () => run.outputContains("offline owner reply") || undefined);
 			expect(registrations).toBe(2);
-			run.type("/connect-bot\r");
+			run.type("/connect-argo\r");
 			await run.until("fresh admission state", () => authenticated.find(event => event.kind === "state" && event.agentId === "pi-agent-3"));
 			const next = messages.filter(message => message.kind === "register")[2];
 			expect(next?.sessionId).toBe(disconnectedOwner.session);

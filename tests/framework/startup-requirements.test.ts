@@ -21,8 +21,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import connectBot from "../../entrypoints/omp/connect-bot";
-import { CONNECT_BOT } from "../../extensions/connect-bot/definition";
+import connectArgo from "../../entrypoints/omp/connect-argo";
+import { CONNECT_ARGO } from "../../extensions/connect-argo/definition";
 import { CODEBASE_TOOLS } from "../../extensions/codebase-tools/definition";
 import type {
 	OmpExtensionApi,
@@ -246,13 +246,13 @@ describe("normal startup performs no native-interface shape judgement (P60)", ()
 		// The entrypoint is a loader door: it is called for effect, so what the binding concluded
 		// is read from what it registered and from what it reported.
 		const { stderr } = withCapturedStderr(() => {
-			connectBot(double.api);
+			connectArgo(double.api);
 			double.deliverMain("shape-declared-session");
 		});
 
 		// Registration began — the label is set — and then failed on the member this surface really
 		// lacks, before any command was registered.
-		expect(double.labels).toEqual(["connectBot"]);
+		expect(double.labels).toEqual(["connectArgo"]);
 		expect(double.commands).toEqual([]);
 		expect(stderr).toContain("registration failed");
 		expect(stderr).not.toContain("required semantics");
@@ -291,15 +291,15 @@ describe("what startup still owes an extension (P60)", () => {
 	test("a declaration whose implementation cannot be built is refused whole with one report", () => {
 		const port = portDouble();
 
-		// connect-bot declares a directed command; the assembly injected no implementation for it,
+		// connect-argo declares a directed command; the assembly injected no implementation for it,
 		// which is a business failure the framework has always refused.
-		const result = port.bind(CONNECT_BOT);
+		const result = port.bind(CONNECT_ARGO);
 
 		expect(result.bound).toBe(false);
 		expect(result.bound ? [] : result.failures.map(failure => failure.kind)).toEqual(["initialization"]);
 		expect(port.registrations).toEqual([]);
 		expect(port.diagnostics).toHaveLength(1);
-		expect(() => port.run("connect-bot")).toThrow();
+		expect(() => port.run("connect-argo")).toThrow();
 	});
 
 	test("binding still registers only: no command runs, no entry is written, no area is rendered", () => {
