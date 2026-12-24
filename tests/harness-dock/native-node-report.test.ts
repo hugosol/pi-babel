@@ -38,7 +38,7 @@ for (const host of ["omp", "pi"] as const) {
 		peer.on("connection", socket => { sockets.add(socket); socket.once("close", () => sockets.delete(socket)); });
 		const ready = Promise.withResolvers<void>(); peer.listen(0, "127.0.0.1", ready.resolve); await ready.promise;
 		const address = peer.address(); if (!address || typeof address === "string") throw new Error("Missing fault peer port");
-		const dock = await roleContractDock(host, `http://127.0.0.1:${address.port}`, 2000);
+		const dock = await roleContractDock(host, `http://127.0.0.1:${address.port}`);
 		let pending: Promise<void> | undefined;
 		try {
 			for (const failure of ["cancel", "lost-response", "invalid-json", "invalid-receipt"] as const) {
@@ -52,10 +52,9 @@ for (const host of ["omp", "pi"] as const) {
 				expect(result).toMatchObject({ details: { body: { error: { kind: failure === "cancel" ? "cancelled" : failure === "lost-response" ? "transport" : failure === "invalid-json" ? "parse" : "protocol" }, guidance: "无法确认报告是否已保存；请先核实实际结果。" } } });
 				expect(result).not.toMatchObject({ details: { body: { sent: false } } });
 				expect(result).not.toMatchObject({ details: { body: { saved: false } } });
-				// Cross-process real timer observation covers the configured confirmation budget.
 				await Bun.sleep(2100);
 				expect(requests - before).toBe(1);
-				console.log(JSON.stringify({ host, condition: failure, result, requests: requests - before, confirmationMs: 2000, observationMs: 2100 }));
+				console.log(JSON.stringify({ host, condition: failure, result, requests: requests - before, observationMs: 2100 }));
 			}
 		} finally {
 			try { if (pending) { await dock.cancel(); await pending; } }

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test, vi } from "bun:test";
 import { defineExtension } from "../../framework/interface";
 import { agentCredentials, openAgentConnection } from "../../extensions/agent-connection";
 import { WorkflowRequests } from "../../extensions/workflow-agent/common/requests";
@@ -13,9 +13,9 @@ function scene(peer: (request: Request) => Promise<Response>) {
 	const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: peer });
 	const port = portDouble();
 	let requests: WorkflowRequests | undefined;
-	const binding = port.bind(defineExtension({ id: `recovery-protocol-${++fixture}`, displayName: "Recovery protocol", config: { fields: { endpoint: "non-empty-string", requestTimeoutMs: "milliseconds", reportConfirmationTimeoutMs: "milliseconds", approveConfirmationTimeoutMs: "milliseconds", collectTimeoutMs: "milliseconds" } } }), {
+	const binding = port.bind(defineExtension({ id: `recovery-protocol-${++fixture}`, displayName: "Recovery protocol", config: { fields: { endpoint: "non-empty-string", requestTimeoutMs: "milliseconds", collectTimeoutMs: "milliseconds" } } }), {
 		factory: context => { requests = new WorkflowRequests(context); return {}; },
-		config: { reader: () => `endpoint: ${server.url.origin}\nrequestTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 3000\n` },
+		config: { reader: () => `endpoint: ${server.url.origin}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 3000\n` },
 	});
 	if (!binding.bound || !requests) { server.stop(true); throw new Error("Fixture binding unavailable"); }
 	const sessionId = "sender-native-18";
@@ -24,7 +24,7 @@ function scene(peer: (request: Request) => Promise<Response>) {
 	const nativeScope = {};
 	requests.enter(nativeScope, sessionId, lifetime.signal);
 	const authority = openAgentConnection(nativeScope, sessionId, agentCredentials("sender-agent-18", "sender-test-token"), { business: true, roleReadiness: "transport-only" });
-	return { requests, sessionId, endSession: () => lifetime.abort(), close() { authority.close(); lifetime.abort(); server.stop(true); } };
+	return { requests, sessionId, disconnect: authority.close, endSession: () => lifetime.abort(), close() { authority.close(); lifetime.abort(); server.stop(true); } };
 }
 
 // S3: the approved body keeps textual deliverables independent of named files.
@@ -46,6 +46,7 @@ test("chief report previews and submits structured Task files and fileless Map o
 			const result = await CHIEF_REPORT_TOOL.execute({ requests: s.requests }, { body }, {
 				sessionId: s.sessionId, callId: `chief-output-${index}`, confirm: async preview => {
 					expect(preview.message).toContain(JSON.stringify(wire, null, 2));
+					expect(preview).not.toHaveProperty("timeoutMs");
 					expect(calls).toHaveLength(index);
 					return true;
 				},
@@ -62,6 +63,43 @@ test("chief report previews and submits structured Task files and fileless Map o
 	} finally { s.close(); }
 });
 
+for (const decision of ["yes", "disconnect"] as const) {
+	test(`chief report waits without sending until ${decision}`, async () => {
+		const calls: unknown[] = [];
+		const s = scene(async request => {
+			calls.push(await request.json());
+			return Response.json({ saved: true, notification: { status: "submitted" } });
+		});
+		const answer = Promise.withResolvers<boolean>();
+		const shown = Promise.withResolvers<AbortSignal | undefined>();
+		vi.useFakeTimers();
+		try {
+			const pending = CHIEF_REPORT_TOOL.execute({ requests: s.requests }, { body: report.body }, {
+				sessionId: s.sessionId, callId: "held-report", confirm: preview => {
+					shown.resolve(preview.signal);
+					return answer.promise;
+				},
+			});
+			const signal = await shown.promise;
+			vi.advanceTimersByTime(10 * 60_000);
+			vi.useRealTimers();
+			expect(signal?.aborted).toBe(false);
+			expect(calls).toEqual([]);
+			if (decision === "disconnect") s.disconnect();
+			answer.resolve(true);
+			const result = await pending;
+			if (decision === "disconnect") {
+				expect(signal?.aborted).toBe(true);
+				expect(result).toMatchObject({ details: { body: { sent: false, saved: false } } });
+				expect(calls).toEqual([]);
+			} else {
+				expect(result).toMatchObject({ details: { body: { saved: true } } });
+				expect(calls).toEqual([{ body: report.body, agentId: "sender-agent-18" }]);
+			}
+		} finally { vi.useRealTimers(); answer.resolve(false); s.close(); }
+	});
+}
+
 // S3 public model-callable tool seam; the native companion checks registration/UI.
 // Ticket 18 oracle: resend previews the saved ID AND original content, never caller
 // replacements. Violation: creating a new report or sending without another approval.
@@ -77,6 +115,7 @@ test("manual resend previews the immutable original and sends only its ID after 
 		const tool = CHIEF_RESEND_REPORT_TOOL;
 		const pending = tool!.execute({ requests: s.requests }, { id: report.id }, { sessionId: s.sessionId, callId: "resend", confirm: async preview => { shown.resolve(preview); return approval.promise; } });
 		const preview = await shown.promise;
+		expect(preview).not.toHaveProperty("timeoutMs");
 		expect(preview.message).toContain(JSON.stringify(report, null, 2));
 		expect(calls).toEqual([{ method: "GET", path: "/api/tools/chief/reports/original%2Freport-18" }]);
 		approval.resolve(true);

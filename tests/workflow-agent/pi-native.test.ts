@@ -66,7 +66,7 @@ test(check, async () => {
 		}
 		cpSync(join(REPO_ROOT, "node_modules/yaml"), join(deployment, "node_modules/yaml"), { recursive: true, dereference: true });
 		const endpoint = `http://127.0.0.1:${backend.port}`;
-		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 500\nreportConfirmationTimeoutMs: 20000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 5000\n`);
+		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 500\ncollectTimeoutMs: 5000\n`);
 		writeFileSync(join(deployment, "extensions/connect-argo/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 1000\n`);
 		writePiModels(root.agentDir, { "workflow-fixture": {
 			baseUrl: capture.baseUrl, api: "openai-completions", apiKey: "controlled-not-a-secret",

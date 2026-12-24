@@ -113,7 +113,7 @@ test("session-identity-fork-groups P40/P44/P47 OMP refuses failed input and send
 		}
 		const endpoint = `endpoint: "${backend.url.origin}"\nrequestTimeoutMs: 2000\n`;
 		writeFileSync(join(deployment, "extensions/connect-argo/config.yaml"), endpoint);
-		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `${endpoint}collectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
+		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `${endpoint}collectTimeoutMs: 2000\n`);
 		session = await ControlledSession.start({ harness: await resolveInstalledOmp(), runRoot: root,
 			extensions: [join(REPO_ROOT, "tests/harness-dock/fixtures/extension-root/provider.ts"),
 				join(deployment, "entrypoints/omp-auto/node-agent.ts"), join(deployment, "entrypoints/omp-auto/connect-argo.ts")],

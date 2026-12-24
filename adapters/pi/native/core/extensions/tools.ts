@@ -37,12 +37,7 @@ export function registerPiTool(pi: PiExtensionApi): (tool: BoundTool) => void {
 					callId, sessionId: ctx.sessionManager.getSessionId(), ...(signal === undefined ? {} : { signal }),
 					...(onUpdate === undefined ? {} : { onUpdate: (details: unknown) => onUpdate({ content: [], details }) }),
 					confirm: toolConfirmation(
-						ctx.hasUI && typeof ctx.ui.confirm === "function" ? (title, message, options) => {
-							// Pi installs its selector synchronously; unlike OMP it has no presentation callback.
-							const answer = ctx.ui.confirm!(title, message, options);
-							options.onTimeoutStart();
-							return answer;
-						} : undefined,
+						ctx.hasUI && typeof ctx.ui.confirm === "function" ? ctx.ui.confirm.bind(ctx.ui) : undefined,
 						signal,
 						(active, label) => pi.events?.emit("herdr:blocked", { active, label }),
 					),

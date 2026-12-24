@@ -37,7 +37,7 @@ function deployNode(base: string, host: string, endpoint: string) {
 	cpSync(join(REPO_ROOT, "node_modules/yaml"), join(base, "node_modules/yaml"), { recursive: true, dereference: true });
 	const config = `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\n`;
 	writeFileSync(join(base, "extensions/connect-argo/config.yaml"), config);
-	writeFileSync(join(base, "extensions/workflow-agent/config.yaml"), config + "collectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n");
+	writeFileSync(join(base, "extensions/workflow-agent/config.yaml"), config + "collectTimeoutMs: 2000\n");
 	return ["node-agent", "connect-argo"].map(name => join(base, "entrypoints", host + "-auto", name + ".ts"));
 }
 

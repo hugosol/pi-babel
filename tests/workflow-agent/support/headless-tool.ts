@@ -13,7 +13,7 @@ export async function headlessTool(host: "omp" | "pi", endpoint: string, role: D
 	const name = options.toolName ?? (role === "chief-report" ? "chief_report" : "report");
 	if (host === "omp") {
 		const dock = await promptDock(role, { headless: true, isolatedHome: true,
-			config: `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 3000\n` });
+			config: `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 3000\n` });
 		try {
 			dock.select(name, params);
 			await dock.session.prompt("Call report once, do not retry.");
@@ -45,7 +45,7 @@ export async function headlessTool(host: "omp" | "pi", endpoint: string, role: D
 		}
 		cpSync(join(REPO_ROOT, "node_modules/yaml"), join(deployment, "node_modules/yaml"), { recursive: true, dereference: true });
 		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"),
-			`endpoint: ${endpoint}\nrequestTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 3000\n`);
+			`endpoint: ${endpoint}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 3000\n`);
 		// Pi print mode has no native confirmation UI; RPC can expose one.
 		const argv = [...run.cli.command, "--mode", "json", "--print", "--no-extensions", "--no-mcp",
 			"-e", deployRoleAdmission(deployment, endpoint), "-e", roleEntrypoint(deployment, "pi", role), "--model", run.selector,

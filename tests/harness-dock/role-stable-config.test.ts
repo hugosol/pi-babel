@@ -34,7 +34,7 @@ test("P7 node uses the deployment endpoint and request budget, not cwd or ID-der
 	const address = server.address();
 	if (!address || typeof address === "string") throw new Error("No explicit endpoint");
 	try {
-		const budgets = "reportConfirmationTimeoutMs: 20000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 1600\n";
+		const budgets = "collectTimeoutMs: 1600\n";
 		const config = `endpoint: http://127.0.0.1:${address.port}\nrequestTimeoutMs: 700\n${budgets}`;
 		const misleadingConfig = `endpoint: http://127.0.0.1:${wrong.port}\nrequestTimeoutMs: 1\n${budgets}`;
 		const node = await promptDock("node", { config, misleadingConfig });

@@ -188,7 +188,7 @@ function materializeDeployment(label: string, endpoint: string): string {
 		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\n`,
 	);
 	writeFileSync(path.join(root, "extensions", "workflow-agent", "config.yaml"),
-		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\ncollectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
+		`endpoint: "${endpoint}"\nrequestTimeoutMs: 1000\ncollectTimeoutMs: 2000\n`);
 	return root;
 }
 

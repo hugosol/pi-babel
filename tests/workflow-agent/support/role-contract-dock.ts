@@ -21,11 +21,11 @@ export interface RoleContractDock {
 }
 
 /** S1 only: real host/tool validation and HTTP persistence; scripted model, not role obedience. */
-export async function roleContractDock(host: "omp" | "pi", endpoint: string, confirmationTimeoutMs?: number,
+export async function roleContractDock(host: "omp" | "pi", endpoint: string,
 	role: DockRole = "node", requestTimeoutMs = 30000,
 	toolName = role === "chief-report" ? "chief_report" : "report"): Promise<RoleContractDock> {
 	if (host === "omp") {
-		const dock = await promptDock(role, { isolatedHome: true, config: `endpoint: ${endpoint}\nrequestTimeoutMs: ${requestTimeoutMs}\nreportConfirmationTimeoutMs: ${confirmationTimeoutMs ?? 20000}\napproveConfirmationTimeoutMs: ${confirmationTimeoutMs ?? 60000}\ncollectTimeoutMs: 5460000\n` });
+		const dock = await promptDock(role, { isolatedHome: true, config: `endpoint: ${endpoint}\nrequestTimeoutMs: ${requestTimeoutMs}\ncollectTimeoutMs: 5460000\n` });
 		let mark = 0;
 		return {
 			root: dock.root, capture: dock.capture,
@@ -64,7 +64,7 @@ export async function roleContractDock(host: "omp" | "pi", endpoint: string, con
 		}
 		cpSync(join(REPO_ROOT, "node_modules/yaml"), join(deployment, "node_modules/yaml"), { recursive: true, dereference: true });
 		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"),
-			`endpoint: ${endpoint}\nrequestTimeoutMs: ${requestTimeoutMs}\nreportConfirmationTimeoutMs: ${confirmationTimeoutMs ?? 20000}\napproveConfirmationTimeoutMs: ${confirmationTimeoutMs ?? 60000}\ncollectTimeoutMs: 5460000\n`);
+			`endpoint: ${endpoint}\nrequestTimeoutMs: ${requestTimeoutMs}\ncollectTimeoutMs: 5460000\n`);
 		session = await PiSession.start({ cli: run.cli, runRoot: run.root,
 			entrypoint: [deployRoleAdmission(deployment, endpoint), roleEntrypoint(deployment, "pi", role)], selector: run.selector,
 			env: { HOME: run.root.path, USERPROFILE: run.root.path, APPDATA: run.root.path, LOCALAPPDATA: run.root.path,

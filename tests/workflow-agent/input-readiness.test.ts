@@ -33,7 +33,7 @@ test("session-identity-fork-groups P32/P47 requires authenticated node readback 
 		return Response.json({ runId: "current-run-56", nodeId: "current-node-56", executionId: "current-execution-56", initialInput: "do not replay initial input", token });
 	} });
 	const config = join(directory, "workflow.yaml");
-	writeFileSync(config, `endpoint: "${server.url.origin}"\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
+	writeFileSync(config, `endpoint: "${server.url.origin}"\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\n`);
 	const host = ompDouble();
 	const ctx = host.context({ sessionId, cwd: directory });
 	const lease = openAgentConnection(nativeSessionScope(ctx.sessionManager), sessionId, agentCredentials(agentId, token), { business: true, roleReadiness: "required" });

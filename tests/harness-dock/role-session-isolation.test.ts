@@ -47,7 +47,7 @@ test("P3 overlapping node Sessions cancel independently and can both report agai
 		await closed.promise;
 	}];
 	try {
-		const config = `endpoint: http://127.0.0.1:${address.port}\nrequestTimeoutMs: 10000\nreportConfirmationTimeoutMs: 20000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 10000\n`;
+		const config = `endpoint: http://127.0.0.1:${address.port}\nrequestTimeoutMs: 10000\ncollectTimeoutMs: 10000\n`;
 		const left = await promptDock("node", { config }); cleanup.unshift(() => left.close());
 		const right = await promptDock("node", { config }); cleanup.unshift(() => right.close());
 		const leftId = await nativeIdentity(left);

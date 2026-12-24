@@ -45,7 +45,7 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 	const proxyEndpoint = `http://127.0.0.1:${address.port}`;
 	setNativeRegistrationFile(proxyEndpoint, nativeRegistrationFile(backend.endpoint));
 	try {
-		dock = await roleContractDock(host, proxyEndpoint, 2000, "chief-report");
+		dock = await roleContractDock(host, proxyEndpoint, "chief-report");
 		const data = (await dock.state()).data;
 		if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native sender identity unavailable");
 		const nativeId = data.sessionId;
@@ -120,10 +120,9 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 		expect(after).toHaveLength(2); expect(after[0]).toEqual(first[0]); expect(after[1].body).toEqual({ ...body, outputs: [] });
 		const observed = wire.length;
 		expect(calls()).toEqual(after.map((report: { id: string }) => report.id));
-		// Actual configured confirmation budget, no model/business retry by the driver.
 		await Bun.sleep(2100);
 		expect(wire).toHaveLength(observed); expect(calls()).toHaveLength(2); expect((await reports()).reports).toEqual(after);
-		console.log(JSON.stringify({ host, body, failed, saved, uncertain, wire, reports: after, confirmationMs: 2000, observationMs: 2100 }));
+		console.log(JSON.stringify({ host, body, failed, saved, uncertain, wire, reports: after, observationMs: 2100 }));
 	} finally {
 		setNativeRegistrationFile(proxyEndpoint, undefined);
 		const evidence = process.env.CHIEF_REPORTS_EVIDENCE_DIR;

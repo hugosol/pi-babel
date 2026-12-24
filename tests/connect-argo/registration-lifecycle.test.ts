@@ -92,7 +92,7 @@ function nodeRole(host: OmpDouble, associated = () => false) {
 	} });
 	const root = mkdtempSync(join(tmpdir(), "connect-argo-role-"));
 	const path = join(root, "config.yaml");
-	writeFileSync(path, `endpoint: ${JSON.stringify(server.url.origin)}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
+	writeFileSync(path, `endpoint: ${JSON.stringify(server.url.origin)}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\n`);
 	const definition = defineExtension({ ...NODE_AGENT, id: `connect-argo-node-fixture-${++roleFixture}`, config: { ...NODE_AGENT.config!, path } });
 	expect(ompAdapter(definition, { implementation: NODE_IMPLEMENTATION })(host.api).bound).toBe(true);
 	return () => { server.stop(true); rmSync(root, { recursive: true, force: true }); };
