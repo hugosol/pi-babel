@@ -49,7 +49,7 @@ async function until<T>(get: () => T | undefined | Promise<T | undefined>, label
 	throw new Error(`Did not observe ${label}`);
 }
 
-type SceneAdapter = Pick<NativeWorkflowOptions, "resolveNode" | "startNode" | "submitNode" | "closeNode" | "launchScript" | "awaitScript" | "prepareDelegation" | "launchTask" | "chiefDefinitions" | "authorizeChief" | "readChiefReport">;
+type SceneAdapter = Pick<NativeWorkflowOptions, "resolveNode" | "startNode" | "submitNode" | "closeNode" | "launchScript" | "awaitScript" | "prepareDelegation" | "operator" | "launchTask" | "chiefDefinitions" | "authorizeChief" | "readChiefReport">;
 
 async function scene(definitions: Maps = maps, now = Date.now, adapter: SceneAdapter = {}, startChief = true) {
 	const directory = await mkdtemp(join(tmpdir(), "native-workflow-"));
@@ -568,6 +568,62 @@ test("a saved Map with an unmigrated Dock cannot resume without its approved exe
 	} finally { await s.close(); }
 });
 
+test("reviewed Map uses the final manager, blank request and files, and refuses a changed plan after approval", async () => {
+	const proposal = { kind: "map", botId: "builder", mapFile: "build.json", dockId: "operator-dock", managerTaskId: "test-manager", userInput: "Build" };
+	const definition: MapDefinition = { ...briefMap, limit: 1, nodes: {} };
+	const plan = { kind: "map" as const, title: "Confirm", message: JSON.stringify(proposal), map: proposal.mapFile, definition, request: proposal.userInput };
+	let digest = "first";
+	const s = await scene({}, Date.now, {
+		async prepareDelegation() { return plan; },
+		async authorizeChief() {},
+		operator: {
+			proposal: JSON.parse,
+			async review({ args, original, selection }) {
+				expect(args.input).toBe("Build");
+				expect(original).toEqual(proposal);
+				if (selection.kind !== "map") throw new Error("Expected Map");
+				const { dock, userInput, managerTaskId, fileInputs: files = [] } = selection;
+				return { ...plan, digest, dockId: dock, managerTaskId, request: userInput, files, instructions: `Manager ${managerTaskId}`,
+					adopted: { mapFile: proposal.mapFile, dockId: dock, userInput, managerTaskId, files } };
+			},
+		},
+	});
+	try {
+		await writeFile(s.artifact, "Final file");
+		const files = [{ id: "brief", path: s.artifact }];
+		const args = s.mapArguments("builder", "Build");
+		const selection = { kind: "map" as const, mapFile: "build.json", expectedMapSource: JSON.stringify(definition), dock: "chosen", managerTaskId: "alternate", userInput: "", fileInputs: files };
+		const decision = { requestId: "1".repeat(32), approved: true as const, selection };
+		const command = await s.send(s.chief.id, "chief_delegate", args);
+		const approval = await s.pending(s.chief.id);
+		expect(await s.runtime.answerApproval(approval.id, true, {})).toBe(false);
+		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: { ...selection, mapFile: "other.json" } }))
+			.rejects.toMatchObject({ code: "launch-preview-stale" });
+		expect(await s.runtime.pendingApprovals()).toEqual([approval]);
+		expect(await s.runtime.decideDelegation(approval.id, decision)).toBe(true);
+		const launch = await s.settle(command);
+		expect(launch).toMatchObject({ adopted: { dockId: "chosen", userInput: "", managerTaskId: "alternate", files }, changed: expect.arrayContaining(["userInput", "managerTaskId"]) });
+		expect(await s.harness.snapshot(sdk.AgentDoc, launch.conversationId, context)).toMatchObject({ instructions: "Manager alternate" });
+		expect(await managerWorkInput(s.harness, launch.conversationId)).toMatchObject({ request: "", files });
+		const state = await s.runtime.snapshot();
+		expect(state.calls[launch.callId].origin).toMatchObject({ kind: "chief", dockId: "chosen" });
+		expect(state.approvals[approval.id]).toMatchObject({ args, plan: { message: plan.message } });
+
+		const next = await s.send(s.chief.id, "chief_delegate", args);
+		const stale = await s.pending(s.chief.id);
+		await s.parked(stale.taskId);
+		await s.reopen(false);
+		await expect(s.runtime.decideDelegation(stale.id, decision)).rejects.toMatchObject({ code: "launch-preview-stale" });
+		const requestId = "2".repeat(32);
+		expect(await s.runtime.decideDelegation(stale.id, { ...decision, requestId })).toBe(true);
+		digest = "changed";
+		await s.reopen();
+		await s.settle(next, true);
+		expect(await s.runtime.delegationReceipt(stale.id, requestId)).toBe(true);
+		expect(Object.keys((await s.runtime.snapshot()).calls)).toEqual([launch.callId]);
+	} finally { await s.close(); }
+});
+
 test("chief Map launch reuses the defaults shown for approval", async () => {
 	let defaults = { dockId: "approved-dock", managerTaskId: "approved-manager" };
 	const requests: ChiefDelegateArguments[] = [];
@@ -773,10 +829,10 @@ test("native approval rejects cancelled and stale calls and preserves a refusal"
 	} finally { await s.close(); }
 });
 
-const taskArguments: ChiefDelegateArguments = {
+const taskArguments = {
 	botId: "delivery-bot", dockId: "delivery-dock", input: "Deliver the revised result.",
 	materials: [{ id: "seed", dockId: "input-dock", path: "seed.txt" }], output_rule: [{ id: "result" }],
-};
+} satisfies ChiefDelegateArguments;
 const taskPreview = { kind: "task", title: "确认 Bot 委派启动", message: "Start an independent Task Agent." } as const;
 
 const taskReport = {
@@ -842,6 +898,63 @@ test("chief rejects malformed or identity-bearing calls and does not launch a re
 		expect(s.errors).toEqual([]);
 	} finally { await s.close(); }
 }, 10000);
+
+test("Task decisions keep the chief grant, return the adopted choices and recover only matching receipts", async () => {
+	const original = { kind: "task", taskId: "worker", botId: taskArguments.botId, dockId: taskArguments.dockId, userInput: taskArguments.input };
+	const selection = { kind: "task" as const, taskId: "worker", dock: "changed", userInput: "Corrected request", model: "provider/new",
+		expectedTask: { id: "worker", prompt: "Private instructions" }, quickTitle: "Revision", harness: "pi", suite: null, thinking: "high", skill: null, skillArgs: "",
+		fileInputs: [{ id: "reference", path: "/work/reference" }], outputRule: [{ id: "revised" }] };
+	const adopted = { taskId: "worker", dockId: selection.dock, userInput: selection.userInput, model: selection.model,
+		files: selection.fileInputs, outputRule: selection.outputRule };
+	const launches: unknown[] = [];
+	let authorized = false;
+	const s = await scene({}, Date.now, {
+		async prepareDelegation() { return { ...taskPreview, message: JSON.stringify(original) }; },
+		async authorizeChief() { if (!authorized) throw new Error("Chief revoked"); },
+		operator: {
+			proposal: JSON.parse,
+			async review(input) {
+				if (!input.selection.userInput) throw Object.assign(new Error("Required"), { code: "console-parameter-invalid" });
+				expect(input).toEqual({ original, selection, args: taskArguments });
+				return { ...taskPreview, digest: "validated", adopted };
+			},
+		},
+		async launchTask(input) { launches.push(input); return { launchId: "worker-launch", stage: "starting" }; },
+	});
+	try {
+		const command = await s.send(s.chief.id, "chief_delegate", taskArguments);
+		const approval = await s.pending(s.chief.id);
+		const requestId = "a".repeat(32);
+		const decision = { requestId, approved: true as const, selection };
+		await expect(s.runtime.decideDelegation(approval.id, decision)).rejects.toThrow("Chief revoked");
+		authorized = true;
+		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: { ...selection, userInput: "" } }))
+			.rejects.toMatchObject({ code: "console-parameter-invalid" });
+		expect(await s.runtime.delegationReceipt(approval.id, requestId)).toBeNull();
+		expect(await s.runtime.pendingApprovals()).toEqual([approval]);
+		await s.parked(approval.taskId);
+		await s.reopen(false);
+		expect(await Promise.all([s.runtime.decideDelegation(approval.id, decision), s.runtime.decideDelegation(approval.id, decision)])).toEqual([true, true]);
+		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: { ...selection, outputRule: [] } }))
+			.rejects.toMatchObject({ code: "launch-preview-stale" });
+		await expect(s.runtime.decideDelegation(approval.id, { requestId, approved: false })).rejects.toMatchObject({ code: "launch-preview-stale" });
+		await s.reopen();
+		expect(await s.settle(command)).toMatchObject({ launchId: "worker-launch", adopted, changed: expect.arrayContaining(["dockId", "userInput"]) });
+		expect(launches).toEqual([{ delegationId: expect.any(String), args: taskArguments, review: { selection, original, digest: "validated" } }]);
+		expect(await s.runtime.delegationReceipt(approval.id, requestId)).toBe(true);
+		const refused = await s.send(s.chief.id, "chief_delegate", taskArguments);
+		const pending = await s.pending(s.chief.id);
+		const refusal = { requestId: "b".repeat(32), approved: false as const, feedback: "Please revise the plan first." };
+		expect(await s.runtime.delegationReceipt(approval.id, refusal.requestId)).toBeNull();
+		expect(await s.runtime.answerApproval(pending.id, false)).toBe(false);
+		expect(await s.runtime.decideDelegation(pending.id, refusal)).toBe(false);
+		expect(await s.settle(refused, true)).toContain(refusal.feedback);
+		await s.reopen();
+		expect(await s.runtime.delegationReceipt(pending.id, refusal.requestId)).toBe(false);
+		await expect(s.runtime.decideDelegation(pending.id, { ...refusal, feedback: "Different" })).rejects.toMatchObject({ code: "launch-preview-stale" });
+		expect(launches).toHaveLength(1);
+	} finally { await s.close(); }
+});
 
 test("approved Task starts once, returns before its report, and the chief can explicitly read the saved report", async () => {
 	const launches: (Parameters<NonNullable<NativeWorkflowOptions["launchTask"]>>[0] & { currentTask: string })[] = [];

@@ -130,7 +130,33 @@ export type MapInvocation = {
 	waiter: null | { taskId: number; key: string };
 } & ({ status: "active"; outputs: [] } | { status: "finished"; outputs: OutputBinding[] });
 
-export type ApprovalOperation = { tool: "chief_delegate"; args: ChiefDelegateArguments; target: { kind: "chief" }; plan: ApprovedChiefPlan }
+export type DelegationSelection = { dock: string; userInput: string } & ({
+	kind: "map";
+	mapFile: string;
+	expectedMapSource: string;
+	managerTaskId: string;
+	parameters?: ChiefParameters;
+	fileInputs?: OutputBinding[];
+} | {
+	kind: "task";
+	taskId: string;
+	expectedTask: JsonObject;
+	quickTitle: string;
+	harness: string;
+	suite: string | null;
+	model: string;
+	thinking: string;
+	skill: string | null;
+	skillArgs: string;
+	fileInputs: OutputBinding[];
+	outputRule: { id: string }[];
+});
+type Refusal = { requestId: string; approved: false; feedback?: string };
+type Approval = { requestId: string; approved: true; selection: DelegationSelection };
+export type DelegationDecision = Approval | Refusal;
+export type RecordedDecision = (Approval & { digest: string; adopted: JsonObject }) | Refusal;
+
+export type ApprovalOperation = { tool: "chief_delegate"; args: ChiefDelegateArguments; target: { kind: "chief" }; plan: ApprovedChiefPlan; decision?: RecordedDecision }
 	| { tool: "approve"; args: Record<string, never>; target: { kind: "node"; parent: ParentNode } };
 export type WorkflowApproval = ApprovalOperation & {
 	id: string;

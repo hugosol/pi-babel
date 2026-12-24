@@ -4,8 +4,8 @@ import type { Conversation, ConversationId, Extension, Harness, HookApi, Storage
 import { createPiDurableDeployment } from "../../../adapters/pi-durable";
 import type { DurableOpenOptions, DurableSDK, DurableToolBridge } from "../../../adapters/pi-durable";
 import type { ToolExecutionDelivery } from "../../../framework/interface/tool";
-import { checkOutputs, mergeOutputs, missingOutputs, occupied, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition, WorkflowRefusal } from "../shared-logic/model";
-import type { ApprovalOperation, AutoCloseFact, ChiefDelegationPlan, Collection, FileBinding, FrozenMapDefinition, JsonObject, MapDefinition, MapInvocation, MapInput, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowReport, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
+import { checkOutputs, mergeOutputs, missingOutputs, occupied, only, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition, WorkflowRefusal } from "../shared-logic/model";
+import type { ApprovalOperation, AutoCloseFact, ChiefDelegationPlan, Collection, DelegationDecision, DelegationSelection, RecordedDecision, FileBinding, FrozenMapDefinition, JsonObject, MapDefinition, MapInvocation, MapInput, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowReport, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
 import { parseDelegate, parseEmpty, parseExternalReport, parseWorkflowCommand, result, WORKFLOW_EXTENSION_IDS, WORKFLOW_TOOL_NAMES } from "../shared-logic/tools";
 import { chiefTools } from "../shared-logic/chief";
 import { managerTools } from "../shared-logic/manager";
@@ -54,6 +54,10 @@ export type NodeContext = {
 	approvalSource: ApprovalSource | null;
 };
 
+type ChiefApproval = Extract<WorkflowApproval, { tool: "chief_delegate" }>;
+type DelegationReview = { original: JsonObject; selection: DelegationSelection; digest: string };
+type ReviewedPlan = ChiefDelegationPlan & { digest: string; adopted: JsonObject };
+
 export type NativeWorkflowOptions = {
 	readonly loadMap: (name: string) => Promise<MapDefinition>;
 	readonly prepareFiles: (input: PrepareFilesInput) => Promise<FileBinding[]>;
@@ -68,7 +72,11 @@ export type NativeWorkflowOptions = {
 	readonly chiefDefinitions?: (args: ChiefDefinitionsArguments) => Promise<unknown>;
 	readonly prepareDelegation?: (args: ChiefDelegateArguments) => Promise<ChiefDelegationPlan>;
 	readonly authorizeChief?: () => Promise<void>;
-	readonly launchTask?: (input: { delegationId: string; args: ChiefDelegateArguments }) => Promise<{ launchId: string; stage: string; agentId?: string; [key: string]: unknown }>;
+	readonly operator?: {
+		proposal: (message: string) => JsonObject | undefined;
+		review: (input: { args: ChiefDelegateArguments; original: JsonObject; selection: DelegationSelection }) => Promise<ReviewedPlan>;
+	};
+	readonly launchTask?: (input: { delegationId: string; args: ChiefDelegateArguments; review?: DelegationReview }) => Promise<{ launchId: string; stage: string; agentId?: string; [key: string]: unknown }>;
 	readonly readChiefReport?: (input: { id: string }) => Promise<unknown>;
 	readonly model: WorkflowModel;
 	readonly baseExtensions?: readonly Extension[];
@@ -94,6 +102,8 @@ export type NativeWorkflow = {
 	snapshot(): Promise<WorkflowSnapshot>;
 	pendingApprovals(): Promise<readonly PendingApproval[]>;
 	answerApproval(id: string, approved: boolean, parameters?: JsonObject): Promise<boolean>;
+	decideDelegation(id: string, decision: DelegationDecision): Promise<boolean>;
+	delegationReceipt(id: string, requestId: string): Promise<boolean | null>;
 	nodeContext(agentId: string): Promise<NodeContext | null>;
 	approveNode(agentId: string, executionId: string, source: ApprovalSource): Promise<ApprovalReceipt>;
 	reportNode(agentId: string, report: ExternalNodeReport): Promise<ReportReceipt>;
@@ -146,6 +156,27 @@ function errorMessage(error: unknown): string {
 
 class ParameterRefusal extends Error {
 	readonly code = "durable-parameter-invalid";
+}
+
+function invalidDecision(message: string): never {
+	throw Object.assign(new Error(message), { code: "console-parameter-invalid" });
+}
+
+function staleDecision(): never {
+	throw Object.assign(new Error("Delegation approval is no longer current or conflicts with a recorded decision"), { code: "launch-preview-stale" });
+}
+
+function decisionTarget(state: WorkflowSnapshot, id: string, decision: DelegationDecision): ChiefApproval {
+	const approval = own(state.approvals, id);
+	if (approval?.tool !== "chief_delegate") return staleDecision();
+	const saved = approval.decision;
+	if (saved) {
+		if (saved.requestId !== decision.requestId) return staleDecision();
+		if (decision.approved) {
+			if (!saved.approved || !sameConfig(saved.selection, decision.selection)) return staleDecision();
+		} else if (saved.approved || saved.feedback !== decision.feedback) return staleDecision();
+	} else if (approval.status !== "pending") return staleDecision();
+	return approval;
 }
 
 class ParkCollect {
@@ -307,7 +338,8 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 	}
 	if (!record(options.model) || !text(options.model.provider) || !text(options.model.modelId)) throw new Error("Expected a workflow model provider and model ID");
 	const fixed = { version: 5 as const, model: { provider: options.model.provider, modelId: options.model.modelId }, baseExtensions: base.map(extension => extension.name) };
-	const { loadMap, resolveNode, startNode, submitNode, closeNode, launchScript, awaitScript, chiefDefinitions, prepareDelegation, authorizeChief, launchTask, readChiefReport } = options;
+	const { loadMap, resolveNode, startNode, submitNode, closeNode, launchScript, awaitScript, chiefDefinitions, prepareDelegation, authorizeChief, operator, launchTask, readChiefReport } = options;
+	if (operator && !authorizeChief) throw new Error("Operator decisions require a chief authority check");
 	const changed = sdk.defineSignal({ name: "durable-workflow.reports", version: 1, schema: { type: "boolean" } });
 	const answer = sdk.defineSignal({ name: "durable-workflow.approval", version: 1, schema: { type: "boolean" } });
 	const ended = sdk.defineSignal({ name: "durable-workflow.ended", version: 1, schema: { type: "boolean" } });
@@ -546,20 +578,23 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 
 	async function prepareDelegationPlan(args: ChiefDelegateArguments): Promise<PreparedDelegation> {
 		if (!prepareDelegation) return refuse("No chief delegation adapter configured");
-		const plan = await prepareDelegation(args);
+		return validateDelegationPlan(await prepareDelegation(args), args);
+	}
+
+	function validateDelegationPlan(plan: ChiefDelegationPlan, args?: ChiefDelegateArguments): PreparedDelegation {
 		if (!record(plan) || !text(plan.title) || !text(plan.message)) {
 			return refuse("Invalid chief delegation preview");
 		}
 		if (plan.kind === "task") {
-			if (args.parameters !== undefined) return refuse("Task delegations do not accept parameters");
+			if (args?.parameters !== undefined) return refuse("Task delegations do not accept parameters");
 			if (!launchTask) return refuse("No chief Task launcher configured");
 			return { kind: "task", title: plan.title, message: plan.message };
 		}
 		if (plan.kind !== "map") return refuse("Invalid chief Map preview");
-		const dockId = args.dockId ?? plan.dockId;
-		if (!text(plan.map) || !text(plan.request) || !text(dockId)
+		const dockId = args?.dockId ?? plan.dockId;
+		if (!text(plan.map) || (args ? !text(plan.request) : typeof plan.request !== "string") || !text(dockId)
 			|| (plan.dockId !== undefined && plan.dockId !== dockId)
-			|| (plan.managerTaskId === undefined ? args.managerTaskId === undefined : !text(plan.managerTaskId) || (args.managerTaskId !== undefined && plan.managerTaskId !== args.managerTaskId))
+			|| (plan.managerTaskId === undefined ? args?.managerTaskId === undefined : !text(plan.managerTaskId) || (args?.managerTaskId !== undefined && plan.managerTaskId !== args.managerTaskId))
 			|| (plan.parameters !== undefined && !record(plan.parameters))
 			|| (plan.files !== undefined && !fileBindings(plan.files))
 			|| (plan.instructions !== undefined && typeof plan.instructions !== "string")
@@ -599,25 +634,50 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		}
 	}
 
+	async function reviewDelegation(approval: ChiefApproval, original: JsonObject, selection: DelegationSelection) {
+		if (!operator || selection.kind !== approval.plan.kind || original.kind !== selection.kind || original.botId !== approval.args.botId) {
+			return invalidDecision("Expected a selection for the proposed Bot delegation");
+		}
+		const target = selection.kind === "map" ? "mapFile" : "taskId";
+		const selected = selection.kind === "map" ? selection.mapFile : selection.taskId;
+		if (!text(selected)) return invalidDecision("Missing delegation target");
+		if (selected !== original[target]) return staleDecision();
+		const plan = await operator.review({ args: approval.args, original, selection });
+		if (!text(plan.digest) || !record(plan.adopted) || plan.kind !== selection.kind
+			|| plan.adopted[target] !== original[target] || (plan.kind === "map" && plan.map !== original.mapFile)) return staleDecision();
+		return { prepared: validateDelegationPlan(plan), digest: plan.digest, adopted: plan.adopted };
+	}
+
 	async function delegate(args: ChiefDelegateArguments, api: ToolExecutionApi, callContext: Context) {
 		const state = (await api.snapshot(document, callContext))!;
 		requireChief(state, api.conversationId);
 		const approval = requireGrant(state, "chief_delegate", args, api);
 		if (approval.tool !== "chief_delegate") return refuse("No applicable chief approval");
-		const { plan } = approval;
+		const { plan, decision } = approval;
+		const original = operator?.proposal(plan.message);
+		if ((decision || original) && (!original || !decision?.approved)) return refuse("Missing operator review for this delegation");
+		const review = decision?.approved && original ? { original, selection: decision.selection, digest: decision.digest } : undefined;
+		const choices: JsonObject = decision?.approved && original ? { adopted: decision.adopted,
+			changed: Object.keys(decision.adopted).filter(key => !sameConfig(original[key], decision.adopted[key])) } : {};
 		const id = `chief:${api.taskId}`;
 		if (plan.kind === "map") {
 			const existing = own(state.calls, id);
-			if (existing) return { callId: id, conversationId: existing.conversationId };
+			if (existing) return { callId: id, conversationId: existing.conversationId, ...choices };
 			try { await authorizeChief?.(); }
 			catch (error) { return refuse(`Cannot authorize chief Map launch: ${errorMessage(error)}`); }
 			let prepared: PreparedDelegation;
 			try {
-				prepared = await prepareDelegationPlan({
-					...(plan.dockId === undefined ? {} : { dockId: plan.dockId }),
-					...(plan.managerTaskId === undefined ? {} : { managerTaskId: plan.managerTaskId }),
-					...args, ...(plan.parameters === undefined ? {} : { parameters: plan.parameters }),
-				});
+				if (review) {
+					const current = await reviewDelegation(approval, review.original, review.selection);
+					if (current.digest !== review.digest) return refuse("The approved Map launch has changed. Request a new approval.");
+					prepared = current.prepared;
+				} else {
+					prepared = await prepareDelegationPlan({
+						...(plan.dockId === undefined ? {} : { dockId: plan.dockId }),
+						...(plan.managerTaskId === undefined ? {} : { managerTaskId: plan.managerTaskId }),
+						...args, ...(plan.parameters === undefined ? {} : { parameters: plan.parameters }),
+					});
+				}
 			} catch (error) {
 				return refuse(`Cannot prepare chief Map launch: ${errorMessage(error)}`);
 			}
@@ -625,14 +685,14 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			return api.commit(async tx => {
 				const state = await tx.doc(document);
 				const existing = own(state.calls, id);
-				if (existing) return { callId: id, conversationId: existing.conversationId };
+				if (existing) return { callId: id, conversationId: existing.conversationId, ...choices };
 				const { map, definition, request, parameters, files } = prepared;
 				const origin = { kind: "chief" as const, conversationId: api.conversationId, dockId: prepared.dockId,
 					outputIds: args.output_rule?.map(rule => rule.id) ?? [] };
 				const child = await spawn(tx, state, id, { ownership: { kind: "conversation" }, conversationId: api.conversationId, background: true },
 					{ invocation: { map, definition, request, origin, ...(parameters === undefined ? {} : { parameters }),
 						...(files === undefined ? {} : { files }) } }, prepared);
-				return { callId: id, conversationId: child.conversationId };
+				return { callId: id, conversationId: child.conversationId, ...choices };
 			}, callContext);
 		}
 
@@ -644,11 +704,11 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			if (previous === undefined) taskLaunches[id] = { status: "starting" };
 			return previous;
 		}, callContext);
-		if (previous?.status === "started") return previous.receipt;
+		if (previous?.status === "started") return { ...previous.receipt, ...choices };
 		if (previous) return refuse(previous.status === "unconfirmed" ? previous.message : "Task startup was not confirmed. Check for an existing Agent before another delegation.");
 		let launch: Exclude<TaskLaunch, { status: "starting" }>;
 		try {
-			const receipt = copyJson(await launchTask({ delegationId: id, args: approval.args }));
+			const receipt = copyJson(await launchTask({ delegationId: id, args: approval.args, ...(review && { review }) }));
 			if (receipt === null || typeof receipt !== "object" || Array.isArray(receipt) || !text(receipt.launchId) || !text(receipt.stage)) {
 				throw new Error("Launcher did not return a startup receipt with a launch ID and stage");
 			}
@@ -657,7 +717,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			launch = { status: "unconfirmed", message: `Task startup was not confirmed: ${errorMessage(error)}. Check for an existing Agent before another delegation.` };
 		}
 		await api.commit(async tx => { (await tx.doc(document)).taskLaunches[id] = launch; }, callContext);
-		return launch.status === "started" ? launch.receipt : refuse(launch.message);
+		return launch.status === "started" ? { ...launch.receipt, ...choices } : refuse(launch.message);
 	}
 
 	function dispatchable(call: MapInvocation, nodeId: string, attemptId: string) {
@@ -1044,6 +1104,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				if (request) {
 					if (!matchesApprovalCall(request, tool, call.arguments, api)
 						|| (request.status === "pending" && !await approvalPending(tx, state, request))) return refuse("Approval no longer applies");
+					if (request.status === "refused" && request.tool === "chief_delegate" && request.decision?.approved === false && request.decision.feedback) {
+						return refuse(`Operator refused this operation: ${request.decision.feedback}`);
+					}
 					return request.status;
 				}
 				const operation = tool === "chief_delegate" ? chiefProposal : nodeApprovalOperation(state, api.conversationId, call.arguments);
@@ -1212,6 +1275,45 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				return pending;
 			}, context);
 		},
+		async delegationReceipt(id, requestId) {
+			const approval = own((await readState(context)).approvals, id);
+			if (approval?.tool !== "chief_delegate" || approval.decision?.requestId !== requestId) return null;
+			return approval.decision.approved;
+		},
+		async decideDelegation(id, input) {
+			if (!text(id) || !record(input) || !text(input.requestId) || !/^[a-f0-9]{32}$/.test(input.requestId)
+				|| typeof input.approved !== "boolean" || (input.approved
+					? !only(input, ["requestId", "approved", "selection"]) || !record(input.selection)
+					: !only(input, ["requestId", "approved", "feedback"]) || (input.feedback !== undefined && typeof input.feedback !== "string"))) {
+				return invalidDecision("Expected a delegation request ID and either an approved selection or a refusal");
+			}
+			const decision = copyJson(input) as DelegationDecision;
+			const approval = decisionTarget(await readState(context), id, decision);
+			if (approval.decision) return approval.decision.approved;
+			const original = operator?.proposal(approval.plan.message);
+			if (!original || !authorizeChief) return staleDecision();
+			await authorizeChief();
+			let saved: RecordedDecision;
+			if (decision.approved) {
+				const { digest, adopted } = await reviewDelegation(approval, original, decision.selection);
+				saved = { ...decision, digest, adopted };
+			} else saved = decision;
+			return activeHarness().commit(async tx => {
+				const state = await tx.doc(document);
+				const current = decisionTarget(state, id, decision);
+				if (current.decision) return current.decision.approved;
+				for (const key in state.approvals) {
+					const other = state.approvals[key];
+					if (other.tool === "chief_delegate" && other.decision?.requestId === decision.requestId) return staleDecision();
+				}
+				if (!await approvalPending(tx, state, current)) return staleDecision();
+				const sent = await tx.signal(current.taskId as TaskId, answer, id, decision.approved);
+				if (sent !== "delivered") return staleDecision();
+				current.decision = saved;
+				current.status = saved.approved ? "approved" : "refused";
+				return saved.approved;
+			}, context);
+		},
 		async answerApproval(id, approved, parameters) {
 			if (!text(id) || typeof approved !== "boolean") throw new TypeError("Expected an approval ID and a boolean answer");
 			if (parameters !== undefined && !record(parameters)) throw new TypeError("Expected a Map parameter object");
@@ -1227,7 +1329,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			return runtime.commit(async tx => {
 				const state = await tx.doc(document);
 				const approval = own(state.approvals, id);
-				if (!approval) return false;
+				if (!approval || (approval.tool === "chief_delegate" && (approval.decision || operator?.proposal(approval.plan.message)))) return false;
 				const decision = approved ? "approved" : "refused";
 				if (approval.status !== "pending") return approval.status === decision;
 				if (approval.tool === "chief_delegate") {
