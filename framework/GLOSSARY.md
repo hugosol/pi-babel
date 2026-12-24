@@ -1,15 +1,22 @@
 # Semantic Extension Framework
 
-The cross-harness framework: pi-pidgin maintains one in-repository framework source tree for replacement extensions containing semantic behaviors and pi/oh-my-pi adapters. A standalone extension generator is a possible later distribution feature, not part of the initial framework.
+Pi-Babel gives extensions a common language for behavior across harnesses.
 
 ## Language
+
+**Pi-Babel**:
+The project that defines shared semantics for extension behavior across `omp`, `pi`, and `pi-durable`. Its name recalls the common language people spoke as they built the Tower of Babel.
+
+**Shared semantics（共同语义）**:
+The meaning of an extension behavior that stays the same wherever that behavior is supported. Harnesses can express the same behavior differently and support different sets of behaviors.
+_Avoid_: identical native APIs, feature parity
 
 **Semantic extension framework（语义扩展框架）**:
 The shared harness foundation that owns extension behavior contracts and their mappings to supported harnesses.
 _Avoid_: standalone generated extension, copy-pasted template, native API wrapper
 
 **Harness（宿主）**:
-The program that discovers and runs extensions and exposes the native capability surface they adapt to; the supported harnesses are `pi` and `oh-my-pi`. A harness is distinct from an agent session (`ctx.agent`) and its subagents.
+The program that runs extensions and exposes the native capabilities they use. Pi, OMP, and Pi Durable are harnesses, distinct from the agent sessions and subagents they run.
 _Avoid_: agent runtime (legacy name), host (ambiguous with OS/process host), agent, platform
 
 **Framework capability（框架能力）**:

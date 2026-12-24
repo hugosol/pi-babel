@@ -16,7 +16,7 @@
  * adapter hands over its assembly's `startupPolicy`, and the framework's own effects — State,
  * persistence, marker, prompt contribution, registrations, diagnostics — are observed through
  * that same double. The two real consumers are bound: codebase-tools is the pure declarative
- * State consumer, connect-bot the external-effect consumer whose factory must not run for a
+ * State consumer, connect-argo the external-effect consumer whose factory must not run for a
  * refused policy.
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -24,7 +24,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { CODEBASE_TOOLS } from "../../extensions/codebase-tools/definition";
-import { CONNECT_BOT } from "../../extensions/connect-bot/definition";
+import { CONNECT_ARGO } from "../../extensions/connect-argo/definition";
 import type { BindingResult } from "../../framework/runtime/port";
 import type { OwnerReference } from "../../framework/interface/state";
 import { REPO_ROOT } from "../harness-dock/baseline";
@@ -38,7 +38,7 @@ const START = { event: { kind: "session_start", reason: "initial" } } as const;
 
 /** The lines each real consumer's declaration renders while its value holds. */
 const CODEBASE_TOOLS_MARKER = "◈ codeBaseTools";
-const CONNECT_BOT_MARKER = "🤖 connectBot";
+const CONNECT_ARGO_MARKER = "⚓ connectArgo";
 
 /** The prompt slot codebase-tools' enabled State selects on the first run. */
 const CODEBASE_TOOLS_INIT = `${CODEBASE_TOOLS.id}:init`;
@@ -77,16 +77,16 @@ function configDetails(result: BindingResult): readonly string[] {
 	);
 }
 
-/** A factory for connect-bot that records whether the binding reached it. */
-function connectBotFactory(): {
-	readonly factory: () => { readonly commands: { readonly "connect-bot": { readonly run: () => void } } };
+/** A factory for connect-argo that records whether the binding reached it. */
+function connectArgoFactory(): {
+	readonly factory: () => { readonly commands: { readonly "connect-argo": { readonly run: () => void } } };
 	readonly calls: () => number;
 } {
 	let calls = 0;
 	return {
 		factory: () => {
 			calls += 1;
-			return { commands: { "connect-bot": { run: () => {} } } };
+			return { commands: { "connect-argo": { run: () => {} } } };
 		},
 		calls: () => calls,
 	};
@@ -95,7 +95,7 @@ function connectBotFactory(): {
 describe("only the loaded extension's block is read and validated (P5)", () => {
 	test("an illegal block for an extension this process did not load leaves the loaded block in force", async () => {
 		const file = policyDocument(
-			["codebase-tools:", "  enabled: true", "connect-bot:", '  enabled: "yes"', ""].join("\n"),
+			["codebase-tools:", "  enabled: true", "connect-argo:", '  enabled: "yes"', ""].join("\n"),
 		);
 		const port = portDouble();
 
@@ -122,10 +122,10 @@ describe("a loaded block that is missing, illegal or unparseable refuses that bi
 	test("a missing policy document refuses the binding with a visible configuration failure and no business effect", () => {
 		const absent = path.join(mkdtempSync(path.join(tmpdir(), "startup-policy-absent-")), "absent.yaml");
 		policyDirectories.push(path.dirname(absent));
-		const bot = connectBotFactory();
+		const bot = connectArgoFactory();
 		const port = portDouble();
 
-		const result = port.bind(CONNECT_BOT, {
+		const result = port.bind(CONNECT_ARGO, {
 			startupPolicy: absent,
 			config: REPOSITORY,
 			factory: bot.factory,
@@ -135,7 +135,7 @@ describe("a loaded block that is missing, illegal or unparseable refuses that bi
 		expect(configDetails(result)).toEqual([`the startup policy file "${absent}" does not exist`]);
 		// The failure is visible on the non-model channel, not silently swallowed.
 		expect(port.diagnostics).toHaveLength(1);
-		expect(port.diagnostics[0]).toContain(`${CONNECT_BOT.id}: configuration error (config)`);
+		expect(port.diagnostics[0]).toContain(`${CONNECT_ARGO.id}: configuration error (config)`);
 		expect(port.diagnostics[0]).toContain("does not exist");
 
 		// Nothing of the external-effect consumer's business began: no factory, no command, no
@@ -151,7 +151,7 @@ describe("a loaded block that is missing, illegal or unparseable refuses that bi
 	test("a non-boolean enabled refuses only the loaded extension's block", async () => {
 		// The document parses and the other block is valid; the refusal is this binding's own block.
 		const file = policyDocument(
-			["codebase-tools:", '  enabled: "true"', "connect-bot:", "  enabled: false", ""].join("\n"),
+			["codebase-tools:", '  enabled: "true"', "connect-argo:", "  enabled: false", ""].join("\n"),
 		);
 		const port = portDouble();
 
@@ -189,14 +189,14 @@ describe("a loaded block that is missing, illegal or unparseable refuses that bi
 describe("a valid adjacent extension keeps running when another block is refused (P34)", () => {
 	test("the refused consumer contributes nothing while the valid consumer's own command still works", () => {
 		const file = policyDocument(
-			["codebase-tools:", "  enabled: true", "connect-bot:", '  enabled: "true"', ""].join("\n"),
+			["codebase-tools:", "  enabled: true", "connect-argo:", '  enabled: "true"', ""].join("\n"),
 		);
 
 		// The external-effect consumer's block is illegal: its binding is refused before its
 		// factory could build the command or the panel registration lifecycle.
-		const refusedFactory = connectBotFactory();
+		const refusedFactory = connectArgoFactory();
 		const refusedPort = portDouble();
-		const refused = refusedPort.bind(CONNECT_BOT, {
+		const refused = refusedPort.bind(CONNECT_ARGO, {
 			startupPolicy: file,
 			config: REPOSITORY,
 			factory: refusedFactory.factory,
@@ -223,7 +223,7 @@ describe("a valid adjacent extension keeps running when another block is refused
 describe("an unparseable source in one entrypoint is not another entrypoint's document (P34)", () => {
 	test("a broken manual document refuses its binding while the automatic document still enables its own", () => {
 		const brokenManual = policyDocument(["codebase-tools:", "  enabled: [", ""].join("\n"));
-		const validAutomatic = policyDocument(["connect-bot:", "  enabled: true", ""].join("\n"));
+		const validAutomatic = policyDocument(["connect-argo:", "  enabled: true", ""].join("\n"));
 
 		// Each entrypoint states the document its mode selected: the unparseable one is not made
 		// to answer for the other, and the other is not a block of the unparseable document.
@@ -232,11 +232,11 @@ describe("an unparseable source in one entrypoint is not another entrypoint's do
 
 		let startupCalls = 0;
 		const automaticPort = portDouble();
-		const automatic = automaticPort.bind(CONNECT_BOT, {
+		const automatic = automaticPort.bind(CONNECT_ARGO, {
 			startupPolicy: validAutomatic,
 			config: REPOSITORY,
 			factory: () => ({
-				commands: { "connect-bot": { run: () => {} } },
+				commands: { "connect-argo": { run: () => {} } },
 				startup: delivery => {
 					startupCalls += 1;
 					delivery.capability.state.write(true);
@@ -248,6 +248,6 @@ describe("an unparseable source in one entrypoint is not another entrypoint's do
 		const start = automaticPort.deliverSession(OWNER, START);
 		expect(automaticPort.state.view(OWNER.key).read("enabled")).toBe(true);
 		expect(startupCalls).toBe(1);
-		expect(start.markers.flat()).toContain(CONNECT_BOT_MARKER);
+		expect(start.markers.flat()).toContain(CONNECT_ARGO_MARKER);
 	});
 });

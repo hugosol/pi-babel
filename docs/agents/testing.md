@@ -29,7 +29,7 @@ Read `package.json` for existing script names. Use a direct test-directory comma
 
 Use `bun run test` for full-repository regression: the package script owns the repository's test scheduling and isolation policy. It runs the complete discovered suite with at most four parallel files, matching the real-host dock worker bound; this limits simultaneous native processes without changing test deadlines or excluding cases. Keep `bun test <file-or-directory>` for focused validation; bare `bun test` bypasses the full-suite policy.
 
-The full-repository and dock scripts, including their serial variants, remove inherited `PI_ARGONAUTS_LAUNCH_ID`, `PI_ARGONAUTS_LAUNCH_TARGET_ID`, and `PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT` from the test process. They preserve paired backend paths. Direct `bun test` commands bypass this isolation. When running focused tests from a managed session, clear those three variables for the test command only.
+The full-repository and dock scripts, including their serial variants, remove inherited `PI_ARGONAUTS_LAUNCH_ID`, `PI_ARGONAUTS_LAUNCH_TARGET_ID`, and `PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT` from the test process. They preserve paired backend paths. Direct `bun test` commands bypass this isolation. When running focused tests from a managed session, clear those three variables for the test command only.
 
 The canonical full-suite script bounds execution to four workers. This changes scheduling only: keep every case, assertion, and deadline, and retain earlier failed runs rather than treating a later pass as a retry of a business decision.
 
@@ -86,10 +86,10 @@ Use `bun test tests/workflow-agent/native-workflow.test.ts` for pi-durable Map m
 
 ## Agent identity and transport
 
-Use Bun 1.4.4 and installed launchers only. `bun test tests/harness-dock/connect-bot-lifecycle.test.ts`
+Use Bun 1.4.4 and installed launchers only. `bun test tests/harness-dock/connect-argo-lifecycle.test.ts`
 drives real OMP new, branch, and switch hooks, plus an authenticated node report before and after
 transfer. `bun test tests/harness-dock/session-ready.test.ts -t 'installed Pi releases managed admission before registering the replacement native runtime'`
-drives the actual Pi TUI, with both Connect Bot wrappers loaded. The Pi case checks one managed
+drives the actual Pi TUI, with both Connect Argo wrappers loaded. The Pi case checks one managed
 registration, release and new authority across `/new`, and explicit fresh admission after off. Both use loopback peers and
 controlled providers. They do not exercise real model behavior or backend role policy.
 
@@ -107,7 +107,7 @@ backend fixtures read credentials from the invocation-owned Herdr fixture receip
 
 In `pi-argonauts-tester`, use `python run.py --pi-argonauts-worktree "$BOT" accept-node-approval-report`
 for isolated dual-host approval and report acceptance. Set `$BOT` to the absolute
-`pi-argonauts` worktree path. Supply the pi-pidgin worktree, the production backend from `$BOT`, explicit installation paths, a new
+`pi-argonauts` worktree path. Supply the Pi-Babel worktree, the production backend from `$BOT`, explicit installation paths, a new
 evidence directory, and the explicit model configuration
 `{"mode":"controlled","scope":"ticket-10-native-mechanics"}`. Controlled choices
 exercise the installed hosts and shipped tools, not real-model business judgment.
@@ -131,7 +131,7 @@ Keep the existing quiet-window policy for this cross-repository runner as well.
 ## Native approval lifecycle acceptance
 
 In `pi-argonauts-tester`, use `python run.py --pi-argonauts-worktree "$BOT" accept-node-approval-lifecycle`.
-Set `$BOT` to the absolute `pi-argonauts` worktree path. Supply the pi-pidgin worktree, the current production build, isolated
+Set `$BOT` to the absolute `pi-argonauts` worktree path. Supply the Pi-Babel worktree, the current production build, isolated
 host paths, authorized model configuration and a new evidence directory. The
 Codex wrapper's `--scenario node-approval-lifecycle` requires explicitly
 authorized readonly authentication; never copy credentials or retry decisions.
@@ -167,7 +167,7 @@ Save run-specific evidence, acceptance results, rehearsal records, and test logs
 
 For coordinated file writes, seeing the expected published document does not mean the writer has released its lock. Tests that compare settled directory contents must also observe lock cleanup before taking the baseline; do not snapshot transient write resources or compensate by extending deadlines. Observe actual filesystem publication for asynchronous persistence assertions instead of assuming a fixed number of immediate turns is enough for disk I/O; keep the test's existing deadline and release observers on completion or teardown. When provider requests follow asynchronous disk initialization, await the fixture's actual request-arrival promise rather than spending a fixed count of immediate turns before the requests can begin. Late-register receipt checks distinguish registration state reports from legitimate round-edge reports before disconnect: observe the registration reason, then snapshot the state pushes at confirmed disconnect and require no new pushes after releasing the stale receipt. Apply the same publication boundary to accounting, terminal-round restoration, and runtime-gap assertions so an unfinished write cannot leak into the next case's storage root. With fake timers, publication observers must wait for lock cleanup before advancing into the next Round; bound operator-action waits with a monotonic real clock, not a captured `Date.now` that another test file may already have faked.
 
-A connected notice or rendered marker does not establish that the panel has received the asynchronous initial state request. Connect-bot startup checks must observe that request within the existing bounded wait before asserting its count; do not infer remote publication from local presentation.
+A connected notice or rendered marker does not establish that the panel has received the asynchronous initial state request. Connect-argo startup checks must observe that request within the existing bounded wait before asserting its count; do not infer remote publication from local presentation.
 
 Held-response disconnect and heartbeat follow-up cases must first establish a successful registration. Use the shipped request budget for that healthy setup and hold only the unregister or heartbeat answer beyond it; reserve deliberately tight setup budgets for registration-timeout cases. Fail explicitly if setup did not arm the session, rather than treating a failed registration as evidence about follow-up requests or waiting for a disconnect notification that an unconnected session never emits. Keep the existing test deadline. For an already-begun write crossing a close-out deadline, establish the real lock-held update before starting disposal; filesystem setup latency must not stand in for the behavior under that deadline.
 1. Complete focused runs and any fault injection; restore injected changes before starting final regression.

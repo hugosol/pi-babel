@@ -8,7 +8,7 @@ import { defineExtension } from "../../framework/interface";
 import { agentCredentials, openAgentConnection } from "../../extensions/agent-connection";
 import { NODE_AGENT } from "../../extensions/workflow-agent/node-agent/definition";
 import { NODE_IMPLEMENTATION } from "../../extensions/workflow-agent/node-agent/shared-logic/implementation";
-import { ompDouble } from "../connect-bot/support/omp-double";
+import { ompDouble } from "../connect-argo/support/omp-double";
 
 // Seam: shipped node implementation through the native OMP adapter, with only HTTP and
 // the host loader doubled. A register receipt exists before the backend publishes the node
@@ -33,7 +33,7 @@ test("session-identity-fork-groups P32/P47 requires authenticated node readback 
 		return Response.json({ runId: "current-run-56", nodeId: "current-node-56", executionId: "current-execution-56", initialInput: "do not replay initial input", token });
 	} });
 	const config = join(directory, "workflow.yaml");
-	writeFileSync(config, `endpoint: "${server.url.origin}"\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\nreportConfirmationTimeoutMs: 2000\napproveConfirmationTimeoutMs: 2000\n`);
+	writeFileSync(config, `endpoint: "${server.url.origin}"\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 2000\n`);
 	const host = ompDouble();
 	const ctx = host.context({ sessionId, cwd: directory });
 	const lease = openAgentConnection(nativeSessionScope(ctx.sessionManager), sessionId, agentCredentials(agentId, token), { business: true, roleReadiness: "required" });

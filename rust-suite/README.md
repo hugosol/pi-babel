@@ -1,6 +1,6 @@
 # Rust Suite for OMP
 
-在 Pi-Argonauts 的 OMP Task 中选择 **Rust**。让 `core.agent.toolkit` 指向已准备好依赖的 pi-pidgin 根目录。无需安装 pstack 或 Claude Code。仅启动不会调用 Skill 或提出问题。
+在 Pi-Argonauts 的 OMP Task 中选择 **Rust**。让 `core.agent.toolkit` 指向已准备好依赖的 Pi-Babel 根目录。无需安装 pstack 或 Claude Code。仅启动不会调用 Skill 或提出问题。
 
 独立启动时，在项目目录把以下参数交给已安装的 `omp`，将 `<suite>` 换成本目录的绝对路径。如果项目技能源还不存在，省略最后一项。
 
@@ -35,6 +35,6 @@
 
 ## 更新固定资料
 
-参照[维护命令](../suite-generation/README.md)比较上游、更新快照、审阅映射，再执行 `bun run rust:build` 和 `bun run rust:check`。从 pi-pidgin 根运行 `bun test tests/rust` 检查命令、固定资料、项目技能和缓存。宿主验证使用 `bun test tests/harness-dock/rust-suite.test.ts tests/harness-dock/rust-tools.test.ts tests/harness-dock/rust-project.test.ts tests/harness-dock/rust-terminal.test.ts`，受控 provider 只验证原生机制。
+参照[维护命令](../suite-generation/README.md)比较上游、更新快照、审阅映射，再执行 `bun run rust:build` 和 `bun run rust:check`。从 Pi-Babel 根运行 `bun test tests/rust` 检查命令、固定资料、项目技能和缓存。宿主验证使用 `bun test tests/harness-dock/rust-suite.test.ts tests/harness-dock/rust-tools.test.ts tests/harness-dock/rust-project.test.ts tests/harness-dock/rust-terminal.test.ts`，受控 provider 只验证原生机制。
 
 [来源清单](generated/SOURCES.json)记录固定提交和逐项授权。上游以[插件元数据](generated/licenses/upstream.json)声明 MIT，但该提交没有独立的 LICENSE 文件。交付附带[标准 MIT 许可文本](generated/LICENSE)，署名取自上游作者信息。不要直接修改 `generated/`。

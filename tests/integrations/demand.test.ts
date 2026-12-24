@@ -586,10 +586,10 @@ export const MISSING = defineExtension({
 			expect(codebaseIds).toContain(id);
 		}
 
-		const connectBot = analyzeDemand({ root, extension: "connect-bot" });
-		expect(connectBot.extension).toBe("connect-bot");
-		expect(connectBot.diagnostics).toEqual([]);
-		const connectBotIds = contractIds(connectBot);
+		const connectArgo = analyzeDemand({ root, extension: "connect-argo" });
+		expect(connectArgo.extension).toBe("connect-argo");
+		expect(connectArgo.diagnostics).toEqual([]);
+		const connectArgoIds = contractIds(connectArgo);
 		for (const id of [
 			"port:onSession",
 			"port:onRound",
@@ -599,10 +599,10 @@ export const MISSING = defineExtension({
 			"delivery:command.feedback.notify",
 			"delivery:command.canAcceptInput",
 		]) {
-			expect(connectBotIds).toContain(id);
+			expect(connectArgoIds).toContain(id);
 		}
 		// The session-start idle query comes from the extension's native context, not this delivery.
-		expect(connectBotIds).not.toContain("delivery:session.canAcceptInput");
+		expect(connectArgoIds).not.toContain("delivery:session.canAcceptInput");
 	}, 30_000);
 
 	test("accepts an extension directory or a source file without a discovery entry", () => {

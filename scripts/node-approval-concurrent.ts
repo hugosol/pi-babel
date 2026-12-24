@@ -27,7 +27,7 @@ if (!header?.cwd || !existsSync(header.cwd)) throw new Error("Owned native histo
 const root = { ...ownedRoot, workDir: header.cwd };
 const env: Record<string, string | undefined> = Object.fromEntries(["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"].map(name => [name, root.path]));
 env.OMP_CODING_AGENT_DIR = root.agentDir;
-for (const key of ["PI_ARGONAUTS_LAUNCH_ID", "PI_ARGONAUTS_LAUNCH_TARGET_ID", "PI_ARGONAUTS_CONNECT_BOT_ENTRYPOINT"]) env[key] = undefined;
+for (const key of ["PI_ARGONAUTS_LAUNCH_ID", "PI_ARGONAUTS_LAUNCH_TARGET_ID", "PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT"]) env[key] = undefined;
 for (const name of ["models.json", "models.yml", "settings.json", "config.yml"]) {
 	const source = join(config.agent, name);
 	if (existsSync(source)) copyFileSync(source, join(root.agentDir, name));
@@ -37,7 +37,7 @@ writeFileSync(join(root.agentDir, "settings.json"), JSON.stringify({ sessionDir:
 let session: ControlledSession | PiSession | undefined;
 const evidence: Record<string, unknown> = { scope: "Controlled provider; actual installed native Session and shipped approve tool", config, root: root.path, passed: false, cleanupErrors: [] };
 try {
-	const entries = [join(config.deployment, `entrypoints/${config.host}/connect-bot.ts`), join(config.deployment, `entrypoints/${config.host}-auto/node-agent.ts`)];
+	const entries = [join(config.deployment, `entrypoints/${config.host}/connect-argo.ts`), join(config.deployment, `entrypoints/${config.host}-auto/node-agent.ts`)];
 	session = config.host === "omp"
 		? await ControlledSession.start({ harness: await resolveInstalledOmp(), runRoot: root, extensions: entries, model: "ticket10/mechanical", env })
 		: await PiSession.start({ cli: resolvePiCli(), runRoot: root, entrypoint: entries, selector: "ticket10/mechanical", env });

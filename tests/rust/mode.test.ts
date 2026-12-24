@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type { OmpExtensionFactory, OmpRunInitiationHandler, OmpSessionEntry } from "../../adapters/omp";
-import { ompDouble } from "../connect-bot/support/omp-double";
+import { ompDouble } from "../connect-argo/support/omp-double";
 
 const generated = join(import.meta.dir, "../../rust-suite/generated");
 

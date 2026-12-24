@@ -1,7 +1,8 @@
 # Semantic Extension Framework
 
-The shared harness foundation that owns extension behavior contracts and their mappings to the
-supported harnesses (`pi` and `oh-my-pi`). Extensions import this source directly (see
+Pi-Babel defines extension behavior and maps it to each harness. Pi and OMP provide interactive
+extension capabilities. Pi Durable maps only [Tool and Prompt contributions](docs/integration-check.md).
+Extensions import this source directly (see
 [ADR 0002](../docs/adr/0002-semantic-extension-framework.md)); the framework must never depend on an
 individual extension.
 
@@ -82,11 +83,11 @@ human runs them:
 | --- | --- | --- |
 | H1 | Interactive TUI acceptance of the extension-visible behavior (marker, notify, the command) | Pending human run |
 | H2 | `openai-codex` layer-2 capture: one real chatgpt.com round trip with a real credential | Pending human run (unverified if no credential) |
-| H3 | Permanent cutover, once per migrated extension (remove its superseded implementation + make sure the new discovery root is configured + restart) and a cutover smoke | Pending human run; blocked until H1 passes (connect-bot: until its acceptance round is recorded) |
+| H3 | Permanent cutover, once per migrated extension (remove its superseded implementation + make sure the new discovery root is configured + restart) and a cutover smoke | Pending human run; blocked until H1 passes (connect-argo: until its acceptance round is recorded) |
 | H4 | Maintainer explicitly replaces the single supported version and updates the support record | Pending maintainer action |
 
 Run them in order. H3 is blocked until H1 passes; it covers both migrated extensions and runs
-per extension (codebase-tools first, then connect-bot). H4 is the same explicit action as step 4 of
+per extension (codebase-tools first, then connect-argo). H4 is the same explicit action as step 4 of
 [Upgrading the supported harness](#upgrading-the-supported-harness).
 
 **The model-cost migration is a separate, later acceptance round** with its own H1 (real interactive
@@ -107,9 +108,9 @@ environment variable. The `--no-extensions -e` pair is the explicit-only root de
 The per-extension runbooks that carry H1 and H3 are:
 
 - codebase-tools: [`extensions/codebase-tools/README.md`](../extensions/codebase-tools/README.md#h1--interactive-tui-acceptance-visual)
-- connect-bot: [`extensions/connect-bot/README.md`](../extensions/connect-bot/README.md#h1d--automatic-startup-interactive-acceptance-p18-p19-visual)
+- connect-argo: [`extensions/connect-argo/README.md`](../extensions/connect-argo/README.md#h1d--automatic-startup-interactive-acceptance-p18-p19-visual)
   for the automatic startup's marker/failure display, and
-  [`#h3b`](../extensions/connect-bot/README.md#h3b--cut-over-connect-bot) for the cutover round
+  [`#h3b`](../extensions/connect-argo/README.md#h3b--cut-over-connect-argo) for the cutover round
 
 ### H2 — openai-codex layer-2 real-credential delivery
 
@@ -145,15 +146,15 @@ These two steps are shared by every extension's cutover. Run them once, with the
 repeat the restart after any of these changes:
 
 1. Add the new discovery root: add an entry for
-   `E:/Developer/myhub/pi-pidgin/entrypoints/omp` to the `extensions:` list of the formal agent
+   `E:/Developer/myhub/pi-babel/entrypoints/omp` to the `extensions:` list of the formal agent
    configuration `~/.omp/agent/config.yml`. That one root carries one thin entrypoint per migrated
-   extension (`codebase-tools.ts`, `connect-bot.ts`), so it is added once for both cutovers.
+   extension (`codebase-tools.ts`, `connect-argo.ts`), so it is added once for both cutovers.
 2. Restart the harness as a whole process — there is no hot reload and the discovery root is
    never swapped inside a running process.
 
 The per-extension runbooks are
 [H3a — cut over codebase-tools](../extensions/codebase-tools/README.md#h3a--cut-over-codebase-tools)
-and [H3b — cut over connect-bot](../extensions/connect-bot/README.md#h3b--cut-over-connect-bot).
+and [H3b — cut over connect-argo](../extensions/connect-argo/README.md#h3b--cut-over-connect-argo).
 
 Automatic contrast: the deployment/mutual-exclusion checks in
 [`tests/framework/deployment.test.ts`](../tests/framework/deployment.test.ts) and the mechanism

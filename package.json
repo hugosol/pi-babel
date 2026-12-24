@@ -1,5 +1,5 @@
 {
-  "name": "pi-pidgin",
+  "name": "pi-babel",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",

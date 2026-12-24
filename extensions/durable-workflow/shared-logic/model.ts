@@ -1,54 +1,53 @@
-import type { ChiefDelegateArguments } from "../../workflow-agent/common/chief-tool-contract";
+import type { ChiefDelegateArguments, ChiefParameters } from "../../workflow-agent/common/chief-tool-contract";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
-
-export type MapParameterPropertyType = "string" | "number" | "integer" | "boolean";
-export type MapParameterProperty = {
-	readonly type: MapParameterPropertyType;
+export type JsonObject = { [key: string]: JsonValue };
+export type OutputBinding = { id: string; path: string };
+export type FileBinding = OutputBinding & { dockId?: string };
+export type MapVariable = {
+	readonly id: string;
 	readonly description?: string;
-	readonly minLength?: number;
+	readonly default?: { text: string } | { path: string; dock_id?: string };
 };
-export type MapParameterSchema = {
-	readonly type: "object";
-	readonly properties?: Record<string, MapParameterProperty>;
-	readonly required?: string[];
-	readonly additionalProperties?: boolean;
-};
-export type MapParameterInput = {
+export type MapInput = {
 	readonly id: string;
 	readonly required: boolean;
-	readonly schema?: MapParameterSchema;
+	readonly mode: "text" | "file";
+	readonly description?: string;
 };
 
-type NodeFields = {
+type Bindings = {
+	readonly inputBindings: Readonly<Record<string, string>>;
+	readonly outputBindings: Readonly<Record<string, string>>;
+};
+
+type NodeFields = Bindings & {
 	readonly approval: "auto" | "manual";
 	readonly request?: string;
 	readonly map?: string;
 	readonly target?: JsonObject;
-	readonly parameterBindings?: Readonly<Record<string, string>>;
 	readonly autoClose?: boolean;
 	readonly end?: boolean;
 };
 
 export type NodeDefinition = NodeFields & { readonly outputs: readonly string[]; readonly dependsOn?: readonly string[] };
 
-export type MapDefinition = {
+export type MapDefinition = Bindings & {
 	readonly limit: number;
+	readonly variables: readonly MapVariable[];
+	readonly inputs: readonly MapInput[];
 	readonly outputs: readonly string[];
 	readonly nodes: Readonly<Record<string, NodeDefinition>>;
 	readonly request?: string;
-	readonly inputs?: readonly MapParameterInput[];
 };
 
-export type FrozenMapDefinition = Omit<MapDefinition, "outputs" | "nodes" | "inputs"> & {
+export type FrozenMapDefinition = Omit<MapDefinition, "outputs" | "nodes" | "inputs" | "variables"> & {
 	outputs: string[];
 	nodes: Record<string, NodeFields & { outputs: string[]; dependsOn?: string[] }>;
-	inputs?: MapParameterInput[];
+	inputs: MapInput[];
+	variables: MapVariable[];
 };
 
-export type JsonObject = { [key: string]: JsonValue };
-export type OutputBinding = { id: string; path: string };
-export type FileBinding = { id: string; path: string; dockId?: string };
 export type WorkflowModel = { provider: string; modelId: string };
 type ChiefDelegationPreview = { title: string; message: string };
 export type ChiefDelegationPlan = ChiefDelegationPreview & ({ kind: "task" } | {
@@ -58,7 +57,7 @@ export type ChiefDelegationPlan = ChiefDelegationPreview & ({ kind: "task" } | {
 	request: string;
 	dockId?: string;
 	managerTaskId?: string;
-	parameters?: JsonObject;
+	parameters?: ChiefParameters;
 	files?: FileBinding[];
 	instructions?: string;
 	thinkingLevel?: WorkflowThinking;
@@ -66,7 +65,7 @@ export type ChiefDelegationPlan = ChiefDelegationPreview & ({ kind: "task" } | {
 	model?: WorkflowModel;
 });
 type ApprovedChiefPlan = (ChiefDelegationPreview & { kind: "task" })
-	| (ChiefDelegationPreview & { kind: "map"; dockId?: string; managerTaskId?: string; inputs?: MapParameterInput[]; parameters?: JsonObject });
+	| (ChiefDelegationPreview & { kind: "map"; dockId?: string; managerTaskId?: string; inputs?: MapInput[]; parameters?: ChiefParameters });
 
 export type ParentNode = { callId: string; nodeId: string; attemptId: string };
 export type WorkflowRole = { origin: "root" }
@@ -88,6 +87,7 @@ export type NodeDispatch = {
 	collected: boolean;
 	latestReportIndex?: number;
 	autoClose?: AutoCloseFact;
+	files: FileBinding[];
 	outputs: OutputBinding[];
 } & ({ decision: "pending" } | { decision: "completed"; reason: string });
 
@@ -98,6 +98,7 @@ export type WorkflowReport = {
 	body: string;
 	canComplete: boolean;
 	outputs: OutputBinding[];
+	missing: string[];
 };
 
 export type Collection = {
@@ -120,15 +121,42 @@ export type MapInvocation = {
 	taskId: number;
 	conversationId: number;
 	request: string;
-	parameters?: JsonObject;
+	parameters?: ChiefParameters;
 	files?: FileBinding[];
+	bindings: FileBinding[];
 	nodes: Record<string, NodeDispatch>;
 	reports: WorkflowReport[];
 	checked: number;
 	waiter: null | { taskId: number; key: string };
 } & ({ status: "active"; outputs: [] } | { status: "finished"; outputs: OutputBinding[] });
 
-export type ApprovalOperation = { tool: "chief_delegate"; args: ChiefDelegateArguments; target: { kind: "chief" }; plan: ApprovedChiefPlan }
+export type DelegationSelection = { dock: string; userInput: string } & ({
+	kind: "map";
+	mapFile: string;
+	expectedMapSource: string;
+	managerTaskId: string;
+	parameters?: ChiefParameters;
+	fileInputs?: OutputBinding[];
+} | {
+	kind: "task";
+	taskId: string;
+	expectedTask: JsonObject;
+	quickTitle: string;
+	harness: string;
+	suite: string | null;
+	model: string;
+	thinking: string;
+	skill: string | null;
+	skillArgs: string;
+	fileInputs: OutputBinding[];
+	outputRule: { id: string }[];
+});
+type Refusal = { requestId: string; approved: false; feedback?: string };
+type Approval = { requestId: string; approved: true; selection: DelegationSelection };
+export type DelegationDecision = Approval | Refusal;
+export type RecordedDecision = (Approval & { digest: string; adopted: JsonObject }) | Refusal;
+
+export type ApprovalOperation = { tool: "chief_delegate"; args: ChiefDelegateArguments; target: { kind: "chief" }; plan: ApprovedChiefPlan; decision?: RecordedDecision }
 	| { tool: "approve"; args: Record<string, never>; target: { kind: "node"; parent: ParentNode } };
 export type WorkflowApproval = ApprovalOperation & {
 	id: string;
@@ -169,7 +197,7 @@ export function own<T>(values: Readonly<Record<string, T>>, key: string): T | un
 }
 
 function name(value: unknown): value is string {
-	return text(value) && value !== "__proto__" && value !== "constructor" && value !== "prototype";
+	return text(value) && value === value.trim() && value !== "__proto__" && value !== "constructor" && value !== "prototype";
 }
 
 function checkNames(value: unknown, field: string): asserts value is string[] {
@@ -192,94 +220,75 @@ function rejectCycles(keys: readonly string[], next: (key: string) => readonly s
 	for (const key of keys) visit(key);
 }
 
-function mapParameterSchema(value: unknown): value is MapParameterSchema {
-	if (!record(value) || !only(value, ["type", "properties", "required", "additionalProperties"]) || value.type !== "object") return false;
-	if (value.properties !== undefined && (!record(value.properties) || !Object.entries(value.properties).every(([field, property]) =>
-		name(field) && record(property) && only(property, ["type", "description", "minLength"])
-		&& ["string", "number", "integer", "boolean"].includes(String(property.type))
-		&& (property.description === undefined || typeof property.description === "string")
-		&& (property.minLength === undefined || (property.type === "string" && typeof property.minLength === "number"
-			&& Number.isSafeInteger(property.minLength) && property.minLength >= 0))))) return false;
-	if (value.required !== undefined && (!Array.isArray(value.required) || !value.required.every(entry => name(entry)))) return false;
-	return value.additionalProperties === undefined || typeof value.additionalProperties === "boolean";
+function variable(value: unknown): value is MapVariable {
+	if (!record(value) || !only(value, ["id", "description", "default"]) || !name(value.id)
+		|| (value.description !== undefined && typeof value.description !== "string")) return false;
+	const initial = value.default;
+	return initial === undefined || (record(initial) && (
+		(only(initial, ["text"]) && typeof initial.text === "string") || (only(initial, ["path", "dock_id"])
+			&& text(initial.path) && (initial.dock_id === undefined || text(initial.dock_id)))));
 }
 
-function mapInputs(value: unknown): value is readonly MapParameterInput[] {
-	return Array.isArray(value) && value.every(input => record(input) && only(input, ["id", "required", "schema"])
-		&& name(input.id) && typeof input.required === "boolean"
-		&& (input.schema === undefined || mapParameterSchema(input.schema)));
+function mapInput(value: unknown): value is MapInput {
+	return record(value) && only(value, ["id", "required", "mode", "description"]) && name(value.id)
+		&& typeof value.required === "boolean" && (value.mode === "text" || value.mode === "file")
+		&& (value.description === undefined || typeof value.description === "string");
 }
 
-export function parameterErrors(inputs: readonly MapParameterInput[] | undefined, parameters: unknown): string[] {
-	if (!record(parameters)) return ["参数必须是 JSON 对象。"];
+export function parameterErrors(inputs: readonly MapInput[] | undefined, parameters: unknown): string[] {
+	if (!record(parameters)) return ["Expected an object of named text inputs"];
 	const errors: string[] = [];
-	const declared = new Map((inputs ?? []).map(input => [input.id, input]));
-	for (const key of Object.keys(parameters)) if (!declared.has(key)) errors.push(`不允许的参数：${key}。`);
-	for (const input of inputs ?? []) {
-		const value = parameters[input.id];
-		if (value === undefined) { if (input.required) errors.push(`${input.id} 缺少必填参数。`); continue; }
-		if (input.schema === undefined) continue;
-		for (const issue of parameterValueErrors(input.schema, value)) errors.push(`${input.id}：${issue}`);
+	for (const [id, value] of Object.entries(parameters)) {
+		const input = inputs?.find(input => input.id === id);
+		if (!input) errors.push(`input-undeclared: ${id}`);
+		else if (input.mode !== "text" || typeof value !== "string") errors.push(`Expected a text input for ${id}`);
 	}
 	return errors;
 }
 
-function parameterValueErrors(schema: MapParameterSchema, value: unknown): string[] {
-	if (!record(value)) return ["必须是 JSON 对象。"];
-	const errors: string[] = [];
-	for (const name of schema.required ?? []) if (!(name in value)) errors.push(`缺少必填字段 ${name}。`);
-	for (const [name, item] of Object.entries(value)) {
-		const property = schema.properties?.[name];
-		if (property === undefined) {
-			if (schema.additionalProperties === false) errors.push(`不允许的字段 ${name}。`);
-			continue;
-		}
-		if (property.type === "string") {
-			if (typeof item !== "string") errors.push(`${name} 必须是字符串。`);
-			else if (property.minLength !== undefined && Array.from(item).length < property.minLength) errors.push(`${name} 长度不足。`);
-		} else if (property.type === "number") {
-			if (typeof item !== "number" || !Number.isFinite(item)) errors.push(`${name} 必须是数字。`);
-		} else if (property.type === "integer") {
-			if (!Number.isInteger(item)) errors.push(`${name} 必须是整数。`);
-		} else if (typeof item !== "boolean") errors.push(`${name} 必须是布尔值。`);
-	}
-	return errors;
+function bindings(value: unknown, variables: Set<string>, ids?: string[]): value is Record<string, string> {
+	return record(value) && Object.entries(value).every(([key, id]) => name(key) && typeof id === "string" && variables.has(id))
+		&& (!ids || (Object.keys(value).length === ids.length && ids.every(id => own(value, id) !== undefined)));
 }
 
 export function validateDefinition(map: string, definition: unknown): asserts definition is FrozenMapDefinition {
-	if (!name(map) || !record(definition) || !only(definition, ["limit", "outputs", "nodes", "request", "inputs"])
+	if (!name(map) || !record(definition) || !only(definition, ["limit", "outputs", "nodes", "request", "inputs", "variables", "inputBindings", "outputBindings"])
 		|| typeof definition.limit !== "number" || !Number.isSafeInteger(definition.limit) || definition.limit <= 0
-		|| !record(definition.nodes) || (definition.request !== undefined && !text(definition.request))
-		|| (definition.inputs !== undefined && !mapInputs(definition.inputs))) throw new Error(`Invalid Map definition: ${map}`);
+		|| !record(definition.nodes) || (definition.request !== undefined && typeof definition.request !== "string")
+		|| !Array.isArray(definition.variables) || !definition.variables.every(variable)
+		|| !Array.isArray(definition.inputs) || !definition.inputs.every(mapInput)) throw new Error(`Invalid Map definition: ${map}`);
 	const { nodes, outputs } = definition;
-	if (definition.inputs !== undefined) checkNames(definition.inputs.map(input => input.id), `${map} inputs`);
-	const availableOutputs = new Set<string>();
+	const ids = definition.variables.map(item => item.id);
+	const inputIds = definition.inputs.map(input => input.id);
+	checkNames(ids, `${map} variables`);
+	checkNames(inputIds, `${map} inputs`);
+	checkNames(outputs, `${map} outputs`);
+	const variables = new Set(ids);
+	if (!bindings(definition.inputBindings, variables, inputIds) || !bindings(definition.outputBindings, variables, outputs)) {
+		throw new Error(`Invalid Map bindings: ${map}`);
+	}
 	const dependencies = new Map<string, string[]>();
 	for (const [nodeId, node] of Object.entries(nodes)) {
-		if (!name(nodeId) || !record(node) || !only(node, ["map", "target", "approval", "outputs", "request", "dependsOn", "parameterBindings", "autoClose", "end"])
-			|| (node.approval !== "auto" && node.approval !== "manual") || (node.request !== undefined && !text(node.request))
+		if (!name(nodeId) || !record(node) || !only(node, ["map", "target", "approval", "outputs", "request", "dependsOn", "inputBindings", "outputBindings", "autoClose", "end"])
+			|| (node.approval !== "auto" && node.approval !== "manual") || (node.request !== undefined && typeof node.request !== "string")
 			|| (node.map !== undefined && (!name(node.map) || node.target !== undefined))
 			|| (node.target !== undefined && !record(node.target))
 			|| (node.end !== undefined && typeof node.end !== "boolean")
-			|| (node.autoClose !== undefined && typeof node.autoClose !== "boolean")
-			|| (node.parameterBindings !== undefined && ((node.target === undefined && node.map === undefined) || !record(node.parameterBindings)
-				|| !Object.entries(node.parameterBindings).every(([id, source]) => text(id) && text(source))))) throw new Error(`Invalid node definition: ${map}/${nodeId}`);
+			|| (node.autoClose !== undefined && typeof node.autoClose !== "boolean")) throw new Error(`Invalid node definition: ${map}/${nodeId}`);
 		const { outputs, dependsOn } = node;
 		checkNames(outputs, `${map}/${nodeId} outputs`);
+		if (!bindings(node.inputBindings, variables) || !bindings(node.outputBindings, variables, outputs)) {
+			throw new Error(`Invalid node bindings: ${map}/${nodeId}`);
+		}
 		if (node.end === true && (node.target === undefined || node.map !== undefined || outputs.length > 0)) {
 			throw new Error(`Invalid end node definition: ${map}/${nodeId}`);
 		}
-		for (const id of outputs) availableOutputs.add(id);
 		if (dependsOn === undefined) continue;
 		checkNames(dependsOn, `${map}/${nodeId} dependencies`);
 		for (const dependency of dependsOn) {
 			if (own(nodes, dependency) === undefined) throw new Error(`Unknown dependency of ${map}/${nodeId}: ${dependency}`);
 		}
 		dependencies.set(nodeId, dependsOn);
-	}
-	checkNames(outputs, `${map} outputs`);
-	for (const id of outputs) {
-		if (!availableOutputs.has(id)) throw new Error(`No node of ${map} declares public output ${id}`);
 	}
 	rejectCycles([...dependencies.keys()], id => dependencies.get(id) ?? [], `${map} dependencies`);
 }
@@ -297,11 +306,17 @@ export function occupied(call: MapInvocation): number {
 	return count;
 }
 
-export function checkOutputs(outputs: readonly OutputBinding[], ids: readonly string[], required: boolean) {
-	const undeclared = outputs.find(output => !ids.includes(output.id));
-	if (undeclared) refuse(`Output binding ${undeclared.id} is not declared by this Map`);
-	const missing = ids.filter(id => !outputs.some(output => output.id === id));
-	if (required && missing.length) refuse(`Missing declared output${missing.length === 1 ? "" : "s"}: ${missing.join(", ")}`);
+export function checkOutputs(outputs: readonly OutputBinding[], ids: readonly string[]) {
+	const seen = new Set<string>();
+	for (const { id } of outputs) {
+		if (!ids.includes(id)) refuse(`report-output-unknown: ${id}`);
+		if (seen.has(id)) refuse(`report-output-duplicate: ${id}`);
+		seen.add(id);
+	}
+}
+
+export function missingOutputs(outputs: readonly OutputBinding[], ids: readonly string[]) {
+	return ids.filter(id => !outputs.some(output => output.id === id));
 }
 
 export function mergeOutputs(existing: readonly OutputBinding[], submitted: readonly OutputBinding[]): OutputBinding[] {

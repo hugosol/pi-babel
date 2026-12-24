@@ -547,7 +547,7 @@ describe("an access serves its own seat and nothing else (P56)", () => {
 			const record = onlyRecord(ws.runtimeDirectory);
 			const stale =
 				process.platform === "win32"
-					? `\\\\.\\pipe\\pi-pidgin-access-${"0".repeat(16)}`
+					? `\\\\.\\pipe\\pi-babel-access-${"0".repeat(16)}`
 					: path.join(ws.runtimeDirectory, "access-0000000000000000.sock");
 			rewriteRecord(ws.runtimeDirectory, { ...record, endpoint: stale });
 

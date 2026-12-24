@@ -1,3 +1,4 @@
+import { nativeFiles } from "../tests/workflow-agent/support/native-files";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite
 import { createNativeWorkflow } from "../entrypoints/pi-durable/durable-workflow";
 
 const delegation = { botId: "smoke", dockId: "smoke-dock", managerTaskId: "smoke-manager", materials: [], output_rule: [{ id: "result" }],
-	input: "Dispatch worker, collect its report, explicitly complete worker after approval and report, then finish this Map with the reported result path. Do not call produce_artifact yourself." };
+	input: "Dispatch worker, collect its report, explicitly complete worker after approval and report, then finish this Map without arguments other than action. Do not call produce_artifact yourself." };
 const controlled = process.argv.includes("--controlled");
 const provider = controlled ? "native-smoke" : process.env.DURABLE_PROVIDER;
 const modelId = controlled ? "faux" : process.env.DURABLE_MODEL;
@@ -55,7 +56,7 @@ try {
 				{ name: "run", args: { action: "dispatch", nodeId: "worker" } },
 				{ name: "collect", args: {} },
 				{ name: "run", args: { action: "complete", nodeId: "worker", reason: "Accepted approved result." } },
-				{ name: "run", args: { action: "finish", outputs: [{ id: "result", path: artifact }] } },
+				{ name: "run", args: { action: "finish" } },
 			][managerStep++];
 			else if (names.includes("approve")) call = [
 				{ name: "produce_artifact", args: {} },
@@ -78,10 +79,12 @@ try {
 	})] });
 	async function loadMap(name: string) {
 		if (name !== "smoke") throw new Error(`Unknown Map: ${name}`);
-		return { limit: 1, outputs: ["result"], nodes: { worker: { approval: "auto" as const, outputs: ["result"],
+		const ports = { inputBindings: {}, outputBindings: { result: "artifact" }, outputs: ["result"] };
+		return { ...ports, variables: [{ id: "artifact" }], inputs: [], limit: 1, nodes: { worker: { ...ports, approval: "auto" as const,
 			request: "Call produce_artifact once. Then call approve and report with can_complete=true and the returned result path." } } };
 	}
 	const runtime = createNativeWorkflow(sdk, context, {
+		...nativeFiles(directory),
 		model: selectedModel, baseExtensions: [artifacts], loadMap,
 		async prepareDelegation({ botId, input }) {
 			return { kind: "map", title: "Confirm Bot delegation", message: input, map: botId, definition: await loadMap(botId), request: input };

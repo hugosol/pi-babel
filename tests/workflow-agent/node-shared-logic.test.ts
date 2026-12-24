@@ -29,6 +29,16 @@ test("node shared logic rejects extra and identity fields before sending a repor
 	} finally { roles.close(); server.stop(true); }
 });
 
+test("node reports return the actual receipt and ask for missing files without implying completion", async () => {
+	const receipt = { saved: true, reportId: "partial", received: ["plan"], missing: ["summary"] };
+	const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json(receipt) });
+	const roles = businessRoles(`http://127.0.0.1:${server.port}`);
+	try {
+		const result = await roles.node.report(roles.sessionId, { body: "Plan ready", can_complete: true, outputs: [{ id: "plan", path: "E:/plan.txt" }] });
+		expect(result).toMatchObject({ isError: false, body: { ...receipt, guidance: expect.stringContaining("补交") } });
+	} finally { roles.close(); server.stop(true); }
+});
+
 test("node shared logic validates output IDs atomically and preserves ordered actual paths", async () => {
 	const calls: unknown[] = [];
 	const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {

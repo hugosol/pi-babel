@@ -17,12 +17,11 @@ export interface ToolExecutionDelivery {
 	readonly signal?: AbortSignal;
 	/** Replace the current call’s presentation with a UI-only details snapshot. */
 	readonly onUpdate?: (details: unknown) => void;
-	/** Native user approval only; absent UI, cancellation, errors and timeout all refuse. */
+	/** Wait for explicit native approval without a deadline. Missing UI, cancellation and errors refuse. */
 	readonly confirm?: (request: {
 		readonly title: string;
 		readonly message: string;
-		readonly timeoutMs: number;
-		/** Ask the host integration to signal attention while this confirmation is visible. */
+		/** Ask the host integration to signal attention while this confirmation is pending. */
 		readonly notifyOnWait?: boolean;
 		/** Additional business lifetime cancellation, alongside this tool call's signal. */
 		readonly signal?: AbortSignal;

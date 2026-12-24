@@ -451,7 +451,7 @@ describe("a declared milliseconds field is a whole millisecond budget this harne
  */
 describe("a relative declaration resolves against the assembly's configuration base directory (P19, P42)", () => {
 	/** The extension repository root a case supplies as plain data. */
-	const repositoryRoot = path.resolve(path.sep, "srv", "pi-pidgin");
+	const repositoryRoot = path.resolve(path.sep, "srv", "pi-babel");
 
 	/** A read that records the file it was asked for, then answers with one document. */
 	function recordingRead(text: string): { readonly source: ConfigSource; readonly files: string[] } {
@@ -494,7 +494,7 @@ describe("a relative declaration resolves against the assembly's configuration b
 	});
 
 	test("an absolute config.path is used as declared, whatever directory is supplied", () => {
-		const declared = path.resolve(path.sep, "etc", "connect-bot", "config.yaml");
+		const declared = path.resolve(path.sep, "etc", "connect-argo", "config.yaml");
 		const definition = declaringConfig("based-absolute", { path: declared, fields: { endpoint: "non-empty-string" } });
 		const read = recordingRead("endpoint: http://pi-argonauts.local:8787\n");
 

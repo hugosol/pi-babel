@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { defineExtension, defineImplementation, type ImplementationContext } from "../../framework/interface";
-import { CONNECT_BOT } from "../../extensions/connect-bot/definition";
+import { CONNECT_ARGO } from "../../extensions/connect-argo/definition";
 import { piAdapter, type PiCommandRegistration, type PiExtensionApi, type PiExtensionContext, type PiRunInitiationResult, type PiSessionEntry } from "../../adapters/pi";
 import { CODEBASE_TOOLS } from "../../extensions/codebase-tools/definition";
 import { INIT_PROMPT, REMINDER_PROMPT } from "../../extensions/codebase-tools/shared-logic/prompts";
@@ -59,8 +59,8 @@ describe("Pi native configuration compatibility (P9)", () => {
 	// CFG-STARTUP-VALID/INVALID/YAML: only the loaded block matters, invalid text never
 	// becomes a default. A permissive parse would register commands in the refused cases.
 	test.each([
-		["valid", "codebase-tools:\n  enabled: true\nconnect-bot:\n  enabled: invalid\n", true],
-		["nonboolean", "codebase-tools:\n  enabled: \"true\"\nconnect-bot:\n  enabled: true\n", false],
+		["valid", "codebase-tools:\n  enabled: true\nconnect-argo:\n  enabled: invalid\n", true],
+		["nonboolean", "codebase-tools:\n  enabled: \"true\"\nconnect-argo:\n  enabled: true\n", false],
 		["malformed", "codebase-tools:\n  enabled: [\n", false],
 	] as const)("startup policy %s retains its existing binding result", async (_name, yaml, admitted) => {
 		const native = host();
@@ -83,12 +83,12 @@ describe("Pi native configuration compatibility (P9)", () => {
 		const valid = host();
 		let received: Readonly<Record<string, unknown>> | undefined;
 		const file = document("endpoint: http://127.0.0.1:18787\nrequestTimeoutMs: 1000\n");
-		const definition = defineExtension({ id: "pi-native-config-valid", displayName: "config", config: { ...CONNECT_BOT.config!, path: file } });
+		const definition = defineExtension({ id: "pi-native-config-valid", displayName: "config", config: { ...CONNECT_ARGO.config!, path: file } });
 		expect(piAdapter(definition, { implementation: defineImplementation({ create: context => { received = context.config; return {}; } }) })(valid.api).bound).toBe(true);
 		expect(received).toEqual({ endpoint: "http://127.0.0.1:18787", requestTimeoutMs: 1000 });
 		let created = false;
 		const invalid = host();
-		const invalidDefinition = defineExtension({ id: "pi-native-config-invalid", displayName: "invalid config", commands: [{ type: "toggle", name: "codebase-tools", state: "enabled" }], config: { ...CONNECT_BOT.config!, path: document("endpoint: http://127.0.0.1:18787\nrequestTimeoutMs: 0\n") } });
+		const invalidDefinition = defineExtension({ id: "pi-native-config-invalid", displayName: "invalid config", commands: [{ type: "toggle", name: "codebase-tools", state: "enabled" }], config: { ...CONNECT_ARGO.config!, path: document("endpoint: http://127.0.0.1:18787\nrequestTimeoutMs: 0\n") } });
 		const retryable = piAdapter(invalidDefinition, { implementation: defineImplementation({ create: () => { created = true; return {}; } }) });
 		const result = retryable(invalid.api);
 		expect(result.bound).toBe(false);

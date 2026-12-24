@@ -49,11 +49,11 @@ const PROVIDER_FIXTURE = path.join(REPO_ROOT, "tests", "harness-dock", "fixtures
 /** The framework's one marker area, and the lines each real consumer declares. */
 const MARKER_AREA_KEY = "semantic-extensions";
 const CODEBASE_TOOLS_LINE = "◈ codeBaseTools";
-const CONNECT_BOT_LINE = "🤖 connectBot";
+const CONNECT_ARGO_LINE = "⚓ connectArgo";
 
 /** The commands each consumer declares, and the notices their own operation renders. */
 const CODEBASE_TOOLS_COMMAND = "codebase-tools";
-const CONNECT_BOT_COMMAND = "connect-bot";
+const CONNECT_ARGO_COMMAND = "connect-argo";
 const CODEBASE_TOOLS_ENABLED = "codeBaseTools enabled";
 
 /** Every tree a deployment copy needs: the repository's real source and discovery entrypoints. */
@@ -64,7 +64,7 @@ const DEPLOYMENT_ROOT = path.join(REPO_ROOT, ".cache", `startup-modes-loading-${
 
 /** What one deployment copy carries besides the repository's own files. */
 interface DeploymentOptions {
-	/** The endpoint written into the copy's connect-bot `config.yaml`. */
+	/** The endpoint written into the copy's connect-argo `config.yaml`. */
 	readonly endpoint: string;
 	/** The manual policy document to write over the shipped one, when a case states its own. */
 	readonly manualPolicy?: string;
@@ -74,7 +74,7 @@ interface DeploymentOptions {
 
 /**
  * Materialise one run's deployment: this repository's real shared source and entrypoints, copied
- * verbatim, with the run's own connect-bot configuration in place of the shipped one.
+ * verbatim, with the run's own connect-argo configuration in place of the shipped one.
  */
 function materializeDeployment(label: string, options: DeploymentOptions): string {
 	const root = path.join(DEPLOYMENT_ROOT, label);
@@ -83,7 +83,7 @@ function materializeDeployment(label: string, options: DeploymentOptions): strin
 		cpSync(path.join(REPO_ROOT, source), path.join(root, source), { recursive: true });
 	}
 	writeFileSync(
-		path.join(root, "extensions", "connect-bot", "config.yaml"),
+		path.join(root, "extensions", "connect-argo", "config.yaml"),
 		`endpoint: "${options.endpoint}"\nrequestTimeoutMs: 1000\n`,
 	);
 	if (options.manualPolicy !== undefined) {
@@ -270,21 +270,21 @@ afterAll(() => {
 
 describe("one explicit entrypoint binds only its own extension (P1, P5)", () => {
 	test("a policy entry for another extension neither loads it nor produces its business request", async () => {
-		// The selected document names connect-bot with an enabling choice; only codebase-tools is
+		// The selected document names connect-argo with an enabling choice; only codebase-tools is
 		// loaded. Naming the second extension is not a loading instruction.
 		const panel = RecordingPanel.start();
 		const deployment = materializeDeployment("single", {
 			endpoint: panel.endpoint,
-			manualPolicy: ["codebase-tools:", "  enabled: false", "connect-bot:", "  enabled: true", ""].join("\n"),
+			manualPolicy: ["codebase-tools:", "  enabled: false", "connect-argo:", "  enabled: true", ""].join("\n"),
 		});
 		const run = createRun("loading-single");
 		let session: ControlledSession | undefined;
 		try {
 			session = await openSession(run, deployment, ["entrypoints/omp/codebase-tools.ts"]);
 
-			// `/connect-bot` is not a registered command in this process: the prompt reaches the model
+			// `/connect-argo` is not a registered command in this process: the prompt reaches the model
 			// instead of the extension's command path.
-			const unknown = await session.prompt(`/${CONNECT_BOT_COMMAND}`);
+			const unknown = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(unknown.agentInvoked).toBe(true);
 			expect(unknown.status).toBe("completed");
 			expect(panel.kinds("register")).toEqual([]);
@@ -320,7 +320,7 @@ describe("the automatic entrypoints of both consumers bind together with one eff
 		try {
 			session = await openSession(run, deployment, [
 				"entrypoints/omp-auto/codebase-tools.ts",
-				"entrypoints/omp-auto/connect-bot.ts",
+				"entrypoints/omp-auto/connect-argo.ts",
 			]);
 
 			// Both chosen consumers enabled themselves; the area carries each line once.
@@ -329,7 +329,7 @@ describe("the automatic entrypoints of both consumers bind together with one eff
 			expect(
 				await waitFor(() => {
 					const lines = lastAreaLines(session!);
-					return lines?.includes(CODEBASE_TOOLS_LINE) === true && lines.includes(CONNECT_BOT_LINE);
+					return lines?.includes(CODEBASE_TOOLS_LINE) === true && lines.includes(CONNECT_ARGO_LINE);
 				}),
 			).toBe(true);
 			expect(lastAreaLines(session!)).toHaveLength(2);
@@ -344,11 +344,11 @@ describe("the automatic entrypoints of both consumers bind together with one eff
 			expect(
 				await waitFor(() => {
 					const lines = lastAreaLines(session!);
-					return lines?.includes(CONNECT_BOT_LINE) === true && lines.includes(CODEBASE_TOOLS_LINE) === false;
+					return lines?.includes(CONNECT_ARGO_LINE) === true && lines.includes(CODEBASE_TOOLS_LINE) === false;
 				}),
 			).toBe(true);
 
-			const botOff = await session.prompt(`/${CONNECT_BOT_COMMAND} off`);
+			const botOff = await session.prompt(`/${CONNECT_ARGO_COMMAND} off`);
 			expect(botOff.agentInvoked).toBe(false);
 			expect(await waitFor(() => panel.kinds("unregister").length === 1)).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!) === undefined)).toBe(true);
@@ -365,7 +365,7 @@ describe("the automatic entrypoints of both consumers bind together with one eff
 });
 
 describe("a manual entrypoint beside an automatic one consumes only its own document (P29)", () => {
-	test("the automatic policy's connect-bot entry does not start the manually loaded connect-bot", async () => {
+	test("the automatic policy's connect-argo entry does not start the manually loaded connect-argo", async () => {
 		const panel = RecordingPanel.start();
 		const deployment = materializeDeployment("mixed", { endpoint: panel.endpoint });
 		const run = createRun("loading-mixed");
@@ -373,29 +373,29 @@ describe("a manual entrypoint beside an automatic one consumes only its own docu
 		try {
 			session = await openSession(run, deployment, [
 				"entrypoints/omp-auto/codebase-tools.ts",
-				"entrypoints/omp/connect-bot.ts",
+				"entrypoints/omp/connect-argo.ts",
 			]);
 
-			// codebase-tools reads auto.yaml (enabled); connect-bot reads manual.yaml (off), even though
-			// auto.yaml also names connect-bot with an enabling choice.
+			// codebase-tools reads auto.yaml (enabled); connect-argo reads manual.yaml (off), even though
+			// auto.yaml also names connect-argo with an enabling choice.
 			expect(await waitFor(() => lastAreaLines(session!)?.includes(CODEBASE_TOOLS_LINE) === true)).toBe(true);
 			const turn = await session.prompt("the mixed pair's first turn");
 			expect(turn.status).toBe("completed");
 			expect(carriesInit(lastCapturedRequest(run))).toBe(true);
 			expect(panel.kinds("register")).toEqual([]);
-			expect(lastAreaLines(session!)).not.toContain(CONNECT_BOT_LINE);
+			expect(lastAreaLines(session!)).not.toContain(CONNECT_ARGO_LINE);
 
-			// The manually loaded connect-bot still arms through its own command, exactly once.
-			const armed = await session.prompt(`/${CONNECT_BOT_COMMAND}`);
+			// The manually loaded connect-argo still arms through its own command, exactly once.
+			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.agentInvoked).toBe(false);
 			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
-			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_BOT_LINE) === true)).toBe(true);
+			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
 			expect(lastAreaLines(session!)).toHaveLength(2);
 
-			const disarmed = await session.prompt(`/${CONNECT_BOT_COMMAND} off`);
+			const disarmed = await session.prompt(`/${CONNECT_ARGO_COMMAND} off`);
 			expect(disarmed.agentInvoked).toBe(false);
 			expect(await waitFor(() => panel.kinds("unregister").length === 1)).toBe(true);
-			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_BOT_LINE) === false)).toBe(true);
+			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_ARGO_LINE) === false)).toBe(true);
 			expect(lastAreaLines(session!)).toContain(CODEBASE_TOOLS_LINE);
 
 			expect((await session.stop()).exitCode).toBe(0);
@@ -418,30 +418,30 @@ describe("the same automatic entrypoint ignores same-named files in the project 
 		let firstSession: ControlledSession | undefined;
 		let secondSession: ControlledSession | undefined;
 		try {
-			// First project directory: a policy that would leave connect-bot off and a configuration
+			// First project directory: a policy that would leave connect-argo off and a configuration
 			// that would point the extension at another panel.
-			writeDistractor(first, path.join("entrypoints", "startup", "auto.yaml"), "connect-bot:\n  enabled: false\n");
+			writeDistractor(first, path.join("entrypoints", "startup", "auto.yaml"), "connect-argo:\n  enabled: false\n");
 			writeDistractor(
 				first,
-				path.join("extensions", "connect-bot", "config.yaml"),
+				path.join("extensions", "connect-argo", "config.yaml"),
 				`endpoint: "${decoyOne.endpoint}"\nrequestTimeoutMs: 1\n`,
 			);
-			firstSession = await openSession(first, deployment, ["entrypoints/omp-auto/connect-bot.ts"]);
+			firstSession = await openSession(first, deployment, ["entrypoints/omp-auto/connect-argo.ts"]);
 			expect(await waitFor(() => selected.kinds("register").length === 1)).toBe(true);
-			expect(await waitFor(() => lastAreaLines(firstSession!)?.includes(CONNECT_BOT_LINE) === true)).toBe(true);
+			expect(await waitFor(() => lastAreaLines(firstSession!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
 			expect(decoyOne.kinds("register")).toEqual([]);
 
 			// Second project directory: different decoys, including an unparseable policy document. A
 			// binding that read either directory would either stay off or send to the wrong endpoint.
-			writeDistractor(second, path.join("entrypoints", "startup", "auto.yaml"), "connect-bot:\n  enabled: [\n");
+			writeDistractor(second, path.join("entrypoints", "startup", "auto.yaml"), "connect-argo:\n  enabled: [\n");
 			writeDistractor(
 				second,
-				path.join("extensions", "connect-bot", "config.yaml"),
+				path.join("extensions", "connect-argo", "config.yaml"),
 				`endpoint: "${decoyTwo.endpoint}"\nrequestTimeoutMs: 999\n`,
 			);
-			secondSession = await openSession(second, deployment, ["entrypoints/omp-auto/connect-bot.ts"]);
+			secondSession = await openSession(second, deployment, ["entrypoints/omp-auto/connect-argo.ts"]);
 			expect(await waitFor(() => selected.kinds("register").length === 2)).toBe(true);
-			expect(await waitFor(() => lastAreaLines(secondSession!)?.includes(CONNECT_BOT_LINE) === true)).toBe(true);
+			expect(await waitFor(() => lastAreaLines(secondSession!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
 			expect(decoyTwo.kinds("register")).toEqual([]);
 
 			expect((await firstSession.stop()).exitCode).toBe(0);
@@ -470,12 +470,12 @@ describe("an unparseable selected document refuses its binding while a valid adj
 		try {
 			session = await openSession(run, deployment, [
 				"entrypoints/omp/codebase-tools.ts",
-				"entrypoints/omp-auto/connect-bot.ts",
+				"entrypoints/omp-auto/connect-argo.ts",
 			]);
 
 			// The adjacent extension's own source is valid: it enables and registers normally.
 			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
-			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_BOT_LINE) === true)).toBe(true);
+			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
 
 			// The refused binding reported the failure on stderr and registered no command.
 			expect(
@@ -490,7 +490,7 @@ describe("an unparseable selected document refuses its binding while a valid adj
 			expect(carriesInit(lastCapturedRequest(run))).toBe(false);
 
 			// The valid consumer's command still operates: one unregister, and its line leaves.
-			const disarmed = await session.prompt(`/${CONNECT_BOT_COMMAND} off`);
+			const disarmed = await session.prompt(`/${CONNECT_ARGO_COMMAND} off`);
 			expect(disarmed.agentInvoked).toBe(false);
 			expect(await waitFor(() => panel.kinds("unregister").length === 1)).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!) === undefined)).toBe(true);

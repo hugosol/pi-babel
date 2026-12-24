@@ -6,7 +6,7 @@ an agent that has to *find* an entry point and then read the source for detail �
 cited to its defining file and line, and that source is authoritative for behavior, ordering and errors.
 
 It is not the contract and not an implementation description. The promises and seams of the
-first-release migrations — for connect-bot, promises P1–P48 across the real OMP extension seam (S1)
+first-release migrations — for connect-argo, promises P1–P48 across the real OMP extension seam (S1)
 and the runtime-neutral public-interface seam (S2) — are recorded with the migration records;
 terminology lives in [GLOSSARY.md](../GLOSSARY.md); the architecture decision is
 [ADR 0002](../../docs/adr/0002-semantic-extension-framework.md). Only the first-release ("v1") surface is
@@ -37,7 +37,7 @@ exports.
 | `defineExtension(definition)` | [`framework/interface/index.ts`](../interface/index.ts), defined at [`index.ts#L26`](../interface/index.ts#L26) | Declares an extension. Returns its argument typed; nothing is validated or copied here. |
 | `ExtensionDefinition`, `ExtensionConfigDeclaration`, `ConfigFieldType` | [`framework/interface/details/definition.ts`](../interface/details/definition.ts) | The definition shape and its configuration types. The definition *refers to* the capability declarations rather than owning them: the State axis (`StateDeclaration`, `StatePersistence`, `StateInheritance`) is owned by the [State capability interface](../interface/state/index.ts); `PromptDeclaration`, `PromptStrategy` and `MarkerDeclaration` by the [Prompt](../interface/prompt.ts) and [Marker](../interface/marker.ts) interfaces; and `CommandDeclaration` plus its member types by the [Command interface](../interface/command/index.ts). |
 | `PromptDeclaration`, `PromptStrategy` | [`framework/interface/prompt.ts`](../interface/prompt.ts) | The injected-prompt slot and its activation rule. The run facts, contribution selection and contribution result stay internal; see [Injected prompts](#prompts-readonly-promptdeclaration). |
-| `ToolDeclaration`, `ToolParameterSchema`, `ToolExecutionDelivery`, `ToolExecutionResult` | [`framework/interface/tool.ts`](../interface/tool.ts) | Shared tool metadata and parameter definitions, declared through `defineImplementation.tools`; handlers receive business state plus actual call identity/cancellation and optional `confirm({title, message, timeoutMs, signal?})`. Confirmation presents the complete supplied message through the native UI; only literal user approval returns true. Missing UI, errors, cancellation and timeout return false, dismiss the interaction and ignore late results. The extra signal can bind business Session lifetime alongside tool cancellation. Native registration and schema mapping belong to the adapters, not extension harness files. Business validation remains required. |
+| `ToolDeclaration`, `ToolParameterSchema`, `ToolExecutionDelivery`, `ToolExecutionResult` | [`framework/interface/tool.ts`](../interface/tool.ts) | Shared tool metadata and parameter definitions, declared through `defineImplementation.tools`; handlers receive business state plus actual call identity/cancellation and optional `confirm({title, message, notifyOnWait?, signal?})`. The native UI presents the complete message without a deadline. Only explicit approval returns true. Missing UI, errors and cancellation return false. Cancellation dismisses the dialog and ignores late answers. `notifyOnWait` requests terminal attention while the dialog is pending. The extra signal can bind business Session lifetime alongside tool cancellation. Native registration and schema mapping belong to the adapters, not extension harness files. Business validation remains required. |
 | Tool output presentation | [`framework/interface/tool.ts`](../interface/tool.ts) | A tool with `displayOutput(details)` can issue replace-in-place `delivery.onUpdate(details)` snapshots while executing. Partial native results have empty model `content`; returning the last UI details with the business result preserves it after execution. For tools declaring these rows, OMP shows them without the raw result text: the ANSI adapter refreshes a running indicator independently of output, while TSP uses its native status. Pi keeps the result text alongside the rows. Final model content and details are unchanged in both. `directOnly` keeps a UI-dependent tool available as a top-level model call (Pi `model-only`; OMP essential registration). The adapter owns native rendering and forwarding the host-provided callback, not host-internal wrappers. |
 | `MarkerDeclaration` | [`framework/interface/marker.ts`](../interface/marker.ts) | The extension's status-marker text. The process-wide area, its ordering, projection, publication and transport stay internal; see [Marker area](#marker-markerdeclaration). |
 | `defineImplementation`, `AuthoredImplementation`, `ImplementationDeclaration`, `ImplementationSubscription`, `ImplementationEventHandlers`, `ImplementationCommands`, `ImplementationAction`, `CommandImplementationHandlers`, `DirectedImplementationHandlers`, `ActionsImplementationHandlers`, `ExtensionAssembly`, `ImplementationContext`, `InitializationDelivery`, `StartupDelivery` | [`framework/interface/details/implementation.ts`](../interface/details/implementation.ts) | The authoring surface an extension's implementation is written against: `defineImplementation` returns an opaque callable factory whose `.declaration` is the canonical static object — `create(context)` builds the one business state, and subscription groups, command slots, the catalog selector and the one-time `initialize`/`startup`/`cleanup` name handlers that receive it. The context carries the validated configuration, the harness's model prices and provider access under their own names, and the Session capability (`context.session.observations` for reads and `context.session.recordCommit` for stating that a session's own write really landed). Initialization delivery carries `owner`, `hasUI`, `feedback` and `subagents`; startup delivery carries `owner`, `hasUI`, `feedback`, the declared-value `state` seam and the retainable `capability`, and it is called only when the selected startup policy's effective target is enabling. Source analysis derives the integration dependencies. The resolved `ExtensionImplementation` shape is internal. |
@@ -443,7 +443,7 @@ depends on and where its configuration lives.
 | Parameter | Type | Meaning |
 | --- | --- | --- |
 | `implementation?` | `AuthoredImplementationFactory` | The result of `defineImplementation`: the canonical authored declaration, materialized once the definition's configuration validated. Its `create` is handed the validated values (`{ config }`, an empty object for a definition that declares none) and must send no remote request or start a timer, because a refusal can still follow. A raw factory function is not assignable; only the branded helper result is. Omitted when the definition needs nothing injected. |
-| `configBaseDir?` | `string` | The directory the definition's relative configuration paths are resolved against, as plain data: the extension repository root, from which the convention `extensions/<definition.id>/config.yaml` is relative. An assembly is the one party that knows it — its own module lives in that repository and the loader discovers the extension by an absolute path while the process runs in an arbitrary project directory — so connect-bot's assembly derives it from `import.meta.url`. Omitted when the definition declares no configuration, and omitted by an assembly that names none: a relative path then resolves against the process's working directory, and an absolute `path` is unaffected either way. See [Extension configuration](#extension-configuration-declaration--file). |
+| `configBaseDir?` | `string` | The directory the definition's relative configuration paths are resolved against, as plain data: the extension repository root, from which the convention `extensions/<definition.id>/config.yaml` is relative. An assembly is the one party that knows it — its own module lives in that repository and the loader discovers the extension by an absolute path while the process runs in an arbitrary project directory — so connect-argo's assembly derives it from `import.meta.url`. Omitted when the definition declares no configuration, and omitted by an assembly that names none: a relative path then resolves against the process's working directory, and an absolute `path` is unaffected either way. See [Extension configuration](#extension-configuration-declaration--file). |
 | `startupPolicy?` | `string` | The startup policy document this assembly's entrypoint selected, or omitted when the assembly states no policy at all. It is the only thing the two startup modes differ in: a manual entrypoint and an automatic one assemble the same definition the same way, and each names the document its mode declares. The path is resolved against `configBaseDir` exactly as a declared configuration path is. The framework reads the document at binding and applies its choice at the process's first owner session start only. See [Extension startup modes and the startup policy](#extension-startup-modes-and-the-startup-policy). |
 
 **There is no supported-version option, and no version is compared at all.** Harness version support is an
@@ -793,7 +793,7 @@ refuses the extension instead of letting it run on a value the framework invente
 **A relative declaration is resolved against a directory the assembly supplies, never against the process.** A
 load discovers an extension by an absolute path while the process runs in an arbitrary project directory, so the
 convention path — which is relative to the extension repository — cannot be found from the process's own working
-directory. The assembly is the one party that knows the repository (its own module lives in it), and connect-bot's
+directory. The assembly is the one party that knows the repository (its own module lives in it), and connect-argo's
 OMP assembly derives the root from `import.meta.url` and passes it as `ExtensionAssembly.configBaseDir`. An
 absolute `config.path` is used as declared, and an assembly that supplies no directory leaves a relative path to
 the process's working directory — the behavior every read had before the directory existed. Every failure names
@@ -852,8 +852,8 @@ own assembly, and both consume the same definition, the same adapter assembly an
 | --- | --- | --- | --- |
 | Manual | `entrypoints/omp/codebase-tools.ts`, `entrypoints/pi/codebase-tools.ts` | [`entrypoints/startup/manual.yaml`](../../entrypoints/startup/manual.yaml) | stated `false`: the extension starts off and waits for its command |
 | Automatic startup | `entrypoints/omp-auto/codebase-tools.ts`, `entrypoints/pi-auto/codebase-tools.ts` | [`entrypoints/startup/auto.yaml`](../../entrypoints/startup/auto.yaml) | stated `true`: the extension enables itself at the agent's first main session start |
-| Manual (connect-bot) | `entrypoints/omp/connect-bot.ts` | [`entrypoints/startup/manual.yaml`](../../entrypoints/startup/manual.yaml) | stated `false`: no panel register until `/connect-bot` |
-| Automatic startup (connect-bot) | `entrypoints/omp-auto/connect-bot.ts` | [`entrypoints/startup/auto.yaml`](../../entrypoints/startup/auto.yaml) | stated `true`: the same panel register is attempted at the agent's first main session start, without a command |
+| Manual (connect-argo) | `entrypoints/omp/connect-argo.ts` | [`entrypoints/startup/manual.yaml`](../../entrypoints/startup/manual.yaml) | stated `false`: no panel register until `/connect-argo` |
+| Automatic startup (connect-argo) | `entrypoints/omp-auto/connect-argo.ts` | [`entrypoints/startup/auto.yaml`](../../entrypoints/startup/auto.yaml) | stated `true`: the same panel register is attempted at the agent's first main session start, without a command |
 
 **One document per mode, one block per extension.** A policy document is one YAML mapping whose keys are
 extension ids and whose values state that extension's initial activation choice:
@@ -894,15 +894,15 @@ fork or tree navigation, and not on a subagent, which owns no cell. The rule is:
 - An extension whose activation is a live external effect declares `startup`; the enabling target calls that
   entry with the same authority a command delivery carries. The framework neither awaits it nor writes the
   declared value on its behalf, so the value and the marker appear only when the extension's own business
-  operation succeeds. connect-bot's automatic entrypoint therefore attempts a panel register without a
+  operation succeeds. connect-argo's automatic entrypoint therefore attempts a panel register without a
   command, and remains off until the panel answers with a valid receipt; a refusal or any other answer that
   is not a valid receipt leaves it off with the extension's existing feedback, schedules none of the
   extension's own effects and is not retried. The field's declared persistence still decides what a later
-  start restores: connect-bot's `memory` field never reads an old branch payload, and the startup activation
+  start restores: connect-argo's `memory` field never reads an old branch payload, and the startup activation
   itself writes no value — only the extension's receipt-backed activation does. The entry is not a
   completion barrier: the first model request still waits for the implementation's `initialize` and the
   harness's settled subagent integration exactly as it did before startup modes existed, and never for the
-  startup effect. What a superseded effect does with a late result is the consumer's own rule — connect-bot's
+  startup effect. What a superseded effect does with a late result is the consumer's own rule — connect-argo's
   `off` and its owner's end invalidate the attempt, so the receipt cannot write State, start a heartbeat or
   replace a timer after the boundary.
 
@@ -911,9 +911,9 @@ the framework records only the declared `session-entry` value, and it records it
 than as proof that any external effect succeeded. An extension whose activation is a live external effect
 therefore treats the startup choice as the intent it is; codebase-tools is a pure declarative State consumer
 and needs no business initializer for this, which is why its definition and implementation are unchanged by the
-modes, while connect-bot uses the `startup` entry to run the same panel activation its command runs. Neither
+modes, while connect-argo uses the `startup` entry to run the same panel activation its command runs. Neither
 extension's startup touches prompt-injection progress, subagent inheritance or the existing command behavior:
-after startup, `/codebase-tools` remains an ordinary toggle, `/connect-bot` remains the ordinary arm/disarm
+after startup, `/codebase-tools` remains an ordinary toggle, `/connect-argo` remains the ordinary arm/disarm
 command, and a subagent still follows its owner's current value and never registers independently.
 
 **One mode per extension per process.** The host adds extension sources rather than merging them, so loading
@@ -926,7 +926,7 @@ repository's documentation states this next to the launch commands.
 a deployment choice over the extensions a mode loads, not one extension's business configuration. The
 extension's assembly derives each document's absolute path from its own module location
 ([codebase-tools](../../extensions/codebase-tools/harnesses/startup-modes.ts),
-[connect-bot](../../extensions/connect-bot/harnesses/startup-modes.ts)), so the selected document is found
+[connect-argo](../../extensions/connect-argo/harnesses/startup-modes.ts)), so the selected document is found
 whatever project directory the process runs in, and it is not affected by another file with the same name in
 the working directory.
 
@@ -1114,7 +1114,7 @@ is the one way a process offers the *declared values* of an owner it serves to a
 runs in another process, and the one way such a session hands the process that serves its owner the
 *observation* of itself: the serving process publishes where its access is, and a session in
 another process reaches it over a name the platform already provides — a Windows named pipe
-(`\\.\pipe\pi-pidgin-access-<id>`) or a POSIX socket file. It is **not** an extension entry and
+(`\\.\pipe\pi-babel-access-<id>`) or a POSIX socket file. It is **not** an extension entry and
 not part of any extension-facing interface: an extension never touches it. The harness adapter selects the subagent
 access capability through [`core/subagent-access.ts`](../core/subagent-access.ts): OMP selects
 `in-process`; pi selects `cross-process` when its assembly states a `childEntry`, while retaining the

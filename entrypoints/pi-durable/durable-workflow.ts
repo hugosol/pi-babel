@@ -1,7 +1,7 @@
 export {
 	createNativeWorkflow as default, createNativeWorkflow, type NativeWorkflow, type NativeWorkflowOptions,
 	type ChiefDefinitionsArguments, type ChiefDelegateArguments, type ChiefDelegationPlan,
-	type Collection, type MapDefinition, type MapInvocation,
+	type Collection, type FileBinding, type MapDefinition, type MapInvocation, type PrepareFilesInput,
 	type NodeDefinition, type NodeDispatch, type OutputBinding, type ParentNode, type PendingApproval,
 	type WorkflowApproval, type WorkflowModel, type WorkflowReport, type WorkflowRole, type WorkflowSnapshot, type WorkflowThinking,
 	type ExternalNodeReport, type LaunchNodeInput, type NodeContext, type ResolveNodeInput, type ResolvedNode,

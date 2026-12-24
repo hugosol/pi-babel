@@ -38,9 +38,6 @@ export class WorkflowRequests {
 		}, { once: true });
 	}
 
-	get reportConfirmationTimeoutMs(): number { return Number(this.#context.config.reportConfirmationTimeoutMs); }
-	get approveConfirmationTimeoutMs(): number { return Number(this.#context.config.approveConfirmationTimeoutMs); }
-
 	/** Each interaction keeps both its native Session and its original Agent admission. */
 	interactionSignal(sessionId: string, signal?: AbortSignal): AbortSignal {
 		return this.interaction(sessionId, signal)?.signal ?? AbortSignal.abort();
@@ -84,7 +81,6 @@ export class WorkflowRequests {
 		readonly message: string;
 		/** Show the wire payload by default; a tool with its own approval summary can omit it. */
 		readonly includePayload?: boolean;
-		readonly timeoutMs?: number;
 		readonly notifyOnWait?: boolean;
 	}, signal?: AbortSignal, confirm?: ToolExecutionDelivery["confirm"]): Promise<WorkflowResponse> {
 		const prepared = this.#prepare(sessionId, signal);
@@ -100,7 +96,6 @@ export class WorkflowRequests {
 			approved = await confirm({
 				...preview,
 				message: preview.includePayload === false ? preview.message : `${preview.message}\n\n完整 HTTP JSON 载荷：\n${JSON.stringify(JSON.parse(body), null, 2)}\n\n只有明确选择“是”才会发送。`,
-				timeoutMs: preview.timeoutMs ?? this.reportConfirmationTimeoutMs,
 				signal: prepared.signal,
 			}) === true;
 		} catch { /* Failed or unavailable native interaction never grants approval. */ }

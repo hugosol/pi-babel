@@ -58,14 +58,13 @@ for (const receipt of [null, {}, { approved: false }, { executionId: "retry-new"
 	});
 }
 
-for (const condition of ["denied", "dismissed", "non-boolean", "timeout", "throws", "unavailable", "cancelled", "session-ended"] as const) {
+for (const condition of ["denied", "dismissed", "non-boolean", "throws", "unavailable", "cancelled", "session-ended"] as const) {
 	test(`manual approval ${condition} does not approve fail report or retry; later user can ask again`, async () => {
 		const scene = scenario({ executionId: "execution-original", autoApproved: false });
 		const abort = new AbortController();
 		try {
 			const confirm: Confirmation | undefined = condition === "unavailable" ? undefined : async () => {
 				if (condition === "throws") throw new Error("native UI unavailable");
-				if (condition === "timeout") throw new DOMException("native confirmation timed out", "TimeoutError");
 				if (condition === "non-boolean") return "true" as unknown as boolean;
 				if (condition === "cancelled") abort.abort();
 				if (condition === "session-ended") scene.roles.close();
@@ -136,8 +135,8 @@ test("manual Yes submits captured original execution and preserves stale refusal
 		const pending = scene.call({}, async preview => { shown.resolve(preview); return answer.promise; });
 		const preview = await Promise.race([shown.promise, pending.then(() => { throw new Error("submitted before native Yes"); })]);
 		expect(preview.message).toBe(question);
-		// The manual budget differs from both the deployment default and the report budget.
-		expect(preview).toMatchObject({ timeoutMs: 45000, notifyOnWait: true });
+		expect(preview.notifyOnWait).toBe(true);
+		expect(preview).not.toHaveProperty("timeoutMs");
 		expect(scene.calls).toEqual([{ path: "/api/workflow/node/context", body: { agentId: "business-agent" } }]);
 		const failure = { code: "approval-execution-stale", message: "execution-original is no longer current" };
 		scene.response(failure, 409);

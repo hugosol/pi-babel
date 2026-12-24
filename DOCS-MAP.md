@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | Rust Suite | [OMP 使用和维护](rust-suite/README.md) | [GLOSSARY](rust-suite/GLOSSARY.md) |
 | codebase-tools | [README](extensions/codebase-tools/README.md) | [GLOSSARY](extensions/codebase-tools/GLOSSARY.md) |
-| connect-bot | [README](extensions/connect-bot/README.md) | [GLOSSARY](extensions/connect-bot/GLOSSARY.md) |
+| connect-argo | [README](extensions/connect-argo/README.md) | [GLOSSARY](extensions/connect-argo/GLOSSARY.md) |
 | workflow-agent / node-agent | [README](extensions/workflow-agent/README.md)；[部署与故障处置](extensions/workflow-agent/OPERATIONS.md) | [GLOSSARY](extensions/workflow-agent/GLOSSARY.md) |
 | durable-workflow（独立原生候选入口） | [README](extensions/durable-workflow/README.md) | [GLOSSARY](extensions/durable-workflow/GLOSSARY.md) |
 | model-cost | [README](extensions/model-cost/README.md)；[分层实例](framework/docs/capability-layering.md) | [GLOSSARY](extensions/model-cost/GLOSSARY.md) |

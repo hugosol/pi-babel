@@ -5,10 +5,10 @@ import { NODE_AGENT } from "../../extensions/workflow-agent/node-agent/definitio
 import { NODE_IMPLEMENTATION } from "../../extensions/workflow-agent/node-agent/shared-logic/implementation";
 import { NODE_TOOLS } from "../../extensions/workflow-agent/node-agent/shared-logic/tools";
 import { businessRoles } from "./support/business-roles";
-import connectBot from "../../extensions/connect-bot/harnesses/omp";
-import { ompDouble } from "../connect-bot/support/omp-double";
-import { cleanupPanelTest, envelopeOf, registered, setPanelRequestForTest } from "../connect-bot/support/panel-protocol";
-import { ControlledClock } from "../connect-bot/support/controlled-clock";
+import connectArgo from "../../extensions/connect-argo/harnesses/omp";
+import { ompDouble } from "../connect-argo/support/omp-double";
+import { cleanupPanelTest, envelopeOf, registered, setPanelRequestForTest } from "../connect-argo/support/panel-protocol";
+import { ControlledClock } from "../connect-argo/support/controlled-clock";
 import type { HttpRequestResult } from "../../framework/interface/general/http";
 
 // P47 / public report tool: a response that echoes Authorization must not echo it into tool feedback.
@@ -38,7 +38,7 @@ test("session-identity-fork-groups P47: report failure feedback redacts the live
 test("session-identity-fork-groups P24/P25: off stops business immediately; reconnection preserves role authorization", async () => {
 	const clock = new ControlledClock();
 	const host = ompDouble({ timers: { kind: "controlled", clock } });
-	connectBot(host.api);
+	connectArgo(host.api);
 	const panelEvents: string[] = [];
 	const released = Promise.withResolvers<HttpRequestResult>();
 	let token = "";
@@ -71,13 +71,13 @@ test("session-identity-fork-groups P24/P25: off stops business immediately; reco
 	host.startSession(ctx);
 	try {
 		const joined = host.nextNotification();
-		host.run("connect-bot", "", ctx);
+		host.run("connect-argo", "", ctx);
 		await joined;
 		expect(await report("before off")).toMatchObject({ isError: false });
 		await clock.advanceBy(10_000);
 		expect(panelEvents).toEqual(["register", "state", "heartbeat"]);
 		const detached = host.nextNotification();
-		host.run("connect-bot", "off", ctx);
+		host.run("connect-argo", "off", ctx);
 		await clock.advanceBy(30_000);
 		expect(await report("must not transmit")).toMatchObject({ isError: true, details: { body: { error: { kind: "agent-unavailable" } } } });
 		expect(panelEvents).toEqual(["register", "state", "heartbeat", "unregister"]);
@@ -85,7 +85,7 @@ test("session-identity-fork-groups P24/P25: off stops business immediately; reco
 		released.resolve({ ok: true, response: Response.json({ outcome: "accepted" }) });
 		await detached;
 		const rejoined = host.nextNotification();
-		host.run("connect-bot", "", ctx);
+		host.run("connect-argo", "", ctx);
 		await rejoined;
 		allowReport = false;
 		expect(await report("backend still decides")).toMatchObject({ isError: true, details: { httpStatus: 403, body: { code: "node-unassociated" } } });

@@ -1,7 +1,6 @@
 import type { ToolDeclaration } from "../../../framework/interface/tool";
 
-type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
-export type ChiefParameters = { [key: string]: JsonValue };
+export type ChiefParameters = Record<string, string>;
 
 export type ChiefDefinitionsArguments = { kind: "bots" | "tasks" | "maps" | "docks"; id?: string };
 export type ChiefDelegateArguments = {
@@ -19,7 +18,7 @@ type ChiefToolContract = Pick<ToolDeclaration<never>, "name" | "label" | "descri
 export const chiefToolContracts = {
 	definitions: {
 		name: "chief_definitions", label: "Chief definitions",
-		description: "只读查询 Bot 能力目录、Task/Map 定义及已登记 Dock。Map 按文件 ID 读取时包含输入 schema。",
+		description: "只读查询 Bot 能力目录、Task/Map 定义及已登记 Dock。Map 按文件 ID 读取时包含公开输入名、方式和必填标志。",
 		parameters: { type: "object", properties: {
 			kind: { type: "string", enum: ["bots", "tasks", "maps", "docks"], description: "bots 查询能力；tasks/maps 核对实际目标；docks 查询执行位置。" },
 			id: { type: "string", description: "Task ID 或包含 .json 的完整 Map 文件名；省略时列目录。" },
@@ -39,8 +38,8 @@ export const chiefToolContracts = {
 			botId: { type: "string", description: "实际 Bot ID，不是 Task ID 或 Map 文件名。" },
 			dockId: { type: "string", description: "Task 的必填执行位置。Map 设置了默认发起 Dock 时可以省略；显式值优先，不覆盖子图内部节点。" },
 			input: { type: "string", description: "本次完整业务要求，吸收用户最新修正，不是固定 Task 职能。" },
-			parameters: { type: "object", description: "Map 的具名参数；仅 native durable Map 接受，Task 型调用不得提供。Map 输入声明 parameters:\"json\" 时按输入 ID 放这里，不要放进 materials。按该输入的 schema 填必填字段；缺字段先向用户追问。", properties: {}, additionalProperties: true },
-			materials: { type: "array", description: "本次真实文件材料；无材料时传空数组。Map 中声明 parameters:\"json\" 的输入是具名参数，不是材料。路径相对于显式材料 Dock。", items: { type: "object", properties: {
+			parameters: { type: "object", description: "仅 Map 接受。按公开输入名提供 text 输入，每项是字符串，空文本不同于省略。不要传入 JSON 对象。", properties: {}, additionalProperties: true },
+			materials: { type: "array", description: "本次真实文件材料；无材料时传空数组。Map 的 file 输入使用公开形参名。路径相对于显式材料 Dock。", items: { type: "object", properties: {
 				id: { type: "string", description: "唯一材料 ID。" }, dockId: { type: "string", description: "材料所属登记 Dock ID。" }, path: { type: "string", description: "该 Dock 中的文件路径。" },
 			}, required: ["id", "dockId", "path"], additionalProperties: false } },
 			managerTaskId: { type: "string", description: "Map 型调用的管理者 Task；Map 设置了默认管理者 Task 时可以省略。Task 型调用不使用。" },
@@ -54,7 +53,7 @@ export const chiefToolContracts = {
 export const chiefArgumentErrors = {
 	definitions: "需要 kind=bots/tasks/maps/docks；仅 tasks/maps 可提供非空字符串 id，不接受额外字段。",
 	readReport: "只接受非空字符串 id。",
-	delegate: "需要非空 botId、input 与 materials:[{id,dockId,path}]。Task 必须提供 dockId；Map 仅在已设置相应默认值时可省略 dockId 或 managerTaskId。可选 parameters 对象（仅 native durable Map；parameters:\"json\" 的 Map 输入放这里）和 output_rule:[{id}]。不得提供身份、预览 ID、批准字段或额外参数。",
+	delegate: "需要非空 botId、input 与 materials:[{id,dockId,path}]。Task 必须提供 dockId；Map 仅在已设置相应默认值时可省略 dockId 或 managerTaskId。可选 parameters 对象（仅 Map 的公开 text 输入，值为字符串）和 output_rule:[{id}]。不得提供身份、预览 ID、批准字段或额外参数。",
 };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -85,7 +84,7 @@ export function isChiefDelegateArguments(params: unknown): params is ChiefDelega
 		&& (!("dockId" in params) || text(params.dockId))
 		&& params.materials.every(material => record(material) && Object.keys(material).every(key => materialKeys.includes(key))
 			&& text(material.id) && text(material.dockId) && text(material.path))
-		&& (!("parameters" in params) || record(params.parameters))
+		&& (!("parameters" in params) || (record(params.parameters) && Object.values(params.parameters).every(value => typeof value === "string")))
 		&& (!("managerTaskId" in params) || text(params.managerTaskId))
 		&& (!("output_rule" in params) || (Array.isArray(params.output_rule)
 			&& params.output_rule.every(rule => record(rule) && Object.keys(rule).length === 1 && text(rule.id))));

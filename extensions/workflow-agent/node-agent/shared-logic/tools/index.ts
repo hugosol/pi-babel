@@ -19,7 +19,7 @@ export const NODE_TOOLS: readonly ToolDeclaration<NodeToolState>[] = [{
 						path: { type: "string", description: "实际成果文件的绝对地址。" },
 					}, required: ["id", "path"], additionalProperties: false,
 				},
-				description: "本次要求的实际文件 ID 与路径绑定，不是文件名或文件正文。",
+				description: "按本地成果名提交实际文件的绝对路径。只有 can_complete 为 true 时才更新候选文件。按 received 和 missing 补交或更正。",
 			},
 		},
 		required: ["body", "can_complete"], additionalProperties: false,

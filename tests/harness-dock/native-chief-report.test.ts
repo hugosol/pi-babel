@@ -31,7 +31,7 @@ for (const host of ["omp", "pi"] as const) {
 			if (request.method === "POST" && new URL(request.url).pathname === "/api/workflow/node/report") return Response.json({ saved: true });
 			return new Response(null, { status: 404 });
 		} });
-		const dock = await roleContractDock(host, peer.url.origin, 2000).catch(error => { peer.stop(true); throw error; });
+		const dock = await roleContractDock(host, peer.url.origin).catch(error => { peer.stop(true); throw error; });
 		try {
 			await dock.call({ body: "Node progress", can_complete: false });
 			const capture = dock.capture.requests()[0]!;
@@ -47,7 +47,7 @@ for (const host of ["omp", "pi"] as const) {
 
 	// Plausible violation: agent/finished business grants approval, or loading tools
 	// fabricates sender eligibility. Only native decisions and the external peer vary.
-	test(`${host} chief report refuses denial dismissal cancellation timeout and headless approval`, async () => {
+	test(`${host} chief report refuses denial dismissal cancellation and headless approval`, async () => {
 		const sent: unknown[] = [];
 		const peer = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
@@ -56,8 +56,8 @@ for (const host of ["omp", "pi"] as const) {
 		let pending: Promise<void> | undefined;
 		try {
 			expect(await headlessTool(host, peer.url.origin, "chief-report", { body })).toMatchObject({ details: { body: { sent: false, saved: false } } });
-			dock = await roleContractDock(host, peer.url.origin, 500, "chief-report");
-			for (const decision of ["denied", "dismissed", "cancelled", "timeout", "session-end"] as const) {
+			dock = await roleContractDock(host, peer.url.origin, "chief-report");
+			for (const decision of ["denied", "dismissed", "cancelled", "session-end"] as const) {
 				pending = dock.call({ body });
 				const dialog = await dock.confirmation();
 				if (decision === "denied") dock.answerConfirmation(String(dialog.id), false);
@@ -67,7 +67,6 @@ for (const host of ["omp", "pi"] as const) {
 				await pending; pending = undefined;
 				if (decision !== "cancelled" && decision !== "session-end") expect(dock.lastResult()).toMatchObject({ details: { body: { sent: false, saved: false } } });
 				dock.answerConfirmation(String(dialog.id), true);
-				// Real native clocks: a full configured 500ms approval budget +100ms.
 				await Bun.sleep(600);
 				expect({ decision, sent }).toEqual({ decision, sent: [] });
 			}
@@ -82,7 +81,7 @@ for (const host of ["omp", "pi"] as const) {
 		const peer = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
 			sent.push(await request.json()); return Response.json({ code: "chief-report-unassociated" }, { status: 403 }); } });
-		const dock = await roleContractDock(host, peer.url.origin, 2000, "chief-report");
+		const dock = await roleContractDock(host, peer.url.origin, "chief-report");
 		let pending: Promise<void> | undefined;
 		try {
 			for (const invalid of [
@@ -124,7 +123,7 @@ for (const host of ["omp", "pi"] as const) {
 		peer.listen(0, "127.0.0.1", listening.resolve); await listening.promise;
 		const address = peer.address();
 		if (!address || typeof address === "string") throw new Error("Missing owned HTTP port");
-		const dock = await roleContractDock(host, `http://127.0.0.1:${address.port}`, 500, "chief-report").catch(async error => {
+		const dock = await roleContractDock(host, `http://127.0.0.1:${address.port}`, "chief-report").catch(async error => {
 			for (const socket of sockets) socket.destroy();
 			const closed = Promise.withResolvers<void>();
 			peer.close(failure => failure ? closed.reject(failure) : closed.resolve());
@@ -136,7 +135,6 @@ for (const host of ["omp", "pi"] as const) {
 			pending = dock.call({ body }); const dialog = await dock.confirmation();
 			dock.answerConfirmation(String(dialog.id), true); await pending; pending = undefined;
 			expect(dock.lastResult()).toMatchObject({ isError: true, details: { body: { guidance: expect.stringContaining("不表示回滚或未生效") } } });
-			// Child-process clock: observe the whole configured 500ms approval budget.
 			await Bun.sleep(600); expect(count).toBe(1);
 		} finally {
 			try { if (pending) { await dock.cancel(); await pending; } }
@@ -164,7 +162,7 @@ for (const host of ["omp", "pi"] as const) {
 			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
 			count++; return malformed ? new Response("{broken") : Response.json(answer, { status });
 		} });
-		const dock = await roleContractDock(host, peer.url.origin, 500, "chief-report");
+		const dock = await roleContractDock(host, peer.url.origin, "chief-report");
 		let pending: Promise<void> | undefined;
 		async function approved() {
 			pending = dock.call({ body });
@@ -186,7 +184,6 @@ for (const host of ["omp", "pi"] as const) {
 			malformed = true;
 			await approved(); expect(dock.lastResult()).toMatchObject({ isError: true, details: { body: { guidance: expect.stringContaining("不表示回滚") } } });
 			const settled = count;
-			// Native process clock; cover the configured approval budget, no fake time.
 			await Bun.sleep(600);
 			expect(count).toBe(settled); expect(count).toBe(7);
 		} finally {
@@ -215,7 +212,7 @@ for (const host of ["omp", "pi"] as const) {
 		try {
 			for (const [index, body] of reports.entries()) {
 				const receipt = receipts[index]!;
-				dock = await roleContractDock(host, peer.url.origin, 2000, "chief-report");
+				dock = await roleContractDock(host, peer.url.origin, "chief-report");
 				const state = await dock.state();
 				const data = state.data;
 				if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native Session identity missing");

@@ -61,23 +61,23 @@ test(check, async () => {
 	} });
 	let session: PiSession | undefined;
 	try {
-		for (const tree of ["framework", "adapters", "extensions/workflow-agent", "extensions/connect-bot", "extensions/agent-connection.ts", "entrypoints"]) {
+		for (const tree of ["framework", "adapters", "extensions/workflow-agent", "extensions/connect-argo", "extensions/agent-connection.ts", "entrypoints"]) {
 			cpSync(join(REPO_ROOT, tree), join(deployment, tree), { recursive: true, filter: candidate => candidate !== join(REPO_ROOT, "framework/.runtime") });
 		}
 		cpSync(join(REPO_ROOT, "node_modules/yaml"), join(deployment, "node_modules/yaml"), { recursive: true, dereference: true });
 		const endpoint = `http://127.0.0.1:${backend.port}`;
-		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 500\nreportConfirmationTimeoutMs: 20000\napproveConfirmationTimeoutMs: 60000\ncollectTimeoutMs: 5000\n`);
-		writeFileSync(join(deployment, "extensions/connect-bot/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 1000\n`);
+		writeFileSync(join(deployment, "extensions/workflow-agent/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 500\ncollectTimeoutMs: 5000\n`);
+		writeFileSync(join(deployment, "extensions/connect-argo/config.yaml"), `endpoint: ${endpoint}\nrequestTimeoutMs: 1000\n`);
 		writePiModels(root.agentDir, { "workflow-fixture": {
 			baseUrl: capture.baseUrl, api: "openai-completions", apiKey: "controlled-not-a-secret",
 			models: [{ id: "fixture", name: "Fixture", reasoning: false, input: ["text"], contextWindow: 32000, maxTokens: 1024,
 				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
 		} });
 		const running = session = await PiSession.start({ cli, runRoot: root,
-			entrypoint: [join(deployment, "entrypoints/pi-auto/connect-bot.ts"), join(deployment, "entrypoints/pi-auto/node-agent.ts")],
+			entrypoint: [join(deployment, "entrypoints/pi-auto/connect-argo.ts"), join(deployment, "entrypoints/pi-auto/node-agent.ts")],
 			selector: "workflow-fixture/fixture", env: { PI_ARGONAUTS_LAUNCH_ID: undefined, PI_ARGONAUTS_LAUNCH_TARGET_ID: undefined } });
 		const readinessDeadline = Promise.withResolvers<never>();
-		const deadline = setTimeout(() => readinessDeadline.reject(new Error(`Pi connect-bot did not publish authenticated state: ${running.diagnostics()}`)), 2500);
+		const deadline = setTimeout(() => readinessDeadline.reject(new Error(`Pi connect-argo did not publish authenticated state: ${running.diagnostics()}`)), 2500);
 		try { await Promise.race([initialState.promise, readinessDeadline.promise]); }
 		finally { clearTimeout(deadline); }
 		const history = async () => readFileSync(await running.sessionFile(), "utf8");

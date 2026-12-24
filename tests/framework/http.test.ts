@@ -44,7 +44,7 @@ type TransportAnswer = (sent: Sent) => Response | Promise<Response>;
  * A path with no file at it, so a case can mean "this process has no shared configuration" with
  * the real reader rather than a simulated absence. The directory is never created.
  */
-const ABSENT_CONFIG = path.join(tmpdir(), `pi-pidgin-http-absent-${process.pid}`, "config.yaml");
+const ABSENT_CONFIG = path.join(tmpdir(), `pi-babel-http-absent-${process.pid}`, "config.yaml");
 
 /**
  * A module over a platform call that records every request, and an optional shared file whose

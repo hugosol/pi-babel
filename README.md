@@ -1,10 +1,28 @@
-# pi-pidgin
+# Pi-Babel
 
-Shared semantic-extension framework plus its `codebase-tools`, `connect-bot` and `model-cost`
-extensions, deployed into the `oh-my-pi` (`omp`) and `pi` harnesses. The framework lives once under
-[`framework/`](framework), with native capability mappings under sibling [`adapters/`](adapters).
-Each adapter keeps `index.ts` as its public assembly entry and top-level `port.ts` as private
-binding assembly. Mappings follow their actual contract source: `native/` for harness mechanisms,
+**Different harnesses. Shared semantics.**
+
+When people built the Tower of Babel, they spoke a common language.
+
+Pi-Babel brings that idea to the Pi ecosystem, providing shared semantics across independently
+evolving harnesses such as Pi, OMP, and Pi Durable.
+
+## What the harnesses share
+
+Extensions define behavior once in terms of the [semantic extension framework](framework/README.md).
+[Adapters](adapters) map that behavior to each harness's native API. For example, Pi and OMP
+can register a tool differently while the extension gives that tool the same meaning.
+
+Pi (`pi`) and OMP (`oh-my-pi`) support interactive extensions such as `codebase-tools`,
+`connect-argo`, and `model-cost`. Pi Durable (`pi-durable`) shares Tool and Prompt semantics
+for [durable workflows](extensions/durable-workflow/README.md). Its adapter does not provide
+the interactive Session, Round, or Provider capabilities.
+
+## Extension layout
+
+The shared source lives under [`framework/`](framework). Each interactive adapter keeps
+`index.ts` as its public assembly entry and top-level `port.ts` as private binding assembly.
+Mappings follow their actual contract source: `native/` for harness mechanisms,
 Pi's `thirdParty/pi-subagents/` for that provider's protocols, and Pi's `mixture/` only for necessary
 cross-source interpretation. OMP uses its own native contracts and the selected installation's available
 Viewed-session facts, without empty third-party or mixture groups. Complete protocols stay together;
@@ -18,7 +36,7 @@ entrypoints under [`entrypoints/omp/`](entrypoints/omp), which in turn use the i
 entrypoints under [`entrypoints/omp-auto/`](entrypoints/omp-auto) and
 [`entrypoints/pi-auto/`](entrypoints/pi-auto); the entrypoint the host loads is the mode choice, so
 load one mode per extension and never both. [codebase-tools](extensions/codebase-tools/README.md#startup-modes)
-and [connect-bot](extensions/connect-bot/README.md#startup-modes) state the launch commands, each
+and [connect-argo](extensions/connect-argo/README.md#startup-modes) state the launch commands, each
 mode's initial choice, and the difference between loading, a startup target and actual State. The
 architecture decision is [ADR 0002](docs/adr/0002-semantic-extension-framework.md).
 
@@ -87,7 +105,7 @@ glossary.
 | Context | Where | Docs |
 | --- | --- | --- |
 | Semantic extension framework | [`framework/`](framework) | [`framework/README.md`](framework/README.md) · [`framework/GLOSSARY.md`](framework/GLOSSARY.md) |
-| connect-bot | [`extensions/connect-bot/`](extensions/connect-bot) | [`extensions/connect-bot/README.md`](extensions/connect-bot/README.md) · [`extensions/connect-bot/GLOSSARY.md`](extensions/connect-bot/GLOSSARY.md) |
+| connect-argo | [`extensions/connect-argo/`](extensions/connect-argo) | [`extensions/connect-argo/README.md`](extensions/connect-argo/README.md) · [`extensions/connect-argo/GLOSSARY.md`](extensions/connect-argo/GLOSSARY.md) |
 | codeBaseTools | [`extensions/codebase-tools/`](extensions/codebase-tools) | [`extensions/codebase-tools/README.md`](extensions/codebase-tools/README.md) · [`extensions/codebase-tools/GLOSSARY.md`](extensions/codebase-tools/GLOSSARY.md) |
 | modelCost | [`extensions/model-cost/`](extensions/model-cost) | [`extensions/model-cost/README.md`](extensions/model-cost/README.md) · [`extensions/model-cost/GLOSSARY.md`](extensions/model-cost/GLOSSARY.md) |
 | Workflow Agent / node-agent | [`extensions/workflow-agent/`](extensions/workflow-agent) | [`extensions/workflow-agent/README.md`](extensions/workflow-agent/README.md) · [`extensions/workflow-agent/GLOSSARY.md`](extensions/workflow-agent/GLOSSARY.md) |
@@ -124,7 +142,7 @@ The table below locates supporting references and evidence; role-specific readin
 | [`AGENTS.md`](AGENTS.md) | Repository working agreement for agents. | You are an agent starting work here. |
 | [`tests/framework/`](tests/framework) | The framework capability suite (C1–C15). The upgrade regression alarm. | You changed the framework, or you are verifying a candidate version. |
 | [`tests/codebase-tools/`](tests/codebase-tools) | The codeBaseTools extension behavior suite; real-host scenarios use the selected local installation. | You changed the extension. |
-| [`tests/connect-bot/`](tests/connect-bot) | The connect-bot extension suite: registration lifecycle, session switch, failure budget and the panel interop. | You changed connect-bot. |
+| [`tests/connect-argo/`](tests/connect-argo) | The connect-argo extension suite: registration lifecycle, session switch, failure budget and the panel interop. | You changed connect-argo. |
 | [`tests/harness-dock/`](tests/harness-dock) | The shared dock (local installed harness, isolated controlled session, capture) and its self-test. | You are writing a test that drives a real session. |
 | [`scripts/omp-dock-tests.ts`](scripts/omp-dock-tests.ts) | Local installed OMP acceptance with shared Pi/OMP version floors, complete test-report checks and scoped source/environment evidence. | You are verifying the developer-selected installed harness. |
 | [`scripts/capture-codex-outbound.ts`](scripts/capture-codex-outbound.ts) | Prepared layer-2 capture of a real `openai-codex` round trip; needs a human-supplied credential. | You are recording the real-credential role evidence. |

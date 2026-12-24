@@ -1,3 +1,4 @@
+import { nativeFiles } from "./native-files";
 import assert from "node:assert/strict";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,11 +63,13 @@ storage.commit = async (batches, receive, ctx) => {
 };
 async function loadMap(name: string) {
 	if (name !== "sample") throw new Error(`Unknown Map: ${name}`);
-	return { limit: 1, outputs: [], nodes: {
-		worker: { approval: "auto" as const, outputs: [] }, next: { approval: "auto" as const, outputs: [] },
+	const ports = { inputBindings: {}, outputBindings: {}, outputs: [] };
+	return { ...ports, limit: 1, variables: [], inputs: [], nodes: {
+		worker: { ...ports, approval: "auto" as const }, next: { ...ports, approval: "auto" as const },
 	} };
 }
 const runtime = createNativeWorkflow(sdk, context, {
+	...nativeFiles(directory),
 	loadMap,
 	async prepareDelegation({ botId, input }) {
 		return { kind: "map", title: "Confirm Bot delegation", message: input, map: botId, definition: await loadMap(botId), request: input };

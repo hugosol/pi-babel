@@ -4,7 +4,7 @@
  * The OMP legacy loader rewrites every relative import of an extension's module graph to
  * `specifier?mtime=<per-load tag>` (`legacy-pi-compat.ts:1182-1184`, and the entry itself at
  * `:2645`), with a fresh tag per extension load. Two extensions that import this framework by
- * relative path — codebase-tools and connect-bot both do — therefore evaluate their own copy
+ * relative path — codebase-tools and connect-argo both do — therefore evaluate their own copy
  * of `framework/behaviors/marker.ts`. With a module-scoped area each copy holds its own, so
  * each extension publishes only its own line under the one widget key and the later write
  * wins: the reported defect where only one of two enabled extensions shows a marker.

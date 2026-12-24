@@ -10,7 +10,7 @@
 import * as nodeModule from "node:module";
 import { readFileSync } from "node:fs";
 
-const TEXT_IMPORTS = Symbol.for("pi-pidgin.pi.text-imports");
+const TEXT_IMPORTS = Symbol.for("pi-babel.pi.text-imports");
 const registrations = globalThis as typeof globalThis & { [key: symbol]: unknown };
 
 if (!process.versions.bun && registrations[TEXT_IMPORTS] === undefined) {

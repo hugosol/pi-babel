@@ -23,7 +23,7 @@
  *   other session through it, and a frame that is not the declared `hello`, `read` or `observed` is
  *   refused rather than interpreted.
  * - The carrier is a local stream the platform already provides: a Windows named pipe
- *   (`\\.\pipe\pi-pidgin-access-<id>`, a kernel-namespace name that is not a disk directory)
+ *   (`\\.\pipe\pi-babel-access-<id>`, a kernel-namespace name that is not a disk directory)
  *   or a POSIX socket file governed by the runtime directory. The endpoint's id is random per
  *   serving process and is published in the seat's location record, so it is never guessed and
  *   never reused by a later process.
@@ -274,7 +274,7 @@ const WAIT_POLL_MS = 25;
 const HANDSHAKE_BUDGET_MS = 2000;
 
 /** The prefix of every Windows pipe name this module binds; the rest is the access's random id. */
-const PIPE_PREFIX = "pi-pidgin-access-";
+const PIPE_PREFIX = "pi-babel-access-";
 
 /** The prefix of every location record; the rest is the seat's own digest. */
 const LOCATION_PREFIX = "owner-access-";
@@ -303,7 +303,7 @@ interface ProcessSeat {
  * process may hold several module graphs of this framework, and they must agree about what this
  * process is serving.
  */
-const PROCESS_SEATS_KEY: unique symbol = Symbol.for("pi-pidgin.semantic-extensions.owner-access");
+const PROCESS_SEATS_KEY: unique symbol = Symbol.for("pi-babel.semantic-extensions.owner-access");
 
 /**
  * The next source number this process hands out, wherever in it the module graph asking stands.
@@ -314,7 +314,7 @@ const PROCESS_SEATS_KEY: unique symbol = Symbol.for("pi-pidgin.semantic-extensio
  * graph's own. It is parked on `globalThis` for that reason, and it only ever grows — a number is
  * never reused, so an ended source can never be confused with the next one.
  */
-const SOURCE_COUNTER_KEY: unique symbol = Symbol.for("pi-pidgin.semantic-extensions.observation-source");
+const SOURCE_COUNTER_KEY: unique symbol = Symbol.for("pi-babel.semantic-extensions.observation-source");
 
 /** The one name a seat is keyed by, in the process registry and in its location record's file name. */
 function seatKey(target: AccessTarget): string {

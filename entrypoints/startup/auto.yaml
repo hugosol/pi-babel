@@ -21,7 +21,7 @@
 # claim that the effect has already succeeded.
 codebase-tools:
   enabled: true
-connect-bot:
+connect-argo:
   enabled: true
 node-agent:
   enabled: true

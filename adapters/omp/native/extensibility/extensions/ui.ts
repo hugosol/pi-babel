@@ -5,8 +5,8 @@
  * Only the members the framework maps are named; no-UI contexts retain the same shape.
  */
 export interface OmpUiContext {
-	/** Native confirmation, with host-owned dialog cancellation and countdown. */
-	confirm?(title: string, message: string, options?: { readonly signal?: AbortSignal; readonly timeout?: number; readonly onTimeout?: () => void; readonly onTimeoutStart?: (timeoutSeconds: number) => void }): Promise<boolean>;
+	/** Native confirmation with host-owned dialog cancellation. */
+	confirm?(title: string, message: string, options?: { readonly signal?: AbortSignal }): Promise<boolean>;
 	/** Shows a notification to the user. */
 	notify(message: string, type?: "info" | "warning" | "error"): void;
 	/** Sets one widget in the editor area, or clears it when `content` is undefined. */
