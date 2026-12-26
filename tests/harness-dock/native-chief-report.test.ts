@@ -37,6 +37,8 @@ for (const host of ["omp", "pi"] as const) {
 			const capture = dock.capture.requests()[0]!;
 			const names = nativeToolNames(capture);
 			for (const required of ["report", "approve"]) expect(names).toContain(required);
+			const next = providerMessages(dock.capture.requests()[1]!).find(message => message.role === "tool");
+			expect(JSON.parse(next!.content)).toMatchObject({ saved: true, submitted: { canComplete: false, outputCount: 0 } });
 			expect(names.filter(name => name === "chief_report" || name === "chief_resend_report")).toEqual([]);
 			for (const message of providerMessages(capture)) {
 				expect(message.content).not.toContain("需要交接结果或报告失败、受阻情况时");
@@ -89,6 +91,9 @@ for (const host of ["omp", "pi"] as const) {
 				{ body, model: "same-model" }, { body, task: "chief-task" }, { body: "truncated node report" },
 				{ body: { ...body, background: " " } }, { body: { ...body, result: "completed" } },
 				{ body: { ...body, deliverables: null } }, { body: { ...body, deliverables: [123] } },
+				{ body: { ...body, deliverables: "file", pendingDecisions: [] } },
+				{ body: { ...body, deliverables: "file", pendingDecisions: "无" } },
+				{ body: { ...body, outputs: [{ id: "file", path: "E:/owned/file", to: "another" }] } },
 				{ body: { ...body, pendingDecisions: "none" } }, { body: { ...body, from: "forged" } },
 			]) {
 				await dock.call(invalid);
@@ -231,6 +236,21 @@ for (const host of ["omp", "pi"] as const) {
 				const capture = dock.capture.requests()[0]!;
 				const names = nativeToolNames(capture);
 				for (const name of ["chief_report", "chief_resend_report"]) expect(names.filter(tool => tool === name)).toHaveLength(1);
+				const { tools } = capture.json as { tools: { function: { name: string; parameters: unknown } }[] };
+				expect(tools.find(t => t.function.name === "chief_report")?.function.parameters).toMatchObject({ properties: { body: {
+					properties: {
+						background: { type: "string" }, execution: { type: "string" }, summary: { type: "string" },
+						deliverables: { type: "array", items: { type: "string" } },
+						pendingDecisions: { type: "array", items: { type: "string" } },
+						outputs: { type: "array", items: { type: "object", required: ["id", "path"],
+							properties: { id: { type: "string" }, path: { type: "string" } } } },
+					},
+				} } });
+				expect(tools.find(t => t.function.name === "chief_resend_report")?.function.parameters).toMatchObject({ properties: { id: { type: "string" } } });
+				const next = providerMessages(dock.capture.requests()[1]!).find(message => message.role === "tool");
+				const visible = JSON.parse(next!.content);
+				expect(visible.report).toEqual(receipt.report);
+				expect(visible).not.toHaveProperty("submitted");
 				const guide = roleGuidance(capture, "chief-report");
 				expect(guide).toContain("Map 文件地址由系统从已完成 Run 的公开成果取得");
 				expect(guide).toContain("通知失败不意味着需要重做业务或重复提交");

@@ -52,6 +52,9 @@ test("chief report previews and submits structured Task files and fileless Map o
 				},
 			});
 			expect(result).toMatchObject({ isError: false, details: { body: { saved: true, notification: { status: "failed", reason: "input refused" } } } });
+			const visible = JSON.parse(result.content[0]!.text);
+			expect(visible.submitted).toEqual({ result: body.result, outputCount: index === 0 ? 1 : 0 });
+			expect(result.content[0]!.text).not.toContain("E:/results/audit.md");
 			expect(calls).toHaveLength(index + 1);
 			expect(calls[index]).toEqual(wire);
 		}

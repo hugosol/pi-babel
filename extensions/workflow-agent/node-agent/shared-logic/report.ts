@@ -75,7 +75,14 @@ export class NodeReports {
 			const guidance = "missing" in receipt && Array.isArray(receipt.missing)
 				? receipt.missing.length ? "报告已保存。请按 missing 中的本地成果名补交文件，也可以更正候选地址。" : "报告已保存，没有缺项。节点仍需管理者确认完成。"
 				: "报告已保存；通知结果见 notification。";
-			return { ...result, body: { ...receipt, guidance } };
+			const report = "report" in receipt && receipt.report && typeof receipt.report === "object" ? receipt.report : {};
+			const submitted = {
+				...("canComplete" in receipt || "canComplete" in report ? {} : { canComplete: payload.canComplete }),
+				...("outputs" in receipt || "outputs" in report ? {} : { outputCount: payload.outputs?.length ?? 0 }),
+			};
+			return { ...result, body: { ...receipt, guidance,
+				...(!("submitted" in receipt) && Object.keys(submitted).length ? { submitted } : {}),
+			} };
 		}
 		if (result.uncertain) {
 			return { ...result, body: { ...receipt, guidance: "无法确认报告是否已保存；请先核实实际结果。" } };

@@ -46,7 +46,7 @@ const reportProperties = {
 	summary: { type: "string", description: "实际结果、部分效果与限制。" },
 	deliverables: { type: "array", items: { type: "string" }, description: "文字交付说明，不替代结构化文件绑定。" },
 	pendingDecisions: { type: "array", items: { type: "string" }, description: "待用户判断事项。" },
-	outputs: { type: "array", description: "本次要求的实际文件 ID 与路径绑定，不是文件名或文件正文。Map 的正式文件由系统取得，不手填地址；中途情况可省略。", items: {
+	outputs: { type: "array", description: "仅绑定本次委派明确声明的文件 ID 和绝对路径。未声明文件输出时省略此字段，在 deliverables 中说明成果。Map 的文件由系统取得。", items: {
 		type: "object", properties: {
 			id: { type: "string", description: "本次声明的输出 ID。" },
 			path: { type: "string", description: "实际成果文件的绝对地址。" },
@@ -58,6 +58,7 @@ const reportProperties = {
 export const CHIEF_REPORT_TOOL: ToolDeclaration<ReportState> = {
 	name: "chief_report", label: "Chief report",
 	description: "向当前 chief 提交本次委派结果，经原生确认后发送。",
+	requireExactArguments: true,
 	parameters: { type: "object", properties: { body: { type: "object", properties: reportProperties,
 		required: ["background", "execution", "result", "summary", "deliverables", "pendingDecisions"], additionalProperties: false,
 	} }, required: ["body"], additionalProperties: false },
@@ -66,14 +67,18 @@ export const CHIEF_REPORT_TOOL: ToolDeclaration<ReportState> = {
 		if (!params || typeof params !== "object" || Array.isArray(params) || Object.keys(params).some(key => key !== "body") || !("body" in params)) return invalid();
 		const body = params.body;
 		if (!isReportBody(body) || Object.keys(body).some(key => !["background", "execution", "result", "summary", "deliverables", "pendingDecisions", "outputs"].includes(key))) return invalid();
-		// postConfirmed serializes the full payload before awaiting native approval.
+		// Capture only non-sensitive facts from the same payload that postConfirmed freezes for approval.
+		const submitted = { result: body.result, outputCount: body.outputs?.length ?? 0 };
 		const result = workflowReportResult(await state.requests.postConfirmed(delivery.sessionId, "/api/chief/reports", { body }, {
 			title: "发送 chief 报告？（仅批准本次完整报告）",
 			message: "业务完成或聊天中的同意不代替本次发送批准。完整报告如下；发送后不自动重投。",
 		}, delivery.signal, delivery.confirm));
 		if (result.body && typeof result.body === "object") {
 			if ("saved" in result.body && result.body.saved === true) {
+				const report = "report" in result.body ? result.body.report : undefined;
+				const hasBody = report && typeof report === "object" && "body" in report && isReportBody(report.body);
 				return workflowToolResult({ ...result, body: { ...result.body,
+					...(!hasBody && !("submitted" in result.body) ? { submitted } : {}),
 					guidance: "报告已保存；通知结果见 notification。通知失败不撤销保存，不要重做业务或重复提交。submitted 不代表可靠接收、呈现、已读或验收；uncertain 不表示未发生或回滚。",
 				} });
 			}
@@ -91,6 +96,7 @@ export const CHIEF_REPORT_TOOL: ToolDeclaration<ReportState> = {
 export const CHIEF_RESEND_REPORT_TOOL: ToolDeclaration<ReportState> = {
 	name: "chief_resend_report", label: "Resend original chief report",
 	description: "用户明确要求重发时，重新确认并发送指定的已保存报告；不修改原内容。",
+	requireExactArguments: true,
 	parameters: { type: "object", properties: { id: { type: "string", description: "已保存报告的身份。" } }, required: ["id"], additionalProperties: false },
 	async execute(state, params, delivery) {
 		if (!params || typeof params !== "object" || Array.isArray(params) || Object.keys(params).some(key => key !== "id")

@@ -7,6 +7,7 @@ type NodeToolState = { readonly operations: NodeReports };
 export const NODE_TOOLS: readonly ToolDeclaration<NodeToolState>[] = [{
 	name: "report", label: "Report",
 	description: "提交本次节点的进展、问题或成果，声明是否可交接，并登记文件输出。",
+	requireExactArguments: true,
 	parameters: {
 		type: "object",
 		properties: {
@@ -30,6 +31,7 @@ export const NODE_TOOLS: readonly ToolDeclaration<NodeToolState>[] = [{
 }, {
 	name: "approve", label: "Approve",
 	description: "按本次成果批准模式取得批准；不发送报告或推进流程。",
+	requireExactArguments: true,
 	parameters: { type: "object", properties: {}, additionalProperties: false },
 	async execute(state, params, delivery) {
 		return workflowToolResult(await state.operations.approve(delivery.sessionId, params, delivery.signal, delivery.confirm));

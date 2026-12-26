@@ -44,6 +44,10 @@ collectTimeoutMs: 5460000
 
 ## report 协议与交接
 
+在 Pi 和 OMP 中直接调用 `report`、`approve`、`chief_report` 和 `chief_resend_report`。如果无法核对本轮调用，或执行参数与调用记录不一致，工具在发送前拒绝操作。`difference` 标出首处可核实的差异，不回显参数值。
+
+保存成功后，以服务端回执为准。回执未包含交接声明或文件信息时，`submitted` 补充提交时的 `canComplete`（节点）或 `result`（chief）及 `outputCount`。提交的文件数不代表已接收的文件数。
+
 `report` 接受字符串 `body`、必填严格布尔值 `can_complete`，以及普通 Task 节点可选的 `outputs`：
 
 ```json

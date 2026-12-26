@@ -44,6 +44,44 @@ for (const host of ["pi", "omp"] as const) {
 			return { invoke, emissions, approval: () => approval };
 		}
 
+		test("a changed target or repaired type is explained to the model before approval, without leaking values", async () => {
+			let approve = 0;
+			let invoke!: Parameters<OmpExtensionApi["registerTool"]>[0]["execute"];
+			const api = {
+				registerTool(native: { execute: typeof invoke }) { invoke = native.execute; },
+			} as unknown as PiExtensionApi & OmpExtensionApi;
+			const register = host === "pi" ? registerPiTool(api) : registerOmpTool(api);
+			register({
+				name: "publish", label: "Publish", description: "Publish files", requireExactArguments: true,
+				parameters: { type: "object", properties: { files: { type: "array", items: { type: "string" } } }, required: ["files"], additionalProperties: false },
+				async execute(_params, delivery) {
+					const approved = await delivery.confirm?.(request);
+					return { content: [{ type: "text", text: JSON.stringify({ approved }) }] };
+				},
+			});
+			const calls = [{ type: "toolCall", id: "a", name: "publish", arguments: { files: "private-source" } },
+				{ type: "toolCall", id: "b", name: "publish", arguments: { files: ["private-target"], ...(host === "omp" ? { i: "Publish files" } : {}) } }];
+			const branch = [{ type: "message", message: { role: "assistant", content: calls } }];
+			const ctx = { sessionManager: { getSessionId: () => "s", getBranch: () => branch }, hasUI: true,
+				ui: { confirm: async () => { approve++; return true; } } } as unknown as OmpSessionContext;
+			async function call(id: string, file: string) {
+				const result = await invoke(id, { files: [file] }, undefined, undefined, ctx);
+				const text = result.content[0]!.text;
+				expect(text).not.toContain("private-");
+				return JSON.parse(text);
+			}
+			expect(await call("a", "private-source")).toMatchObject({ sent: false, difference: { field: "$.files", requestedType: "string", effectiveType: "array" } });
+			expect(await call("b", "private-replaced")).toMatchObject({ sent: false, difference: { field: "$.files[0]" } });
+			Object.assign(calls[1]!.arguments, { "private-recipient": "private-identity" });
+			expect(await call("b", "private-target")).toMatchObject({ sent: false, difference: { field: "$", change: "removed-field" } });
+			Reflect.deleteProperty(calls[1]!.arguments, "private-recipient");
+			expect(approve).toBe(0);
+			expect(await call("b", "private-target")).toEqual({ approved: true });
+			branch.push({ type: "message", message: { role: "assistant", content: [] } });
+			expect(await call("b", "private-target")).toMatchObject({ sent: false, code: "invalid-parameters" });
+			expect(approve).toBe(1);
+		});
+
 		for (const ending of ["yes", "no", "cancel", "session-end", "error"] as const) {
 			test(`untimed wait keeps attention until ${ending} and ignores late answers`, async () => {
 				const answer = Promise.withResolvers<boolean>();

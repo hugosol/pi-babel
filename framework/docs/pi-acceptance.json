@@ -5,7 +5,7 @@
       "schemaVersion": 1,
       "harness": "pi",
       "scope": "workflow-agent",
-      "startedAt": "2026-12-24T11:46:51.778Z",
+      "startedAt": "2026-12-26T06:40:22.658Z",
       "cli": {
         "command": [
           "node",
@@ -16,46 +16,35 @@
       },
       "source": {
         "repoRoot": "E:\\Developer\\myhub\\pi-babel",
-        "head": "42b94f4c2892a6e446a0e9264040996a323ecebf",
+        "head": "3019fa2f9a620eb80e9a86fe70646bdbcac415e9",
         "status": [
-          " M adapters/omp/native/extensibility/extensions/ui.ts",
+          " M adapters/omp/native/extensibility/extensions/tools.ts",
           " M adapters/pi/native/core/extensions/tools.ts",
-          " M adapters/pi/native/core/extensions/types.ts",
-          " M extensions/workflow-agent/OPERATIONS.md",
           " M extensions/workflow-agent/README.md",
-          " M extensions/workflow-agent/common/config.ts",
-          " M extensions/workflow-agent/common/requests.ts",
-          " M extensions/workflow-agent/config.yaml",
+          " M extensions/workflow-agent/common/chief-report.ts",
           " M extensions/workflow-agent/node-agent/shared-logic/report.ts",
+          " M extensions/workflow-agent/node-agent/shared-logic/tools/index.ts",
           " M framework/docs/framework-capabilities.md",
           " M framework/interface/tool.ts",
-          " M framework/runtime/tool-confirmation.ts",
-          " M tests/connect-argo/registration-lifecycle.test.ts",
-          " M tests/framework/input-compaction.test.ts",
           " M tests/framework/tool-confirmation-adapters.test.ts",
-          " M tests/harness-dock/chief-report-backend-faults.test.ts",
-          " M tests/harness-dock/connect-argo-lifecycle.test.ts",
+          " M tests/harness-dock/fixtures/workflow-missing-identity/entrypoint.ts",
           " M tests/harness-dock/native-chief-report.test.ts",
-          " M tests/harness-dock/native-chief-resend.test.ts",
-          " M tests/harness-dock/native-node-report.test.ts",
-          " M tests/harness-dock/role-config-failures.test.ts",
-          " M tests/harness-dock/role-missing-identity.test.ts",
-          " M tests/harness-dock/role-session-isolation.test.ts",
-          " M tests/harness-dock/role-stable-config.test.ts",
-          " M tests/harness-dock/structured-skill.test.ts",
           " M tests/workflow-agent/chief-report-recovery.test.ts",
-          " M tests/workflow-agent/input-readiness.test.ts",
-          " M tests/workflow-agent/node-approval.test.ts",
           " M tests/workflow-agent/pi-native.test.ts",
+          " M tests/workflow-agent/report-body.test.ts",
+          " M tests/workflow-agent/report-diagnostic-failure.test.ts",
+          " M tests/workflow-agent/report-notification-failure.test.ts",
           " M tests/workflow-agent/report-parameters.test.ts",
-          " M tests/workflow-agent/support/business-roles.ts",
-          " M tests/workflow-agent/support/headless-tool.ts",
-          " M tests/workflow-agent/support/node-dock.ts",
-          " M tests/workflow-agent/support/role-contract-dock.ts"
+          "?? adapters/tool-arguments.ts"
         ],
-        "diffSha256": "f55fbcb815f953a0a43eee71e47f60ce6cbcd897b791a66097c2e8a7da5f3cd3",
-        "untrackedFiles": [],
-        "sha256": "a4205da3f8d419a76990ca00d56abed575dc78e9ebd8f30e06c6fa679b10d6ba"
+        "diffSha256": "fd657810d3951d9851571ad3d12be16e6ca2a31621d4fe569eac3d2627d20b42",
+        "untrackedFiles": [
+          {
+            "path": "adapters/tool-arguments.ts",
+            "sha256": "c907a4e0953db8fd6e85bfceb6307ceea261d142b14589643d1311c5b65b9cb1"
+          }
+        ],
+        "sha256": "a352c71247165570f36679dad4add535a7cd2f9bcafbcd6e96ebac7e699cd25a"
       },
       "lockfiles": [
         {
@@ -66,7 +55,7 @@
       ],
       "runtime": {
         "driver": {
-          "executable": "D:\\Users\\hugos\\AppData\\Local\\nvm\\v26.15.1\\node_modules\\bun\\bin\\bun.exe",
+          "executable": "C:\\Users\\hugos\\AppData\\Local\\npm-cache\\_npx\\9ec17c29a94a501f\\node_modules\\bun\\bin\\bun.exe",
           "node": "26.3.0",
           "bun": "1.4.4"
         },
@@ -90,49 +79,38 @@
         "Pi node: native tools, first Prompt identity, strict parameters and original results"
       ],
       "complete": true,
-      "finishedAt": "2026-12-24T11:46:53.720Z",
+      "finishedAt": "2026-12-26T06:40:24.891Z",
       "finishedSource": {
         "repoRoot": "E:\\Developer\\myhub\\pi-babel",
-        "head": "42b94f4c2892a6e446a0e9264040996a323ecebf",
+        "head": "3019fa2f9a620eb80e9a86fe70646bdbcac415e9",
         "status": [
-          " M adapters/omp/native/extensibility/extensions/ui.ts",
+          " M adapters/omp/native/extensibility/extensions/tools.ts",
           " M adapters/pi/native/core/extensions/tools.ts",
-          " M adapters/pi/native/core/extensions/types.ts",
-          " M extensions/workflow-agent/OPERATIONS.md",
           " M extensions/workflow-agent/README.md",
-          " M extensions/workflow-agent/common/config.ts",
-          " M extensions/workflow-agent/common/requests.ts",
-          " M extensions/workflow-agent/config.yaml",
+          " M extensions/workflow-agent/common/chief-report.ts",
           " M extensions/workflow-agent/node-agent/shared-logic/report.ts",
+          " M extensions/workflow-agent/node-agent/shared-logic/tools/index.ts",
           " M framework/docs/framework-capabilities.md",
           " M framework/interface/tool.ts",
-          " M framework/runtime/tool-confirmation.ts",
-          " M tests/connect-argo/registration-lifecycle.test.ts",
-          " M tests/framework/input-compaction.test.ts",
           " M tests/framework/tool-confirmation-adapters.test.ts",
-          " M tests/harness-dock/chief-report-backend-faults.test.ts",
-          " M tests/harness-dock/connect-argo-lifecycle.test.ts",
+          " M tests/harness-dock/fixtures/workflow-missing-identity/entrypoint.ts",
           " M tests/harness-dock/native-chief-report.test.ts",
-          " M tests/harness-dock/native-chief-resend.test.ts",
-          " M tests/harness-dock/native-node-report.test.ts",
-          " M tests/harness-dock/role-config-failures.test.ts",
-          " M tests/harness-dock/role-missing-identity.test.ts",
-          " M tests/harness-dock/role-session-isolation.test.ts",
-          " M tests/harness-dock/role-stable-config.test.ts",
-          " M tests/harness-dock/structured-skill.test.ts",
           " M tests/workflow-agent/chief-report-recovery.test.ts",
-          " M tests/workflow-agent/input-readiness.test.ts",
-          " M tests/workflow-agent/node-approval.test.ts",
           " M tests/workflow-agent/pi-native.test.ts",
+          " M tests/workflow-agent/report-body.test.ts",
+          " M tests/workflow-agent/report-diagnostic-failure.test.ts",
+          " M tests/workflow-agent/report-notification-failure.test.ts",
           " M tests/workflow-agent/report-parameters.test.ts",
-          " M tests/workflow-agent/support/business-roles.ts",
-          " M tests/workflow-agent/support/headless-tool.ts",
-          " M tests/workflow-agent/support/node-dock.ts",
-          " M tests/workflow-agent/support/role-contract-dock.ts"
+          "?? adapters/tool-arguments.ts"
         ],
-        "diffSha256": "f55fbcb815f953a0a43eee71e47f60ce6cbcd897b791a66097c2e8a7da5f3cd3",
-        "untrackedFiles": [],
-        "sha256": "a4205da3f8d419a76990ca00d56abed575dc78e9ebd8f30e06c6fa679b10d6ba"
+        "diffSha256": "fd657810d3951d9851571ad3d12be16e6ca2a31621d4fe569eac3d2627d20b42",
+        "untrackedFiles": [
+          {
+            "path": "adapters/tool-arguments.ts",
+            "sha256": "c907a4e0953db8fd6e85bfceb6307ceea261d142b14589643d1311c5b65b9cb1"
+          }
+        ],
+        "sha256": "a352c71247165570f36679dad4add535a7cd2f9bcafbcd6e96ebac7e699cd25a"
       },
       "finishedLockfiles": [
         {
@@ -141,7 +119,7 @@
           "sha256": "fd0161196c1bc8f04f40e433cfd0179e9608bea0e6d6ff11375b0cbed51d2bf9"
         }
       ],
-      "acceptedAt": "2026-12-24T11:46:53.720Z"
+      "acceptedAt": "2026-12-26T06:40:24.891Z"
     },
     "close-out": {
       "schemaVersion": 1,
