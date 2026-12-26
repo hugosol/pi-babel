@@ -8,9 +8,8 @@ import { promptDock, roleEntrypoint, type DockRole } from "./prompt-dock";
 import { deployRoleAdmission } from "./native-agent-fixture";
 
 /** Real no-UI host modes, not a replacement confirmation implementation. */
-export async function headlessTool(host: "omp" | "pi", endpoint: string, role: DockRole, params: unknown,
-	options: { readonly toolName?: string } = {}): Promise<unknown> {
-	const name = options.toolName ?? (role === "chief-report" ? "chief_report" : "report");
+export async function headlessTool(host: "omp" | "pi", endpoint: string, role: DockRole, params: unknown): Promise<unknown> {
+	const name = role === "chief-report" ? "approve_and_report" : "report";
 	if (host === "omp") {
 		const dock = await promptDock(role, { headless: true, isolatedHome: true,
 			config: `endpoint: ${endpoint}\nrequestTimeoutMs: 2000\ncollectTimeoutMs: 3000\n` });

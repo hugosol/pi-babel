@@ -4,7 +4,8 @@ import type { Conversation, ConversationId, Extension, Harness, HookApi, Storage
 import { createPiDurableDeployment } from "../../../adapters/pi-durable";
 import type { DurableOpenOptions, DurableSDK, DurableToolBridge } from "../../../adapters/pi-durable";
 import type { ToolExecutionDelivery } from "../../../framework/interface/tool";
-import { checkOutputs, mergeOutputs, missingOutputs, occupied, only, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition, WorkflowRefusal } from "../shared-logic/model";
+import { approvalRequest, completeExecution, deliverOnce, missingOutputs, reportOutputs, submitReport, WorkflowRefusal, type Execution } from "../../workflow-agent/common/delivery";
+import { occupied, only, own, parameterErrors, record, refuse, sameConfig, text, validateDefinition } from "../shared-logic/model";
 import type { ApprovalOperation, AutoCloseFact, ChiefDelegationPlan, Collection, DelegationDecision, DelegationSelection, RecordedDecision, FileBinding, FrozenMapDefinition, JsonObject, MapDefinition, MapInvocation, MapInput, NodeDefinition, NodeDispatch, OutputBinding, ParentNode, PendingApproval, WorkflowApproval, WorkflowModel, WorkflowReport, WorkflowSnapshot, WorkflowThinking } from "../shared-logic/model";
 import { parseDelegate, parseEmpty, parseExternalReport, parseWorkflowCommand, result, WORKFLOW_EXTENSION_IDS, WORKFLOW_TOOL_NAMES } from "../shared-logic/tools";
 import { chiefTools } from "../shared-logic/chief";
@@ -232,10 +233,15 @@ function requireApprovalTarget(state: Readonly<WorkflowData>, conversationId: Co
 	return owner;
 }
 
+function nodeExecution({ node, definition }: NodeOwner): Execution {
+	return { executionId: node.attemptId, autoApproved: definition.approval === "auto", approvalSource: node.approved };
+}
+
 function nodeApprovalOperation(state: Readonly<WorkflowData>, conversationId: ConversationId, raw: unknown): ApprovalOperation | undefined {
 	const args = parseEmpty(raw);
-	const { ref, node, definition } = requireApprovalTarget(state, conversationId);
-	if (node.approved || definition.approval === "auto") return undefined;
+	const owner = requireApprovalTarget(state, conversationId);
+	const { ref } = owner;
+	if (approvalRequest(nodeExecution(owner))?.source !== "manual") return undefined;
 	return { tool: "approve", args, target: { kind: "node", parent: { ...ref } } };
 }
 
@@ -302,6 +308,12 @@ function workForNode(parent: MapInvocation, nodeId: string, child?: MapInvocatio
 		request: child?.request ?? handoffRequest(parent, node, nodeRequest(parent, nodeId, node)),
 		parentMap: parent.map, parentRequest: parent.request, approval: node.approval, expectedOutputs: node.outputs,
 		files: parent.nodes[nodeId].files, ...(child === undefined ? {} : { map: child.map, definition: child.definition, bindings: child.bindings }) };
+}
+
+function mapReport(call: MapInvocation, outputs: OutputBinding[], requested: string[]) {
+	return { callId: call.id, map: call.map, request: call.request, outputs: outputs.filter(file => requested.includes(file.id)),
+		reports: Object.entries(call.nodes).flatMap(([nodeId, node]) => node.latestReportIndex === undefined ? []
+			: [{ nodeId, body: call.reports[node.latestReportIndex]!.body }]) };
 }
 
 function reportReceipt(report: WorkflowReport): ReportReceipt {
@@ -482,12 +494,11 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				await runtime.commit(async tx => {
 					if (origin?.kind === "chief" && chief) {
 						const call = (await tx.doc(document)).calls[input.id];
-						const outputs = call.outputs.filter(output => origin.outputIds.includes(output.id));
-						const result = { callId: call.id, map: call.map, request: call.request, outputs,
-							reports: Object.entries(call.nodes).flatMap(([nodeId, node]) => node.latestReportIndex === undefined ? []
-								: [{ nodeId, body: call.reports[node.latestReportIndex]!.body }]) };
-						await chief.admit(tx, { type: "input", requestId: `result:${input.id}`,
-							content: `Workflow result:\n${JSON.stringify(result)}` });
+						if (call.status !== "finished") return refuse("Cannot return an unfinished Map");
+						// A previously finished v5 invocation can still have its original result admission pending.
+						const report = call.delivery?.report ?? mapReport(call, call.outputs, origin.outputIds);
+						await chief.admit(tx, { type: "input", requestId: call.delivery?.reportId ?? `result:${input.id}`,
+							content: `Workflow result:\n${JSON.stringify(report)}` });
 					}
 					return { status: "terminal", outcome: { status: "completed", result: null } };
 				}, callContext);
@@ -638,6 +649,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		if (!operator || selection.kind !== approval.plan.kind || original.kind !== selection.kind || original.botId !== approval.args.botId) {
 			return invalidDecision("Expected a selection for the proposed Bot delegation");
 		}
+		if ("autoComplete" in selection && (selection.kind !== "task" || typeof selection.autoComplete !== "boolean")) {
+			return invalidDecision("Only a Task selection accepts a boolean autoComplete");
+		}
 		const target = selection.kind === "map" ? "mapFile" : "taskId";
 		const selected = selection.kind === "map" ? selection.mapFile : selection.taskId;
 		if (!text(selected)) return invalidDecision("Missing delegation target");
@@ -645,6 +659,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		const plan = await operator.review({ args: approval.args, original, selection });
 		if (!text(plan.digest) || !record(plan.adopted) || plan.kind !== selection.kind
 			|| plan.adopted[target] !== original[target] || (plan.kind === "map" && plan.map !== original.mapFile)) return staleDecision();
+		if (selection.kind === "task" && (plan.adopted.autoComplete ?? false) !== (selection.autoComplete ?? false)) return staleDecision();
 		return { prepared: validateDelegationPlan(plan), digest: plan.digest, adopted: plan.adopted };
 	}
 
@@ -854,10 +869,20 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 			const missing = missingOutputs(outputs, definition.outputs);
 			if (missing.length) return refuse(`map-outputs-incomplete: ${missing.join(", ")}`);
 			await checkFiles(outputs, false);
+			const finished: MapInvocation = { ...call, status: "finished", outputs };
+			if (call.origin.kind === "chief") {
+				const required = call.origin.outputIds;
+				const { result, completion } = await deliverOnce({ kind: "map", executionId: call.id, async save(executionId) {
+					const report = mapReport(call, outputs, required);
+					reportOutputs({ kind: "single", required }, report.outputs);
+					return { result: { reportId: `result:${executionId}`, report }, saved: { canComplete: true, missing: [] } };
+				} });
+				finished.delivery = { ...result, ...completion! };
+			}
+			state.calls[call.id] = finished;
 			if (call.waiter) await tx.signal(call.waiter.taskId as TaskId, changed, call.waiter.key, true);
 			const role = state.roles[String(api.conversationId)];
 			if (!("parent" in role) || !role.parent) await tx.signal(call.taskId as TaskId, ended, "end", true);
-			state.calls[call.id] = { ...call, status: "finished", outputs };
 			return { status: "finished", outputs };
 		}
 		const nodeDefinition = own(definition.nodes, args.nodeId) ?? refuse("Unknown node");
@@ -865,11 +890,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		if (node.decision === "completed") return { completed: true };
 		if (call.status !== "active") return refuse("Map is not active");
 		if (node.execution.kind === "end") return refuse("End node completes when its Agent startup is confirmed; finish the Map instead");
-		if (!node.approved || node.latestReportIndex === undefined || !call.reports[node.latestReportIndex].canComplete) {
-			return refuse("Approved latest true report and reason required");
-		}
-		const missing = missingOutputs(node.outputs, nodeDefinition.outputs);
-		if (missing.length) return refuse(`node-outputs-incomplete: ${missing.join(", ")}`);
+		completeExecution(node.approved, node.latestReportIndex === undefined ? undefined : call.reports[node.latestReportIndex]);
 		await bindFiles(call, node.outputs.map(file => ({ id: nodeDefinition.outputBindings[file.id], path: file.path })));
 		if (node.execution.kind === "native") await tx.signal(node.taskId as TaskId, ended, "end", true);
 		call.nodes[args.nodeId] = { ...node, decision: "completed", reason: args.reason };
@@ -905,63 +926,59 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 	}
 
 	function approve(state: WorkflowData, api: ToolExecutionApi) {
-		const { ref, node, definition } = nativeOwner(state, api.conversationId);
-		if (node.approved === null) {
-			requireApprovalTarget(state, api.conversationId);
-			if (definition.approval === "manual") {
-				const grant = requireGrant(state, "approve", {}, api);
-				if (grant.target.kind !== "node" || !sameConfig(grant.target.parent, ref)) return refuse("No applicable operator approval");
-			}
+		const owner = nativeOwner(state, api.conversationId);
+		const request = approvalRequest(nodeExecution(owner));
+		if (!request) return markApproved(owner.node, owner.node.approved!);
+		requireApprovalTarget(state, api.conversationId);
+		if (request.source === "manual") {
+			const grant = requireGrant(state, "approve", {}, api);
+			if (grant.target.kind !== "node" || !sameConfig(grant.target.parent, owner.ref)) return refuse("No applicable operator approval");
 		}
-		return markApproved(node, definition.approval);
+		return markApproved(owner.node, request.source);
 	}
 
 	async function report(tx: Tx, state: WorkflowData, { ref, parent, node, definition }: NodeOwner, args: SubmittedReport): Promise<ReportReceipt> {
 		const { reportId } = args;
 		const previous = parent.reports.find(report => report.id === reportId);
-		if (previous) {
-			if (previous.attemptId !== ref.attemptId || (node.execution.kind !== "native"
-				&& (previous.body !== args.body || previous.canComplete !== args.canComplete || !sameConfig(previous.outputs, args.outputs)))) {
-				return refuse("Report ID already belongs to a different submission");
-			}
-			return reportReceipt(previous);
+		if (previous && (previous.attemptId !== ref.attemptId || (node.execution.kind !== "native"
+			&& (previous.body !== args.body || previous.canComplete !== args.canComplete || !sameConfig(previous.outputs, args.outputs))))) {
+			return refuse("Report ID already belongs to a different submission");
 		}
-		if (parent.status !== "active" || node.decision === "completed") return refuse("Node execution is not active");
-		let { body, canComplete, outputs: files } = args;
-		const childCallId = node.execution.kind === "native" ? node.execution.childCallId : undefined;
-		if (childCallId !== undefined) {
-			if (files.length) return refuse("Child output override is forbidden");
-			const child = state.calls[childCallId];
-			if (args.canComplete) {
-				if (child.status !== "finished") return refuse("Child Map must finish before true report");
-				files = definition.outputs.map(id => {
-					const file = child.outputs.find(file => file.id === id) ?? refuse("Child public output missing");
-					return { id: file.id, path: file.path };
-				});
+		return submitReport({ kind: "node", active: parent.status === "active" && node.decision === "pending", previous: previous && reportReceipt(previous) }, async () => {
+			let { body, canComplete, outputs: files } = args;
+			const childCallId = node.execution.kind === "native" ? node.execution.childCallId : undefined;
+			if (childCallId !== undefined) {
+				if (files.length) return refuse("Child output override is forbidden");
+				const child = state.calls[childCallId];
+				if (canComplete) {
+					if (child.status !== "finished") return refuse("Child Map must finish before true report");
+					files = definition.outputs.map(id => {
+						const file = child.outputs.find(file => file.id === id) ?? refuse("Child public output missing");
+						return { id: file.id, path: file.path };
+					});
+				}
 			}
-		}
-		try {
-			checkOutputs(files, definition.outputs);
-			if (node.execution.kind === "script" && canComplete) {
-				const missing = missingOutputs(files, definition.outputs);
-				if (missing.length) return refuse(`missing-output: ${missing.join(", ")}`);
+			const script = node.execution.kind === "script";
+			try {
+				const candidates = reportOutputs({ kind: "node", required: definition.outputs, candidates: node.outputs, canComplete, script }, files);
+				await checkFiles(files, false);
+				if (candidates !== node.outputs) node.outputs = candidates;
+			} catch (error) {
+				if (!(error instanceof WorkflowRefusal)) throw error;
+				if (!script) return refuse(`${error.message}; allowed outputs: ${definition.outputs.join(", ")}`);
+				body = `Script result was not confirmed: ${error.message}`;
+				canComplete = false;
+				files = [];
 			}
-			await checkFiles(files, false);
-		} catch (error) {
-			if (!(error instanceof WorkflowRefusal)) throw error;
-			if (node.execution.kind !== "script") return refuse(`${error.message}; allowed outputs: ${definition.outputs.join(", ")}`);
-			body = `Script result was not confirmed: ${error.message}`;
-			canComplete = false;
-			files = [];
-		}
-		if (node.execution.kind === "script" && canComplete) node.approved = "auto";
-		if (parent.waiter) await tx.signal(parent.waiter.taskId as TaskId, changed, parent.waiter.key, true);
-		if (canComplete && files.length) node.outputs = mergeOutputs(node.outputs, files);
-		const received = { id: reportId, attemptId: node.attemptId, nodeId: ref.nodeId, body, canComplete, outputs: files,
-			missing: missingOutputs(node.outputs, definition.outputs) };
-		node.latestReportIndex = parent.reports.length;
-		parent.reports.push(received);
-		return reportReceipt(received);
+			if (script && canComplete) markApproved(node, definition.approval);
+			const received = { id: reportId, attemptId: node.attemptId, nodeId: ref.nodeId, body, canComplete, outputs: files,
+				missing: missingOutputs(node.outputs, definition.outputs) };
+			node.latestReportIndex = parent.reports.length;
+			parent.reports.push(received);
+			return reportReceipt(received);
+		}, async () => {
+			if (parent.waiter) await tx.signal(parent.waiter.taskId as TaskId, changed, parent.waiter.key, true);
+		});
 	}
 
 	function collect(state: WorkflowData, api: ToolExecutionApi): Collection | ParkCollect {
@@ -1228,9 +1245,8 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		async nodeContext(agentId) {
 			const owner = externalOwner(await readState(context), agentId);
 			if (!owner) return null;
-			const { ref, node, definition } = owner;
-			return { runId: ref.callId, nodeId: ref.nodeId, executionId: ref.attemptId, autoApproved: definition.approval === "auto",
-				approved: node.approved !== null, approvalSource: node.approved };
+			const { ref, node } = owner;
+			return { runId: ref.callId, nodeId: ref.nodeId, ...nodeExecution(owner), approved: node.approved !== null };
 		},
 		async approveNode(agentId, executionId, source) {
 			return activeHarness().commit(async tx => {
@@ -1238,7 +1254,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				if (!owner || owner.ref.attemptId !== executionId || owner.parent.status !== "active" || owner.node.decision !== "pending") {
 					return refuse("Not an active external node execution");
 				}
-				if (source !== owner.definition.approval) return refuse("Approval source does not match the frozen node policy");
+				if (source !== (approvalRequest(nodeExecution(owner))?.source ?? owner.node.approved)) return refuse("Approval source does not match the frozen node policy");
 				return markApproved(owner.node, source);
 			}, context);
 		},

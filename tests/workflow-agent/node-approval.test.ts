@@ -60,7 +60,7 @@ for (const receipt of [null, {}, { approved: false }, { executionId: "retry-new"
 
 for (const condition of ["denied", "dismissed", "non-boolean", "throws", "unavailable", "cancelled", "session-ended"] as const) {
 	test(`manual approval ${condition} does not approve fail report or retry; later user can ask again`, async () => {
-		const scene = scenario({ executionId: "execution-original", autoApproved: false });
+		const scene = scenario({ executionId: "execution-original", autoApproved: false, approved: false, approvalSource: null });
 		const abort = new AbortController();
 		try {
 			const confirm: Confirmation | undefined = condition === "unavailable" ? undefined : async () => {
@@ -128,7 +128,7 @@ test("approve preserves original persistence failure without claiming success or
 // open must not retarget the request. Observe the original execution wire identity;
 // backend stale-execution rejection remains authoritative and must be preserved.
 test("manual Yes submits captured original execution and preserves stale refusal", async () => {
-	const scene = scenario({ executionId: "execution-original", autoApproved: false });
+	const scene = scenario({ executionId: "execution-original", autoApproved: false, approved: false, approvalSource: null });
 	const shown = Promise.withResolvers<Parameters<Confirmation>[0]>();
 	const answer = Promise.withResolvers<boolean>();
 	try {
@@ -147,4 +147,12 @@ test("manual Yes submits captured original execution and preserves stale refusal
 			{ path: "/api/workflow/node/approve", body: { agentId: "business-agent", executionId: "execution-original", source: "manual" } },
 		]);
 	} finally { answer.resolve(false); scene.close(); }
+});
+
+test("a stored manual node approval needs neither another prompt nor another write", async () => {
+	const scene = scenario({ executionId: "execution-original", autoApproved: false, approved: true, approvalSource: "manual" });
+	try {
+		expect(await scene.call()).toMatchObject({ isError: false, details: { body: { approved: true, approvalSource: "manual" } } });
+		expect(scene.calls.map(call => call.path)).toEqual(["/api/workflow/node/context"]);
+	} finally { scene.close(); }
 });

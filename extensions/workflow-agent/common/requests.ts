@@ -1,7 +1,6 @@
 import type { ImplementationContext } from "../../../framework/interface";
-import type { ToolExecutionDelivery } from "../../../framework/interface/tool";
 import { request } from "../../../framework/interface/general/http";
-import { currentAgentConnection, type AgentConnection } from "../../agent-connection";
+import { currentAgentConnection } from "../../agent-connection";
 
 export interface WorkflowResponse {
 	readonly httpStatus?: number;
@@ -40,13 +39,7 @@ export class WorkflowRequests {
 
 	/** Each interaction keeps both its native Session and its original Agent admission. */
 	interactionSignal(sessionId: string, signal?: AbortSignal): AbortSignal {
-		return this.interaction(sessionId, signal)?.signal ?? AbortSignal.abort();
-	}
-
-	interaction(sessionId: string, signal?: AbortSignal): { readonly agentId: string; readonly signal: AbortSignal } | undefined {
-		const prepared = this.#prepare(sessionId, signal);
-		if (!prepared) return undefined;
-		return { agentId: prepared.connection.agentId, signal: prepared.signal };
+		return this.#prepare(sessionId, signal)?.signal ?? AbortSignal.abort();
 	}
 
 	#nativeLifetime(sessionId: string): AbortSignal | undefined {
@@ -75,57 +68,17 @@ export class WorkflowRequests {
 		};
 	}
 
-	/** One native approval, tied to the same active Session as the send. */
-	async postConfirmed(sessionId: string, route: string, params: Readonly<Record<string, unknown>>, preview: {
-		readonly title: string;
-		readonly message: string;
-		/** Show the wire payload by default; a tool with its own approval summary can omit it. */
-		readonly includePayload?: boolean;
-		readonly notifyOnWait?: boolean;
-	}, signal?: AbortSignal, confirm?: ToolExecutionDelivery["confirm"]): Promise<WorkflowResponse> {
-		const prepared = this.#prepare(sessionId, signal);
-		const notSent = (reason: string): WorkflowResponse => ({ isError: false, notSent: true, body: {
-			sent: false, reason,
-			guidance: "请求未发送。结束本轮，等待用户重新要求执行；不要自动重试、补发、反复询问或绕过原生确认。",
-		} });
-		if (!prepared) return this.#refuse(sessionId);
-		if (prepared.signal.aborted || !confirm) return notSent("confirmation-unavailable");
-		const body = JSON.stringify({ ...params, agentId: prepared.connection.agentId });
-		let approved = false;
-		try {
-			approved = await confirm({
-				...preview,
-				message: preview.includePayload === false ? preview.message : `${preview.message}\n\n完整 HTTP JSON 载荷：\n${JSON.stringify(JSON.parse(body), null, 2)}\n\n只有明确选择“是”才会发送。`,
-				signal: prepared.signal,
-			}) === true;
-		} catch { /* Failed or unavailable native interaction never grants approval. */ }
-		if (!approved || prepared.signal.aborted) return notSent("confirmation-not-approved");
-		return this.#request(route, prepared, body);
-	}
-
-	async post(sessionId: string, route: string, params: Readonly<Record<string, unknown>>, signal?: AbortSignal, collect = false): Promise<WorkflowResponse> {
+	async post(sessionId: string, route: string, params: Readonly<Record<string, unknown>>, signal?: AbortSignal): Promise<WorkflowResponse> {
 		const prepared = this.#prepare(sessionId, signal);
 		if (!prepared) return this.#refuse(sessionId);
 		if (prepared.signal.aborted) return notDispatched("cancelled");
-		return this.#request(route, prepared, JSON.stringify({ ...params, agentId: prepared.connection.agentId }), collect);
-	}
-
-	async get(sessionId: string, route: string, signal?: AbortSignal): Promise<WorkflowResponse> {
-		const prepared = this.#prepare(sessionId, signal);
-		if (!prepared) return this.#refuse(sessionId);
-		if (prepared.signal.aborted) return notDispatched("cancelled");
-		return this.#request(route, prepared);
-	}
-
-	async #request(route: string, { connection, signal }: { readonly connection: AgentConnection; readonly signal: AbortSignal }, body?: string, collect = false): Promise<WorkflowResponse> {
-		if (signal.aborted) return notDispatched("cancelled");
+		const { connection } = prepared;
 		const config = this.#context.config;
 		const headers = connection.headers();
-		if (body !== undefined) headers["content-type"] = "application/json";
+		headers["content-type"] = "application/json";
 		const result = await request(`${String(config.endpoint).replace(/\/$/, "")}${route}`, {
-			signal, headers, method: body === undefined ? "GET" : "POST", ...(body === undefined ? {} : { body }),
-			proxy: false,
-			timeoutMs: Number(collect ? config.collectTimeoutMs : config.requestTimeoutMs),
+			signal: prepared.signal, headers, method: "POST", body: JSON.stringify({ ...params, agentId: connection.agentId }),
+			proxy: false, timeoutMs: Number(config.requestTimeoutMs),
 		});
 		if (!result.ok) {
 			return { isError: true, uncertain: true, body: {
@@ -135,11 +88,7 @@ export class WorkflowRequests {
 		}
 		const text = connection.redact(await result.response.text());
 		try {
-			const response: unknown = JSON.parse(text);
-			// Collect may commit HTTP 200 headers before losing online Agent authority.
-			const denied = collect && response !== null && typeof response === "object" && "code" in response
-				&& (response.code === "invalid-agent-credentials" || response.code === "agent-offline");
-			return { httpStatus: result.response.status, isError: !result.response.ok || denied, body: response };
+			return { httpStatus: result.response.status, isError: !result.response.ok, body: JSON.parse(text) };
 		} catch {
 			return { httpStatus: result.response.status, isError: true, uncertain: true, body: {
 				error: { kind: "parse", message: "后端响应不是完整合法 JSON。", body: text },
@@ -148,3 +97,4 @@ export class WorkflowRequests {
 		}
 	}
 }
+

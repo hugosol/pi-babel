@@ -27,7 +27,7 @@ for (const role of ["node", "chief-report"] as const) {
 					expect(diagnostics).toContain(failure === "missing" ? "does not exist" : failure === "yaml" ? "not valid YAML" : 'requestTimeoutMs');
 					if (failure === "business") expect(diagnostics).toContain("milliseconds");
 					const first = dock.capture.requests()[0]!.json as { tools: { function: { name: string } }[] };
-					for (const name of ["approve", "report", "chief_report", "chief_resend_report"]) expect(first.tools.some(tool => tool.function.name === name)).toBe(false);
+					for (const name of ["approve", "report", "approve_and_report", "chief_report", "chief_resend_report"]) expect(first.tools.some(tool => tool.function.name === name)).toBe(false);
 					expect(calls).toEqual([]);
 					console.log(JSON.stringify({ promise: "P8", role, failure, diagnostic: dock.session.stderr(), fallbackRequests: calls.length }));
 				} finally { await dock.close(); }

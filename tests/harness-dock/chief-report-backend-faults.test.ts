@@ -14,27 +14,28 @@ import { nativeRegistrationFile, setNativeRegistrationFile } from "../workflow-a
 // definite notification failure preserves the saved fact; losing the response
 // AFTER backend commit cannot prove absence or rollback. No internal mock is used.
 const body = { background: "Private summary requested; publishing forbidden.", execution: "Brief Bot / actual independent Agent",
-	result: "blocked", summary: "Draft exists; publication permission missing.", deliverables: ["C:/owned/draft.md"], pendingDecisions: ["Does the draft meet requirements?"] };
-for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend distinguishes save failure notification failure and post-commit response loss`, async () => {
+	summary: "The requested private summary is ready.", deliverables: ["C:/owned/draft.md"], pendingDecisions: ["Does the draft meet requirements?"] };
+for (const host of ["omp", "pi"] as const) for (const automatic of [false, true]) test(`AH14 ${host} P22 real backend (auto: ${automatic}) distinguishes save failure notification failure and post-commit response loss`, async () => {
 	const backend = await workflowBackend();
 	let dock: RoleContractDock | undefined;
 	let chief: { agentId: string; runId: string } | undefined;
 	let pending: Promise<void> | undefined;
 	const sockets = new Set<Socket>();
 	let drop = false;
-	const wire: unknown[] = [];
+	const wire: { path: string; request: unknown; status: number; response: unknown; dropped: boolean }[] = [];
 	const proxy = createServer(async (request, response) => {
 		try {
 			if (request.url === "/input") return await backend.receiveInput(request, response);
-			if (request.method !== "POST" || request.url !== "/api/chief/reports") { response.writeHead(404).end(); return; }
+			if (request.method !== "POST" || !request.url?.startsWith("/api/chief/delivery/")) { response.writeHead(404).end(); return; }
 			const chunks: Buffer[] = [];
 			for await (const chunk of request) chunks.push(Buffer.from(chunk));
 			const payload = Buffer.concat(chunks).toString();
 			const upstream = await fetch(backend.endpoint + request.url, { method: request.method,
 				headers: { "content-type": "application/json", authorization: String(request.headers.authorization ?? ""), "x-argo-agent-id": String(request.headers["x-argo-agent-id"] ?? "") }, body: payload });
 			const actual = await upstream.text();
-			wire.push({ path: request.url, request: JSON.parse(payload), status: upstream.status, response: JSON.parse(actual), dropped: drop });
-			if (drop) { request.socket.destroy(); return; }
+			const dropped = drop && request.url.endsWith("/report");
+			wire.push({ path: request.url, request: JSON.parse(payload), status: upstream.status, response: JSON.parse(actual), dropped });
+			if (dropped) { request.socket.destroy(); return; }
 			response.writeHead(upstream.status, { "content-type": "application/json" }); response.end(actual);
 		} catch (error) { response.destroy(error instanceof Error ? error : new Error(String(error))); }
 	});
@@ -50,10 +51,10 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 		if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native sender identity unavailable");
 		const nativeId = data.sessionId;
 		await backend.post("/api/docks", { id: "owned", path: dock.root.workDir });
-		const tasks: Record<string, string> = {};
+		const tasks: Record<string, { id: string; harness: string; suite?: string; model: string; thinking: string; skill?: string }> = {};
 		for (const [name, taskType, harness] of [["chief", "chief", "pi-durable"], ["sender", "normal", host]]) {
 			const result = await backend.post("/api/tasks", { name, taskType, harness, ...(harness === "pi-durable" ? { model: "gpt-6.2-sol", thinking: "high" } : { model: "default" }), prompt: "" });
-			tasks[name!] = result.tasks.find((task: { name: string }) => task.name === name).id;
+			tasks[name!] = result.tasks.find((task: { name: string }) => task.name === name);
 		}
 		async function terminal(launchId: string) {
 			const deadline = Date.now() + 20_000;
@@ -67,66 +68,86 @@ for (const host of ["omp", "pi"] as const) test(`AH14 ${host} P22 real backend d
 			}
 			throw new Error("Owned Agent did not finish startup");
 		}
-		chief = await backend.post("/api/agents/console", { dockId: "owned", taskId: tasks.chief, purpose: "chief" });
-		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender }));
+		chief = await backend.post("/api/agents/console", { dockId: "owned", taskId: tasks.chief.id, purpose: "chief" });
+		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender.id }));
 		const nativeFile = join(backend.root.path, "native-sender.jsonl");
 		writeFileSync(nativeFile, JSON.stringify({ type: "session", version: 3, id: nativeId, cwd: dock.root.workDir }) + "\n");
 		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir, input_port: address.port }));
-		const operation = { type: "nativeLaunchTask", delegationId: "chief:1", args: { botId: "sender", dockId: "owned", input: "Summarize only", materials: [] } };
-		await backend.post(`/api/agents/console/${chief!.agentId}/input`, { runId: chief!.runId, requestId: "delegate", text: JSON.stringify(operation) });
-		const receipt = join(dock.root.workDir, "operation.json");
-		const updates = watch(dock.root.workDir);
-		const signal = AbortSignal.timeout(20_000);
-		try {
-			while (!existsSync(receipt)) await once(updates, "change", { signal });
-		} finally {
-			updates.close();
+		const workDir = dock.root.workDir;
+		async function operation(requestId: string, input: unknown) {
+			const receipt = join(workDir, "operation.json");
+			const updates = watch(workDir);
+			try {
+				await backend.post(`/api/agents/console/${chief!.agentId}/input`, { runId: chief!.runId, requestId, text: JSON.stringify(input) });
+				const signal = AbortSignal.timeout(20_000);
+				while (!existsSync(receipt)) await once(updates, "change", { signal });
+				const result = JSON.parse(readFileSync(receipt, "utf8"));
+				rmSync(receipt);
+				expect(result).toMatchObject({ ok: true, operationId: requestId });
+				return result;
+			} finally { updates.close(); }
 		}
-		const launched = JSON.parse(readFileSync(receipt, "utf8"));
+		const args = { botId: "sender", dockId: "owned", input: "Summarize only", materials: [] };
+		const original = (await operation("proposal", { type: "nativePrepareDelegation", args })).value.delegation;
+		const task = tasks.sender;
+		const selection = { kind: "task", taskId: task.id, expectedTask: task, dock: "owned", userInput: original.userInput,
+			quickTitle: "", harness: task.harness, suite: task.suite ?? null, model: task.model, thinking: task.thinking,
+			skill: task.skill ?? null, skillArgs: "", fileInputs: [], outputRule: original.outputRule, ...(automatic && { autoComplete: true }) };
+		const { digest } = (await operation("review", { type: "nativeReviewDelegation", args, original, selection })).value;
+		const launch = { type: "nativeLaunchTask", delegationId: "chief:1", args, review: { original, selection, digest } };
+		const launched = await operation("delegate", launch);
 		expect(launched).toMatchObject({ ok: true, value: { stage: "starting" } });
 		expect(launched.value.launchId).toBeString();
 		expect((await terminal(launched.value.launchId)).inputSubmitted).toBe(true);
+		expect((await operation("reconcile", launch)).value.launchId).toBe(launched.value.launchId);
 		const inputs = readFileSync(join(backend.root.path, "calls.jsonl"), "utf8").trim().split("\n")
 			.map(line => JSON.parse(line)).filter(call => call.kind === "connect_input");
 		expect(inputs).toMatchObject([{ harness: host, sessionId: nativeId, agentId: backend.agentId(nativeId), input: expect.stringContaining("Summarize only") }]);
 		const reports = () => fetch(backend.endpoint + "/api/chief/reports").then(r => r.json());
 		const notifications = join(dock.root.workDir, "notifications.jsonl");
 		const calls = () => existsSync(notifications) ? readFileSync(notifications, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
-		async function approved() {
-			pending = dock!.call({ body });
-			const dialog = await dock!.confirmation();
-			expect(dialog.message).toContain(JSON.stringify({ body, agentId: backend.agentId(nativeId) }, null, 2));
-			const before = wire.length;
-			dock!.answerConfirmation(String(dialog.id), true); await pending; pending = undefined;
-			expect(wire).toHaveLength(before + 1);
-			return dock!.lastResult();
-		}
 		const journal = join(backend.root.path, "session-history.chief-reports.jsonl");
-		mkdirSync(journal); // Actual durable destination cannot be opened as a file.
 		const notificationsBefore = calls().length;
-		const failed = await approved();
+		const closed = join(backend.root.path, "closed.jsonl");
+		mkdirSync(journal);
+		pending = dock.call({ body });
+		if (!automatic) {
+			const dialog = await dock.confirmation();
+			expect(dialog.message).toBe("当前会话的成果是否已达到预期，可以交接并推进后续流程？");
+			dock.answerConfirmation(String(dialog.id), true);
+		}
+		await pending; pending = undefined;
+		expect(wire[0]?.response).toMatchObject({ executionId: launched.value.launchId, autoApproved: automatic, autoClose: automatic, approved: false, completed: false });
+		expect(wire[1]?.response).toMatchObject({ executionId: launched.value.launchId, approved: true, approvalSource: automatic ? "auto" : "manual" });
+		expect(existsSync(closed)).toBe(false);
+		const failed = dock.lastResult();
 		expect(failed).toMatchObject({ isError: true, details: { body: { saved: false, code: "report-save-failed", notification: { status: "not-attempted" } } } });
 		expect(calls()).toHaveLength(notificationsBefore);
 		rmSync(journal, { recursive: true });
 		expect((await reports()).reports).toEqual([]);
-		const saved = await approved();
-		expect(saved).toMatchObject({ details: { body: { saved: true, notification: { status: "failed" }, guidance: expect.stringContaining("不代表可靠接收") } } });
-		const first = (await reports()).reports;
-		expect(first).toHaveLength(1); expect(calls()).toEqual([first[0].id]); expect(first[0].body).toEqual({ ...body, outputs: [] });
 		drop = true;
-		const uncertain = await approved();
+		await dock.call({ body });
+		const uncertain = dock.lastResult();
 		expect(uncertain).toMatchObject({ isError: true, details: { body: { guidance: expect.stringContaining("不表示回滚或未生效") } } });
 		const after = (await reports()).reports;
-		expect(after).toHaveLength(2); expect(after[0]).toEqual(first[0]); expect(after[1].body).toEqual({ ...body, outputs: [] });
-		const observed = wire.length;
-		expect(calls()).toEqual(after.map((report: { id: string }) => report.id));
-		await Bun.sleep(2100);
-		expect(wire).toHaveLength(observed); expect(calls()).toHaveLength(2); expect((await reports()).reports).toEqual(after);
-		console.log(JSON.stringify({ host, body, failed, saved, uncertain, wire, reports: after, observationMs: 2100 }));
+		expect(after).toHaveLength(1);
+		expect(after[0].body).toEqual({ ...body, result: "success", outputs: [] });
+		expect(wire[wire.length - 1]).toMatchObject({ dropped: true, response: { saved: true, completed: true, notification: { status: "failed" } } });
+		await dock.call({ body: { ...body, summary: "Replacement refused" } });
+		if (automatic) {
+			expect(dock.lastResult()).toMatchObject({ isError: true, details: { httpStatus: 401, body: { code: "invalid-agent-credentials" } } });
+			expect(readFileSync(closed, "utf8").trim().split("\n")).toHaveLength(1);
+		} else {
+			expect(dock.lastResult()).toMatchObject({ details: { body: { reportId: after[0].id, completed: true, sent: false } } });
+			expect(existsSync(closed)).toBe(false);
+		}
+		expect(wire.map(row => row.path)).toEqual(["context", "approve", "report", "context", "report", "context"].map(step => `/api/chief/delivery/${step}`));
+		expect(calls()).toEqual([after[0].id]); expect((await reports()).reports).toEqual(after);
+		console.log(JSON.stringify({ host, body, failed, uncertain, wire, reports: after }));
 	} finally {
 		setNativeRegistrationFile(proxyEndpoint, undefined);
 		const evidence = process.env.CHIEF_REPORTS_EVIDENCE_DIR;
-		if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(join(evidence, `P22-${host}.json`), JSON.stringify({ host, wire, nativeRequests: dock?.capture.requests(),
+		if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(join(evidence, `P22-${host}-${automatic ? "auto" : "manual"}.json`), JSON.stringify({ host, wire, nativeRequests: dock?.capture.requests(),
 			backendCalls: existsSync(join(backend.root.path, "calls.jsonl")) ? readFileSync(join(backend.root.path, "calls.jsonl"), "utf8") : null }, null, 2)); }
 		try {
 			if (pending) { await dock?.cancel(); await pending; }

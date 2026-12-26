@@ -1,3 +1,4 @@
+import { WorkflowRefusal } from "../../workflow-agent/common/delivery";
 import type { ChiefDelegateArguments, ChiefParameters } from "../../workflow-agent/common/chief-tool-contract";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
@@ -113,6 +114,8 @@ export type MapOrigin = { kind: "chief"; conversationId: number; dockId: string;
 	| { kind: "scheduler"; launchId: string; instructions?: string; thinkingLevel?: WorkflowThinking }
 	| { kind: "parent"; parent: ParentNode; dockId?: string };
 
+export type MapReport = { callId: string; map: string; request: string; outputs: OutputBinding[]; reports: { nodeId: string; body: string }[] };
+
 export type MapInvocation = {
 	id: string;
 	origin: MapOrigin;
@@ -128,7 +131,7 @@ export type MapInvocation = {
 	reports: WorkflowReport[];
 	checked: number;
 	waiter: null | { taskId: number; key: string };
-} & ({ status: "active"; outputs: [] } | { status: "finished"; outputs: OutputBinding[] });
+} & ({ status: "active"; outputs: [] } | { status: "finished"; outputs: OutputBinding[]; delivery?: { reportId: string; approvalSource: "auto" | "manual"; completed: true; report: MapReport } });
 
 export type DelegationSelection = { dock: string; userInput: string } & ({
 	kind: "map";
@@ -141,6 +144,7 @@ export type DelegationSelection = { dock: string; userInput: string } & ({
 	kind: "task";
 	taskId: string;
 	expectedTask: JsonObject;
+	autoComplete?: boolean;
 	quickTitle: string;
 	harness: string;
 	suite: string | null;
@@ -172,7 +176,6 @@ export type WorkflowSnapshot = {
 	approvals: Record<string, WorkflowApproval>;
 };
 
-export class WorkflowRefusal extends Error {}
 
 export function refuse(message: string): never {
 	throw new WorkflowRefusal(message);
@@ -306,21 +309,3 @@ export function occupied(call: MapInvocation): number {
 	return count;
 }
 
-export function checkOutputs(outputs: readonly OutputBinding[], ids: readonly string[]) {
-	const seen = new Set<string>();
-	for (const { id } of outputs) {
-		if (!ids.includes(id)) refuse(`report-output-unknown: ${id}`);
-		if (seen.has(id)) refuse(`report-output-duplicate: ${id}`);
-		seen.add(id);
-	}
-}
-
-export function missingOutputs(outputs: readonly OutputBinding[], ids: readonly string[]) {
-	return ids.filter(id => !outputs.some(output => output.id === id));
-}
-
-export function mergeOutputs(existing: readonly OutputBinding[], submitted: readonly OutputBinding[]): OutputBinding[] {
-	const outputs = new Map(existing.map(file => [file.id, file]));
-	for (const file of submitted) outputs.set(file.id, file);
-	return [...outputs.values()];
-}
