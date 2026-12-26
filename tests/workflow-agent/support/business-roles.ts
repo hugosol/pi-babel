@@ -32,7 +32,9 @@ export function businessRoles(endpoint: string, native?: { readonly scope: objec
 	const agentId = "business-agent";
 	const authority = native ? undefined : openAgentConnection(nativeScope, sessionId, agentCredentials(agentId, "business-test-token"), { business: true, roleReadiness: "transport-only" });
 	return {
-		sessionId, agentId,
+		sessionId, agentId, requests,
+		endSession() { lifetime.abort(); },
+		disconnect() { authority?.close(); },
 		node: new NodeReports(requests),
 		close() { authority?.close(); lifetime.abort(); },
 	};

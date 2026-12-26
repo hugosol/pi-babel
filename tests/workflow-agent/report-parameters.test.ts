@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { promptDock } from "./support/prompt-dock";
+import { promptDock, providerMessages } from "./support/prompt-dock";
 import { beginRoleCall, lastRoleResult, nativeIdentity, roleCall } from "./support/role-tools";
 
 // Approved S2: real OMP role tool and public Session/HTTP. The ticket requires strict
@@ -22,7 +22,7 @@ test("report forwards explicit handoff declarations and rejects malformed model 
 		const firstFrames = dock.session.frames().filter(frame => frame.type === "tool_execution_end");
 		const first = firstFrames[firstFrames.length - 1]!;
 		expect(first.isError).not.toBe(true);
-		expect(lastRoleResult(dock).body).toEqual(saved);
+		expect(lastRoleResult(dock).body).toEqual({ ...saved, submitted: { canComplete: false, outputCount: 1 } });
 		expect(calls).toEqual([{ body: params.body, canComplete: false, outputs: [{ id: "draft", path: "E:/external/draft.txt" }], agentId: `fixture-agent-${sessionId}` }]);
 		for (const invalid of [
 			{ body: "missing declaration" }, { body: "wrong boolean", can_complete: "false" },
@@ -51,9 +51,16 @@ test("report forwards explicit handoff declarations and rejects malformed model 
 			const resultError = result && typeof result === "object" && "isError" in result && result.isError;
 			expect({ invalid, rejected: Boolean(end.isError || resultError) }).toMatchObject({ rejected: true });
 			expect(calls).toHaveLength(1);
+			if (invalid.can_complete === "false") {
+				const requests = dock.capture.requests();
+				const feedback = providerMessages(requests[requests.length - 1]!).filter(message => message.role === "tool").pop();
+				expect(JSON.parse(feedback!.content)).toMatchObject({ sent: false, difference: {
+					field: "$.can_complete", change: "type", requestedType: "string", effectiveType: "boolean",
+				} });
+			}
 		}
 		// No file output and empty body remain legal; true is not inferred from body text.
-		expect((await roleCall(dock, "report", { body: "", can_complete: true })).body).toEqual(saved);
+		expect((await roleCall(dock, "report", { body: "", can_complete: true })).body).toEqual({ ...saved, submitted: { canComplete: true, outputCount: 0 } });
 		expect(calls[1]).toEqual({ body: "", canComplete: true, agentId: `fixture-agent-${sessionId}` });
 	} finally { await dock.close(); server.stop(true); }
 }, 300_000);

@@ -93,7 +93,7 @@ test(check, async () => {
 		const savedReport = { saved: true, notification: { ok: false, error: "notification unavailable" }, diagnostic: { ok: false } };
 		answer = savedReport;
 		const first = await report(valid);
-		expect(first.result.details).toEqual({ httpStatus: 200, body: { ...savedReport, guidance: "报告已保存；通知结果见 notification。" } });
+		expect(first.result.details).toEqual({ httpStatus: 200, body: { ...savedReport, submitted: { canComplete: false, outputCount: 1 }, guidance: "报告已保存；通知结果见 notification。" } });
 		expect(first.isError).toBe(false);
 		expect(calls).toEqual([{ path: "/api/workflow/node/report", body: { body: valid.body, canComplete: false, outputs: valid.outputs, agentId } }]);
 		const state = await running.request({ type: "get_state" });

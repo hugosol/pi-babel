@@ -123,7 +123,7 @@ export function providerMessages(request: CapturedRequest): { role: string; cont
 
 const GUIDANCE_MARKERS = {
 	node: "正常成果准备好后，调用 approve",
-	"chief-report": "需要交接结果或报告失败、受阻情况时",
+	"chief-report": "本次 Task 成果准备好后，调用 approve_and_report",
 } as const;
 
 export function roleGuidance(request: CapturedRequest, role: keyof typeof GUIDANCE_MARKERS): string {

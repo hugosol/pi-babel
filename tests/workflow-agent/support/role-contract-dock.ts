@@ -22,8 +22,9 @@ export interface RoleContractDock {
 
 /** S1 only: real host/tool validation and HTTP persistence; scripted model, not role obedience. */
 export async function roleContractDock(host: "omp" | "pi", endpoint: string,
-	role: DockRole = "node", requestTimeoutMs = 30000,
-	toolName = role === "chief-report" ? "chief_report" : "report"): Promise<RoleContractDock> {
+	role: DockRole = "node"): Promise<RoleContractDock> {
+	const requestTimeoutMs = 30000;
+	const toolName = role === "chief-report" ? "approve_and_report" : "report";
 	if (host === "omp") {
 		const dock = await promptDock(role, { isolatedHome: true, config: `endpoint: ${endpoint}\nrequestTimeoutMs: ${requestTimeoutMs}\ncollectTimeoutMs: 5460000\n` });
 		let mark = 0;

@@ -41,7 +41,7 @@ The node dispatch that starts an end node's Agent. It is completed when the Agen
 _Avoid_: Report submission, node completion
 
 **Auto close**:
-A node setting that closes the Agent started for that node's dispatch after the manager completes the node. A dispatch that started no execution Agent records the outcome instead of closing an Agent.
+A choice for one Task delegation or node dispatch that closes all online managed instances of the executing Agent after completion. A dispatch that started no execution Agent records the outcome instead of closing an Agent.
 _Avoid_: Agent exit, process shutdown
 
 **Dispatch hold**:

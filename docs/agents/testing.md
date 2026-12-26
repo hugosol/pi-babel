@@ -82,7 +82,7 @@ and node IDs distinct when their directories differ.
 
 For real-backend persistence failure checks, block the destination record path in the test-owned storage (for example, with a directory), then remove the blocker before explicit recovery. Do not depend on a fixed `.tmp` filename: the paired backend may select unique temporary files for atomic publication.
 
-Use `bun test tests/workflow-agent/native-workflow.test.ts` for pi-durable Map management, nested handoffs, and chief behavior. Use `tests/harness-dock/node-report-contract.test.ts` for the installed Pi and OMP node report tools against the paired backend. A controlled provider does not prove real-model behavior.
+Use `bun test tests/workflow-agent/native-workflow.test.ts` for pi-durable Map management, nested handoffs, and chief behavior. Use `tests/harness-dock/native-node-report.test.ts` for the installed Pi and OMP node report tools with a controlled HTTP peer. A controlled provider does not prove real-model behavior.
 
 ## Agent identity and transport
 
@@ -97,11 +97,11 @@ Role-only docks use explicit controlled credentials when testing a controlled HT
 backend fixtures read credentials from the invocation-owned Herdr fixture receipt. Do not include
 `agent-registrations.jsonl`, raw authorization headers, or register tokens in evidence exports.
 
-## Chief report compatibility acceptance
+## Chief Task delivery acceptance
 
-`native-chief-report.test.ts` and `native-chief-resend.test.ts` exercise confirmation and report results through the installed Pi and OMP sender tools. They use controlled provider and HTTP peers and do not establish real-model behavior. Chief delegation and report receipt are tested through `tests/workflow-agent/native-workflow.test.ts` in pi-durable.
+`bun test tests/harness-dock/native-chief-report.test.ts` exercises the installed Pi and OMP `approve_and_report` tool, manual approval, automatic delivery, and completed execution readback. It uses a controlled provider and HTTP peer and does not establish real-model behavior. Chief delegation and report receipt are tested through `tests/workflow-agent/native-workflow.test.ts` in pi-durable.
 
-`bun test tests/harness-dock/chief-report-backend-faults.test.ts` checks a blocked journal destination, a controlled pi-durable chief refusing notification after save, and connection loss after the backend commits. Tool results and backend readback distinguish the outcomes without retries. Set `CHIEF_REPORTS_EVIDENCE_DIR` to an invocation-owned directory to retain the results. Use the paired safe shutdown shell and metadata via `PI_ARGONAUTS_BINARY`, `PI_ARGONAUTS_METADATA`, `PI_ARGONAUTS_REPO`, and an independent absolute `CARGO_TARGET_DIR`. Do not use the production backend for dock regression.
+`bun test tests/harness-dock/chief-report-backend-faults.test.ts` checks both dispatch choices against the paired backend. The test blocks the report journal, retries with the saved approval, and drops the reply after the controlled chief refuses notification. It verifies one saved report and one notification attempt. The automatic case checks a managed close and revoked access. The manual case checks the original completion receipt. Set `CHIEF_REPORTS_EVIDENCE_DIR` to an invocation-owned directory to retain the results. Set `PI_ARGONAUTS_REPO` and an independent absolute `CARGO_TARGET_DIR` with `safe_shutdown_shell` and `herdr-fixture` built in debug mode. Do not use the production backend for dock regression.
 
 ## Native node approval/report acceptance
 

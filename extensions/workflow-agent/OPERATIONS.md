@@ -22,7 +22,7 @@ Pi 使用本地安装，并遵守 [workflow-agent 验证基线](../../framework/
 1. 对 `auto_approved:false` 的节点，核对原生确认“当前会话的成果是否已达到预期，可以交接并推进后续流程？”。确认没有时限，只有明确 Yes 才批准。拒绝、取消、Session 结束、Agent 断开或无 UI 都不提交批准，也不把执行标记为失败。等待期间若已重试，迟到的 Yes 不会批准新执行。
 2. 对 `auto_approved:true` 的节点，确认派发本身没有批准。节点仍须调用 `approve {}`，但不出现确认框。核对后端回执中的 `executionId`、`approved` 和 `approvalSource`。
 3. 对两个模式，核对提交者身份、当前执行、正文、`canComplete` 和命名文件地址。批准不生成报告，报告也不自动完成节点。让管理者按当前执行的批准与报告显式完成交接。
-4. 对 `chief-report`，用直接委派的 Task 核对完整发送预览。发送和重发都无限期等待原生确认，只有明确 Yes 才发送。确认报告保存后，即使通知失败也不要重复提交。需要重发时，由原发送方按用户明确要求执行 `chief_resend_report`，核对原报告并取得新的原生确认。
+4. 对 `chief-report`，核对直接委派的 Task 只有 `approve_and_report` 交付工具。普通发起应只问一次成果是否可交付，完成后保留 Agent。选择**派发并自动完成**时不询问，在成功交付后关闭该 Agent 的全部在线受管实例。核对保存失败后重试沿用原批准，通知失败后报告仍可读。
 
 ## 3. 先查事实，再明确动作
 
@@ -40,8 +40,8 @@ Agent 接入 token 授权本次在线接入；原生 `sessionId` 用于恢复和
 
 ```text
 bun test tests/workflow-agent/node-approval.test.ts tests/workflow-agent/free-report.test.ts tests/workflow-agent/chief-report-recovery.test.ts
-bun test tests/harness-dock/native-node-report.test.ts tests/harness-dock/native-chief-report.test.ts tests/harness-dock/native-chief-resend.test.ts
-bun test tests/harness-dock/node-report.test.ts tests/harness-dock/node-report-contract.test.ts
+bun test tests/harness-dock/native-node-report.test.ts tests/harness-dock/native-chief-report.test.ts
+bun test tests/harness-dock/chief-report-backend-faults.test.ts tests/workflow-agent/native-workflow.test.ts
 ```
 
 工具协议检查和受控宿主测试不证明真实模型判断或生产授权。真实后端用例须显式选择本次配对的隔离 `pi-argonauts` checkout，使用其 `safe_shutdown_shell` 和 `herdr-fixture`，不要使用生产后端。依赖与证据规则见 [测试约定](../../docs/agents/testing.md)。保存回执、实际文件和原始错误，不保存接入 token。

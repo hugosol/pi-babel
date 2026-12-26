@@ -16,8 +16,10 @@ export default function missingNativeIdentity(api: NativeApi) {
 	const faulted = new Proxy(api, { get(target, property, receiver) {
 		if (property !== "registerTool") return Reflect.get(target, property, receiver);
 		return (tool: NativeTool) => target.registerTool({ ...tool, execute(callId, params, signal, update, ctx) {
-			const sessionManager = new Proxy(ctx.sessionManager, { get(manager, key, self) {
-				return key === "getSessionId" ? () => "" : Reflect.get(manager, key, self);
+			const sessionManager = new Proxy(ctx.sessionManager, { get(manager, key) {
+				if (key === "getSessionId") return () => "";
+				const value = Reflect.get(manager, key);
+				return typeof value === "function" ? value.bind(manager) : value;
 			} });
 			return tool.execute(callId, params, signal, update, { ...ctx, sessionManager });
 		} });

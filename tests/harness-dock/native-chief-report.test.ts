@@ -17,12 +17,13 @@ function nativeToolNames(capture: CapturedRequest): string[] {
 
 // Approved S3: real installed hosts, role entries, Session, confirmation and HTTP.
 // Controlled provider/HTTP peer prove protocol only, not GPT-6-luna role behavior.
-// Independent ticket 15/14 contract: only the complete approved body with actual
-// Session reaches /api/chief/reports; a node-policy lookup or truncated body violates it.
+const route = "/api/chief/delivery";
+const context = { executionId: "independent-1", autoApproved: false, approved: false, approvalSource: null, autoClose: false, completed: false };
+const grant = { executionId: context.executionId, approved: true, approvalSource: "manual" };
 const body = {
 	background: "Create a reusable invoice capability; do not execute invoices.",
 	execution: "Capability creation Bot / independent Task",
-	result: "blocked", summary: "Template saved; publication permission is missing.",
+	summary: "Template saved as requested.",
 	deliverables: ["E:/owned/template.md"], pendingDecisions: ["Approve publication access?"],
 };
 for (const host of ["omp", "pi"] as const) {
@@ -37,10 +38,11 @@ for (const host of ["omp", "pi"] as const) {
 			const capture = dock.capture.requests()[0]!;
 			const names = nativeToolNames(capture);
 			for (const required of ["report", "approve"]) expect(names).toContain(required);
-			expect(names.filter(name => name === "chief_report" || name === "chief_resend_report")).toEqual([]);
+			const next = providerMessages(dock.capture.requests()[1]!).find(message => message.role === "tool");
+			expect(JSON.parse(next!.content)).toMatchObject({ saved: true, submitted: { canComplete: false, outputCount: 0 } });
+			expect(names.filter(name => name === "approve_and_report" || name === "chief_report" || name === "chief_resend_report")).toEqual([]);
 			for (const message of providerMessages(capture)) {
-				expect(message.content).not.toContain("需要交接结果或报告失败、受阻情况时");
-				expect(message.content).not.toContain("用户要求重发已有报告时使用 chief_resend_report");
+				expect(message.content).not.toContain("approve_and_report");
 			}
 		} finally { try { await dock.close(); } finally { peer.stop(true); } }
 	}, 300_000);
@@ -50,7 +52,7 @@ for (const host of ["omp", "pi"] as const) {
 	test(`${host} chief report refuses denial dismissal cancellation and headless approval`, async () => {
 		const sent: unknown[] = [];
 		const peer = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
-			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
+			if (request.method === "POST" && new URL(request.url).pathname === route + "/context") return Response.json(context);
 			sent.push(await request.json()); return Response.json({ saved: true }); } });
 		let dock: RoleContractDock | undefined;
 		let pending: Promise<void> | undefined;
@@ -79,16 +81,18 @@ for (const host of ["omp", "pi"] as const) {
 	test(`${host} chief report rejects forged attribution and incomplete reports and preserves backend refusal`, async () => {
 		const sent: unknown[] = [];
 		const peer = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
-			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
-			sent.push(await request.json()); return Response.json({ code: "chief-report-unassociated" }, { status: 403 }); } });
+			sent.push(new URL(request.url).pathname); return Response.json({ code: "chief-report-unassociated" }, { status: 403 }); } });
 		const dock = await roleContractDock(host, peer.url.origin, "chief-report");
 		let pending: Promise<void> | undefined;
 		try {
 			for (const invalid of [
 				{ body, sessionId: "other-same-task-agent" }, { body, delegationId: "forged" }, { body, to: "chief" },
 				{ body, model: "same-model" }, { body, task: "chief-task" }, { body: "truncated node report" },
-				{ body: { ...body, background: " " } }, { body: { ...body, result: "completed" } },
+				{ body: { ...body, background: " " } }, { body: { ...body, result: "success" } }, { body: { ...body, result: "blocked" } },
 				{ body: { ...body, deliverables: null } }, { body: { ...body, deliverables: [123] } },
+				{ body: { ...body, deliverables: "file", pendingDecisions: [] } },
+				{ body: { ...body, deliverables: "file", pendingDecisions: "无" } },
+				{ body: { ...body, outputs: [{ id: "file", path: "E:/owned/file", to: "another" }] } },
 				{ body: { ...body, pendingDecisions: "none" } }, { body: { ...body, from: "forged" } },
 			]) {
 				await dock.call(invalid);
@@ -97,11 +101,9 @@ for (const host of ["omp", "pi"] as const) {
 				]) });
 				expect(sent).toEqual([]);
 			}
-			pending = dock.call({ body });
-			const dialog = await dock.confirmation(); dock.answerConfirmation(String(dialog.id), true);
-			await pending; pending = undefined;
+			await dock.call({ body });
 			expect(dock.lastResult()).toMatchObject({ isError: true, details: { httpStatus: 403, body: { code: "chief-report-unassociated" } } });
-			expect(sent).toHaveLength(1);
+			expect(sent).toEqual([route + "/context"]);
 		} finally {
 			try { if (pending) { await dock.cancel(); await pending; } }
 			finally { try { await dock.close(); } finally { peer.stop(true); } }
@@ -114,7 +116,9 @@ for (const host of ["omp", "pi"] as const) {
 		let count = 0;
 		const sockets = new Set<Socket>();
 		const peer = createServer(async (request, response) => {
-			if (request.method !== "POST" || request.url !== "/api/chief/reports") { response.writeHead(404).end(); return; }
+			if (request.url === route + "/context") { response.end(JSON.stringify(context)); return; }
+			if (request.url === route + "/approve") { response.end(JSON.stringify(grant)); return; }
+			if (request.method !== "POST" || request.url !== route + "/report") { response.writeHead(404).end(); return; }
 			for await (const _chunk of request) { /* consume before dropping acknowledgement */ }
 			count++; request.socket.destroy();
 		});
@@ -154,12 +158,15 @@ for (const host of ["omp", "pi"] as const) {
 	// A successful HTTP status without saved, or an ambiguous notification, must not
 	// become a rollback, reliable receipt, or a second submission.
 	test(`${host} chief report separates save notification and uncertain outcomes without retry`, async () => {
-		let answer: unknown = { saved: true, report: { id: "immutable-15", body }, notification: { status: "failed", reason: "input refused" } };
+		let answer: unknown = { saved: true, completed: true, report: { id: "immutable-15", body: { ...body, result: "success" } }, notification: { status: "failed", reason: "input refused" } };
 		let malformed = false;
 		let status = 200;
 		let count = 0;
 		const peer = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
-			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
+			const path = new URL(request.url).pathname;
+			if (path === route + "/context") return Response.json(context);
+			if (path === route + "/approve") return Response.json(grant);
+			if (request.method !== "POST" || path !== route + "/report") return new Response(null, { status: 404 });
 			count++; return malformed ? new Response("{broken") : Response.json(answer, { status });
 		} });
 		const dock = await roleContractDock(host, peer.url.origin, "chief-report");
@@ -171,7 +178,7 @@ for (const host of ["omp", "pi"] as const) {
 		}
 		try {
 			for (const notification of ["failed", "uncertain", "not-attempted", "submitted"]) {
-				answer = { saved: true, report: { id: "immutable-15", body }, notification: { status: notification } };
+				answer = { saved: true, completed: true, report: { id: "immutable-15", body: { ...body, result: "success" } }, notification: { status: notification } };
 				await approved();
 				expect(dock.lastResult()).toMatchObject({ details: { body: {
 					saved: true, notification: { status: notification }, guidance: expect.stringContaining("不代表可靠接收"),
@@ -192,52 +199,65 @@ for (const host of ["omp", "pi"] as const) {
 		}
 	}, 300_000);
 
-	test(`${host} chief report sends full approved Task and fileless report payloads`, async () => {
+	for (const autoApproved of [false, true]) test(`${host} single Task delivery and completed readback, auto: ${autoApproved}`, async () => {
 		const sent: { path: string; body: unknown }[] = [];
-		const reports = [
-			{ ...body, execution: "Independent Task", result: "success", outputs: [{ id: "work-product", path: "E:/owned/report.md" }] },
-			{ ...body, execution: "Direct Map manager", result: "success" },
-			{ ...body, execution: "Direct Map manager", result: "blocked" },
-		];
-		const receipts = reports.map((submitted, index) => ({ saved: true, report: { id: `report-owned-${index}`, body: index === 1
-			? { ...submitted, outputs: [{ id: "public-result", path: "E:/isolated/run/out.md" }] } : submitted }, notification: { status: "submitted" } }));
+		const task = autoApproved ? body : { ...body, outputs: [{ id: "work-product", path: "E:/owned/report.md" }] };
+		const receipt = { saved: true, completed: true, report: { id: "owned-report", body: { ...task, result: "success" } }, notification: { status: "submitted" } };
+		const source = autoApproved ? "auto" : "manual";
+		let completed = false;
 		const peer = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
-			if (request.method !== "POST" || new URL(request.url).pathname !== "/api/chief/reports") return new Response(null, { status: 404 });
-			const receipt = receipts[sent.length];
-			sent.push({ path: new URL(request.url).pathname, body: await request.json() });
+			const path = new URL(request.url).pathname;
+			sent.push({ path, body: await request.json() });
+			if (path === route + "/context") return Response.json({ ...context, autoApproved, autoClose: autoApproved, completed,
+				...(completed && { approved: true, approvalSource: source, reportId: receipt.report.id }) });
+			if (path === route + "/approve") return Response.json({ ...grant, approvalSource: source });
+			if (path !== route + "/report") return new Response(null, { status: 404 });
+			completed = true;
 			return Response.json(receipt);
 		} });
 		let dock: RoleContractDock | undefined;
 		let pending: Promise<void> | undefined;
 		try {
-			for (const [index, body] of reports.entries()) {
-				const receipt = receipts[index]!;
-				dock = await roleContractDock(host, peer.url.origin, "chief-report");
-				const state = await dock.state();
-				const data = state.data;
-				if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native Session identity missing");
-				const agentId = `fixture-agent-${data.sessionId}`;
-				const before = sent.length;
-				pending = dock.call({ body });
+			dock = await roleContractDock(host, peer.url.origin, "chief-report");
+			const data = (await dock.state()).data;
+			if (!data || typeof data !== "object" || !("sessionId" in data) || typeof data.sessionId !== "string") throw new Error("Native Session identity missing");
+			const agentId = `fixture-agent-${data.sessionId}`;
+			const read = { path: route + "/context", body: { agentId } };
+			pending = dock.call({ body: task });
+			if (!autoApproved) {
 				const dialog = await dock.confirmation();
-				expect(dialog.message).toContain(JSON.stringify({ body, agentId }, null, 2));
-				expect(sent).toHaveLength(before);
+				expect(dialog.message).toBe("当前会话的成果是否已达到预期，可以交接并推进后续流程？");
+				expect(sent).toEqual([read]);
 				dock.answerConfirmation(String(dialog.id), true);
-				await pending; pending = undefined;
-				expect(sent.slice(before)).toEqual([{ path: "/api/chief/reports", body: { body, agentId } }]);
-				expect(dock.lastResult()).toMatchObject({ details: { body: { ...receipt,
-					guidance: expect.stringContaining("可靠接收"),
-				} } });
-				const capture = dock.capture.requests()[0]!;
-				const names = nativeToolNames(capture);
-				for (const name of ["chief_report", "chief_resend_report"]) expect(names.filter(tool => tool === name)).toHaveLength(1);
-				const guide = roleGuidance(capture, "chief-report");
-				expect(guide).toContain("Map 文件地址由系统从已完成 Run 的公开成果取得");
-				expect(guide).toContain("通知失败不意味着需要重做业务或重复提交");
-				expect(guide).toContain("用户要求重发已有报告时使用 chief_resend_report");
-				for (const forbidden of ["report", "approve", "run", "collect"]) expect(names).not.toContain(forbidden);
-				await dock.close(); dock = undefined;
 			}
+			await pending; pending = undefined;
+			expect(dock.lastResult()).toMatchObject({ details: { body: { ...receipt, guidance: expect.stringContaining("可靠接收") } } });
+			const capture = dock.capture.requests()[0]!;
+			const names = nativeToolNames(capture);
+			expect(names.filter(name => name === "approve_and_report")).toHaveLength(1);
+			for (const forbidden of ["report", "approve", "run", "collect", "chief_report", "chief_resend_report"]) expect(names).not.toContain(forbidden);
+			const { tools } = capture.json as { tools: { function: { name: string; parameters: unknown } }[] };
+			const schema = tools.find(t => t.function.name === "approve_and_report")?.function.parameters;
+			expect(schema).toMatchObject({ properties: { body: {
+				properties: {
+					background: { type: "string" }, execution: { type: "string" }, summary: { type: "string" },
+					deliverables: { type: "array", items: { type: "string" } }, pendingDecisions: { type: "array", items: { type: "string" } },
+					outputs: { type: "array", items: { type: "object", required: ["id", "path"], properties: { id: { type: "string" }, path: { type: "string" } } } },
+				},
+			} } });
+			expect(schema).not.toHaveProperty("properties.body.properties.result");
+			const next = providerMessages(dock.capture.requests()[1]!).find(message => message.role === "tool");
+			const visible = JSON.parse(next!.content);
+			expect(visible.report).toEqual(receipt.report);
+			expect(visible).not.toHaveProperty("submitted");
+			const guide = roleGuidance(capture, "chief-report");
+			expect(guide).toContain("进度、失败或受阻时不交付");
+			expect(guide).toContain("通知失败不撤销交付");
+			await dock.call({ body: { ...task, summary: "Changed after completion" } });
+			expect(dock.lastResult()).toMatchObject({ details: { body: { completed: true, reportId: receipt.report.id, sent: false } } });
+			expect(sent).toEqual([read,
+				{ path: route + "/approve", body: { agentId, executionId: context.executionId, source } },
+				{ path: route + "/report", body: { agentId, executionId: context.executionId, body: receipt.report.body } }, read]);
 		} finally {
 			try { if (pending) { await dock?.cancel(); await pending; } }
 			finally { try { await dock?.close(); } finally { peer.stop(true); } }

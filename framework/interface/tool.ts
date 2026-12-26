@@ -1,7 +1,6 @@
 /**
  * Native-free description of model input, not an authoritative framework validator.
- * Adapters may relax native validation to preserve raw values; handlers receive unknown
- * and retain responsibility for strict business input checks.
+ * Register the complete schema. Handlers still receive unknown and own business validation.
  */
 export type ToolParameterSchema =
 	| { readonly type: "string"; readonly enum?: readonly string[]; readonly description?: string }
@@ -43,6 +42,8 @@ export interface ToolDeclaration<State> {
 	readonly parameters: ToolParameterSchema;
 	/** Keep the call visible as a top-level model tool instead of routing it through code tools. */
 	readonly directOnly?: true;
+	/** Pi and OMP must match this call against the current assistant turn before any side effect. */
+	readonly requireExactArguments?: true;
 	/** Optional UI-only rows derived from details. OMP replaces the raw result display; Pi shows rows alongside its existing result. */
 	readonly displayOutput?: (details: unknown) => readonly string[] | undefined;
 	readonly execute: (state: State, params: unknown, delivery: ToolExecutionDelivery) => ToolExecutionResult | Promise<ToolExecutionResult>;

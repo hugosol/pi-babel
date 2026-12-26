@@ -597,6 +597,9 @@ test("reviewed Map uses the final manager, blank request and files, and refuses 
 		const command = await s.send(s.chief.id, "chief_delegate", args);
 		const approval = await s.pending(s.chief.id);
 		expect(await s.runtime.answerApproval(approval.id, true, {})).toBe(false);
+		const forbidden = { ...selection, autoComplete: true };
+		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: forbidden }))
+			.rejects.toMatchObject({ code: "console-parameter-invalid" });
 		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: { ...selection, mapFile: "other.json" } }))
 			.rejects.toMatchObject({ code: "launch-preview-stale" });
 		expect(await s.runtime.pendingApprovals()).toEqual([approval]);
@@ -899,13 +902,13 @@ test("chief rejects malformed or identity-bearing calls and does not launch a re
 	} finally { await s.close(); }
 }, 10000);
 
-test("Task decisions keep the chief grant, return the adopted choices and recover only matching receipts", async () => {
+for (const automatic of [false, true]) test(`Task decisions keep the chief grant and recover only matching receipts (automatic: ${automatic})`, async () => {
 	const original = { kind: "task", taskId: "worker", botId: taskArguments.botId, dockId: taskArguments.dockId, userInput: taskArguments.input };
 	const selection = { kind: "task" as const, taskId: "worker", dock: "changed", userInput: "Corrected request", model: "provider/new",
 		expectedTask: { id: "worker", prompt: "Private instructions" }, quickTitle: "Revision", harness: "pi", suite: null, thinking: "high", skill: null, skillArgs: "",
-		fileInputs: [{ id: "reference", path: "/work/reference" }], outputRule: [{ id: "revised" }] };
+		...(automatic && { autoComplete: true }), fileInputs: [{ id: "reference", path: "/work/reference" }], outputRule: [{ id: "revised" }] };
 	const adopted = { taskId: "worker", dockId: selection.dock, userInput: selection.userInput, model: selection.model,
-		files: selection.fileInputs, outputRule: selection.outputRule };
+		files: selection.fileInputs, outputRule: selection.outputRule, autoComplete: automatic };
 	const launches: unknown[] = [];
 	let authorized = false;
 	const s = await scene({}, Date.now, {
@@ -935,6 +938,8 @@ test("Task decisions keep the chief grant, return the adopted choices and recove
 		await s.parked(approval.taskId);
 		await s.reopen(false);
 		expect(await Promise.all([s.runtime.decideDelegation(approval.id, decision), s.runtime.decideDelegation(approval.id, decision)])).toEqual([true, true]);
+		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: { ...selection, autoComplete: !automatic } }))
+			.rejects.toMatchObject({ code: "launch-preview-stale" });
 		await expect(s.runtime.decideDelegation(approval.id, { ...decision, selection: { ...selection, outputRule: [] } }))
 			.rejects.toMatchObject({ code: "launch-preview-stale" });
 		await expect(s.runtime.decideDelegation(approval.id, { requestId, approved: false })).rejects.toMatchObject({ code: "launch-preview-stale" });
@@ -1135,6 +1140,8 @@ test("native workflow separates report collection, approval and three-level hand
 		const delivered = JSON.parse(contentText((await chiefResults())[0]!.content).split("\n").slice(1).join("\n"));
 		expect(delivered).toMatchObject({ callId: launch.callId, map: "outer", outputs: finish.outputs });
 		expect(delivered.reports).toContainEqual({ nodeId: "nested", body: "middle ready" });
+		expect(before[launch.callId]).toMatchObject({ delivery: { completed: true, approvalSource: "auto", reportId: `result:${launch.callId}`, report: delivered } });
+		for (const child of Object.values(before)) if (child.origin.kind === "parent") expect(child).not.toHaveProperty("delivery");
 		await s.reopen();
 		expect(await chiefResults()).toHaveLength(1);
 		expect(await s.runtime.answerApproval(approval.id, true)).toBe(true);

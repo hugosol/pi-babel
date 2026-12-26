@@ -1,5 +1,6 @@
 import type { ToolExecutionDelivery, ToolExecutionResult, ToolParameterSchema } from "../../../framework/interface/tool";
-import { only, record, refuse, text, WorkflowRefusal } from "./model";
+import { WorkflowRefusal } from "../../workflow-agent/common/delivery";
+import { only, record, refuse, text } from "./model";
 import type { OutputBinding } from "./model";
 import { chiefArgumentErrors, isChiefDefinitionsArguments, isChiefDelegateArguments, isChiefReadReportArguments } from "../../workflow-agent/common/chief-tool-contract";
 import type { ChiefDefinitionsArguments, ChiefDelegateArguments } from "../../workflow-agent/common/chief-tool-contract";
