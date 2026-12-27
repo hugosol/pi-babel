@@ -118,12 +118,12 @@ function panel(answer: Answer): Panel {
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") {
+			if (kind === "full") {
 				return panelAnswer(200, registered());
 			}
 			// Initial arming starts with a drained queue. A held re-registration state push,
 			// however, must take the scripted answer rather than silently clear the outage.
-			if (kind === "state" && !holding) {
+			if (requests.length === 2 && kind === "compact" && !holding) {
 				return panelAnswer(200, { outcome: "accepted" });
 			}
 			if (holding) {
@@ -200,7 +200,7 @@ describe("the first failure of an outage is announced once (E10, P31)", () => {
 
 		// One beat went, it failed, and the operator heard about it: the connection is still up, and
 		// this is the notice that says so before the budget runs out.
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE]);
 		expect(double.notificationLevels).toEqual(["info", "error"]);
 
@@ -208,7 +208,7 @@ describe("the first failure of an outage is announced once (E10, P31)", () => {
 		await settleAll();
 
 		// The second failure is the same outage already announced: counted, and not said again.
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE]);
 
 		// One failure short of the budget, this session is still connected: its heartbeat runs and
@@ -226,10 +226,10 @@ describe("the first failure of an outage is announced once (E10, P31)", () => {
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") {
+			if (kind === "full") {
 				return Promise.resolve(panelAnswer(200, registered()));
 			}
-			if (kind === "state") {
+			if (requests.length === 2 && kind === "compact") {
 				return Promise.resolve(panelAnswer(200, { outcome: "accepted" }));
 			}
 			return new Promise<HttpRequestResult>((resolve) => {
@@ -250,7 +250,7 @@ describe("the first failure of an outage is announced once (E10, P31)", () => {
 
 		// The push that ran out of budget is the beat, and the wait it declared is the extension's
 		// configured budget rather than a constant of this file.
-		const beats = requests.filter(request => envelopeOf(request).kind === "heartbeat");
+		const beats = requests.slice(2).filter(request => envelopeOf(request).kind === "compact");
 		expect(beats[beats.length - 1]?.init.timeoutMs).toBe(REQUEST_TIMEOUT_MS);
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE]);
 	});
@@ -272,7 +272,7 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 
 		// Three beats, each answered non-2xx — a reachable panel that has forgotten this session
 		// counts as failing — and the third one ends the connection with the second notice.
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact", "compact", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE, AUTO_DISARM]);
 		expect(double.notificationLevels).toEqual(["info", "error", "error"]);
 
@@ -296,7 +296,7 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 		// and settling everything again produces no request and no word.
 		fireTimer(double);
 		await settleAll();
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact", "compact", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE, AUTO_DISARM]);
 		expect(double.widgets).toHaveLength(3);
 	});
@@ -318,7 +318,7 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 		await settleAll();
 		fireTimer(double);
 		await settleAll();
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact", "compact", "compact"]);
 
 		sent.release();
 		await settleAll();
@@ -326,7 +326,7 @@ describe("three consecutive failures end the connection by themselves (E10, P31,
 		// The third failure ended the connection, and the beat the queue was still holding went
 		// nowhere: the stop dropped it before it could be sent.
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE, AUTO_DISARM]);
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact", "compact", "compact"]);
 		expect(argoSessions.get(ownerKey("budget-late"))).toBeUndefined();
 
 		// And nothing after the stop writes state back: no marker republish, no further notice.
@@ -382,7 +382,7 @@ describe("a push the panel takes resets the segment (E10, P31)", () => {
 		fireTimer(double);
 		await settleAll();
 		double.run("connect-argo", "", double.context({ sessionId: "budget-rearm", cwd: "E:/work/budget" }));
-		expect(kinds(sent)).toEqual(["register", "state", "heartbeat", "heartbeat"]);
+		expect(kinds(sent)).toEqual(["full", "compact", "compact", "compact"]);
 		fireTimer(double);
 		await settleAll();
 		expect(double.notifications).toEqual([CONNECTED, FIRST_FAILURE, AUTO_DISARM]);

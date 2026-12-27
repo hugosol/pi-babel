@@ -1,3 +1,4 @@
+import { reportKind } from "../connect-argo/support/report";
 import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
 /**
  * connect-argo's startup attempt against the owner's own life on the real OMP harness (S2; P7,
@@ -118,19 +119,19 @@ class PanelDouble {
 				let event: PanelEvent | undefined;
 				try {
 					const envelope = JSON.parse(body) as Omit<PanelEvent, "authorization" | "agentHeader">;
-					event = { ...envelope, authorization: request.headers.get("authorization"), agentHeader: request.headers.get("x-argo-agent-id") };
+					event = { ...envelope, kind: reportKind(envelope), authorization: request.headers.get("authorization"), agentHeader: request.headers.get("x-argo-agent-id") };
 					panel.#events.push(event);
 				} catch {
 					// A push this endpoint cannot read is still a request it received.
 				}
-				if (event?.kind === "register") {
+				if (event?.kind === "full") {
 					if (panel.#holdNext > 0) {
 						panel.#holdNext -= 1;
 						const held = Promise.withResolvers<void>();
 						panel.#held.push(held.resolve);
 						await held.promise;
 					}
-					const ordinal = panel.kinds("register").indexOf(event) + 1;
+					const ordinal = panel.kinds("full").indexOf(event) + 1;
 					const agentId = `agent-${ordinal}`;
 					const token = `test-token-${ordinal}`;
 					if (event.data?.business === true && event.sessionId) {
@@ -359,7 +360,7 @@ describe("connect-argo's pending startup attempt does not disturb another consum
 				entrypoint(run, "auto", "connect-argo"),
 				entrypoint(run, "manual", "codebase-tools"),
 			]);
-			expect(await waitFor(() => run.panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("full").length === 1)).toBe(true);
 
 			// The other consumer is enabled by its own command while connect-argo's register is still
 			// unanswered, and only its own line renders.
@@ -373,7 +374,7 @@ describe("connect-argo's pending startup attempt does not disturb another consum
 			expect(requestAt(run, 0).raw).toContain(pendingTurn);
 			expect(lastMessageText(requestAt(run, 0))).toContain(INIT_PROMPT);
 			expect(injectedMessages(requestAt(run, 0))).toBe(1);
-			expect(run.panel.kinds("register")[0]?.data?.business).toBe(false);
+			expect(run.panel.kinds("full")[0]?.data?.business).toBe(false);
 			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE]);
 
 			expect((await session.prompt("/connect-argo off")).status).toBe("completed");
@@ -382,12 +383,12 @@ describe("connect-argo's pending startup attempt does not disturb another consum
 			expect(firstTurn.status).toBe("completed");
 			expect(injectedMessages(requestAt(run, 1))).toBe(2);
 			expect(lastMessageText(requestAt(run, 1))).toContain(REMINDER_PROMPT);
-			expect(run.panel.kinds("register")).toHaveLength(1);
+			expect(run.panel.kinds("full")).toHaveLength(1);
 
 			const after = await session.prompt("a turn after disconnect");
 			expect(after.status).toBe("completed");
 			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE]);
-			expect(run.panel.kinds("state")).toHaveLength(0);
+			expect(run.panel.kinds("compact")).toHaveLength(0);
 			expect(lastMessageText(requestAt(run, 2))).toContain(REMINDER_PROMPT);
 
 			const exit = await session.stop();
@@ -438,35 +439,35 @@ describe("navigation and an owner boundary never apply the startup again (P21, P
 		try {
 			session = await openSession(run, [entrypoint(run, "auto", "connect-argo")]);
 			expect(await areaReaches(session, [CONNECT_ARGO_LINE])).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("state").length === 1)).toBe(true);
-			const initial = run.panel.kinds("register")[0]!;
+			expect(await waitFor(() => run.panel.kinds("compact").length === 1)).toBe(true);
+			const initial = run.panel.kinds("full")[0]!;
 			expect(initial.sessionId).toBeTruthy();
 			expect(initial.agentHeader).toBeNull();
 			expect(initial.authorization).toBeNull();
 
 			expect((await session.request({ type: "new_session" })).success).toBe(true);
 			const freshFile = await sessionFileOf(session);
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-2"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("compact").some(event => event.agentId === "agent-2"))).toBe(true);
 			expect((await session.prompt("a new-session turn")).status).toBe("completed");
-			const freshId = run.panel.kinds("register")[1]?.sessionId;
+			const freshId = run.panel.kinds("full")[1]?.sessionId;
 			expect(freshId).toBeTruthy();
 			expect(freshId).not.toBe(initial.sessionId);
 
 			const user = session.sessionLog().entries.find(entry => entry.type === "message" && (entry.message as { role?: string } | undefined)?.role === "user");
 			if (!user || typeof user.id !== "string") throw new Error("No persisted user entry to branch before");
 			expect((await session.request({ type: "branch", entryId: user.id })).success).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-3"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("compact").some(event => event.agentId === "agent-3"))).toBe(true);
 			expect((await session.prompt("a branched turn")).status).toBe("completed");
-			const branchId = run.panel.kinds("register")[2]?.sessionId;
+			const branchId = run.panel.kinds("full")[2]?.sessionId;
 			expect(branchId).toBeTruthy();
 			expect(branchId).not.toBe(freshId);
 
 			expect((await session.request({ type: "switch_session", sessionPath: freshFile })).success).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-4"))).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("compact").some(event => event.agentId === "agent-4"))).toBe(true);
 			expect((await session.request({ type: "switch_session", sessionPath: freshFile })).success).toBe(true);
 			expect((await session.prompt("a same-owner turn")).status).toBe("completed");
-			expect(run.panel.kinds("register").map(event => event.sessionId)).toEqual([initial.sessionId, freshId, branchId, freshId]);
-			for (const event of run.panel.kinds("state")) {
+			expect(run.panel.kinds("full").map(event => event.sessionId)).toEqual([initial.sessionId, freshId, branchId, freshId]);
+			for (const event of run.panel.kinds("compact")) {
 				expect(event.sessionId).toBeUndefined();
 				expect(event.agentHeader).toBe(event.agentId ?? null);
 				expect(event.authorization).toBe(`Bearer test-token-${event.agentId?.split("-")[1]}`);
@@ -478,9 +479,9 @@ describe("navigation and an owner boundary never apply the startup again (P21, P
 			expect(await noticeReaches(session, DISCONNECTED)).toBe(true);
 			expect(run.panel.kinds("unregister").map(event => event.agentId)).toEqual(["agent-1", "agent-2", "agent-3", "agent-4"]);
 			expect((await session.prompt("/connect-argo")).status).toBe("completed");
-			expect(await waitFor(() => run.panel.kinds("state").some(event => event.agentId === "agent-5"))).toBe(true);
-			expect(run.panel.kinds("register").map(event => event.sessionId)).toEqual([initial.sessionId, freshId, branchId, freshId, freshId]);
-			expect(run.panel.kinds("state").find(event => event.agentId === "agent-5")?.authorization).toBe("Bearer test-token-5");
+			expect(await waitFor(() => run.panel.kinds("compact").some(event => event.agentId === "agent-5"))).toBe(true);
+			expect(run.panel.kinds("full").map(event => event.sessionId)).toEqual([initial.sessionId, freshId, branchId, freshId, freshId]);
+			expect(run.panel.kinds("compact").find(event => event.agentId === "agent-5")?.authorization).toBe("Bearer test-token-5");
 			expect((await session.stop()).exitCode).toBe(0);
 		} finally {
 			await stopSession(session);
@@ -514,7 +515,7 @@ test("real OMP node reports use current native admission, and ordinary dialogue 
 			// Wait for protected admission even if Connect Argo registered before the node bound.
 			expect(await waitFor(() => {
 				const admission = run.panel.protectedAdmission(sessionId);
-				return admission !== undefined && run.panel.kinds("state").some(event => event.agentId === admission.agentId);
+				return admission !== undefined && run.panel.kinds("compact").some(event => event.agentId === admission.agentId);
 			})).toBe(true);
 			const admission = run.panel.protectedAdmission(sessionId)!;
 			const providerIndex = run.capture.requests().length;
@@ -555,7 +556,7 @@ describe("an edited startup policy document takes effect with the next process (
 		let second: ControlledSession | undefined;
 		try {
 			first = await openSession(run, [entrypoint(run, "auto", "connect-argo")]);
-			expect(await waitFor(() => run.panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("full").length === 1)).toBe(true);
 			expect(await areaReaches(first, [CONNECT_ARGO_LINE])).toBe(true);
 			const requestsBefore = run.capture.requests().length;
 			expect((await first.prompt("a turn under the enabling policy")).status).toBe("completed");
@@ -574,19 +575,19 @@ describe("an edited startup policy document takes effect with the next process (
 			expect((await first.prompt("a turn after the document was edited")).status).toBe("completed");
 			expect(run.capture.requests().length).toBeGreaterThan(requestsBeforeEditTurn);
 			expect(lastAreaLines(first)).toEqual([CONNECT_ARGO_LINE]);
-			expect(run.panel.kinds("register")).toHaveLength(1);
+			expect(run.panel.kinds("full")).toHaveLength(1);
 			expect(run.panel.kinds("unregister")).toEqual([]);
 			expect((await first.stop()).exitCode).toBe(0);
 			first = undefined;
 
 			// An independent process starts on the edited document. Its explicit off default means no
 			// register attempt at all — observed as the absence of a request, not merely an unlit line.
-			const registersBefore = run.panel.kinds("register").length;
+			const registersBefore = run.panel.kinds("full").length;
 			second = await openSession(run, [entrypoint(run, "auto", "connect-argo")]);
 			const requestsBeforeSecondTurn = run.capture.requests().length;
 			expect((await second.prompt("a turn under the edited policy")).status).toBe("completed");
 			expect(run.capture.requests().length).toBeGreaterThan(requestsBeforeSecondTurn);
-			expect(run.panel.kinds("register")).toHaveLength(registersBefore);
+			expect(run.panel.kinds("full")).toHaveLength(registersBefore);
 			expect(lastAreaLines(second)).toBeUndefined();
 			expect(notices(second)).toEqual([]);
 

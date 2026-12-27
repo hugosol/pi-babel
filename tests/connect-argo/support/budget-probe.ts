@@ -1,3 +1,4 @@
+import { probeKind } from "./report";
 /**
  * The isolated process one request-budget run happens in (P13, P15–P21).
  *
@@ -120,7 +121,7 @@ function eventKind(body: string): string {
 	if (parsed === null || typeof parsed !== "object" || !("kind" in parsed) || typeof parsed.kind !== "string") {
 		throw new Error("budget-probe: the envelope carries no event kind");
 	}
-	return parsed.kind;
+	return probeKind(parsed, sent[sent.length - 1]?.kind);
 }
 
 /** Whether one call's failure was the wait it declared running out rather than a transport failure. */
@@ -219,7 +220,7 @@ setPanelRequestForTest(async (url: string, options: HttpRequestOptions = {}): Pr
 		// Read a copy for the report so the extension consumes the unmodified panel receipt.
 		try {
 			const answer = await response.clone().json();
-			if (kind === "register" && answer && typeof answer === "object") delete answer.token;
+			if (kind === "full" && answer && typeof answer === "object") delete answer.token;
 			entry.answerBody = answer;
 		} catch {
 			entry.answerBody = undefined;

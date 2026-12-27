@@ -93,10 +93,10 @@ test("session-identity-fork-groups P40/P44/P47 OMP refuses failed input and send
 		const route = new URL(request.url).pathname;
 		if (route !== "/api/sessions/events" && route !== "/api/workflow/node/context") return new Response(null, { status: 404 });
 		const body = await request.json();
-		if (body.kind === "register") return Response.json({ outcome: "registered", historySaved: true, agentId: "omp-input-agent", onlineCount: 1, token });
+		if (body.kind === "report" && body.sessionId) return Response.json({ outcome: "registered", historySaved: true, agentId: "omp-input-agent", onlineCount: 1, token });
 		if (body.agentId !== "omp-input-agent" || request.headers.get("authorization") !== `Bearer ${token}`) return new Response(null, { status: 401 });
 		if (route === "/api/sessions/events") {
-			if (body.kind === "state") panelReady.resolve();
+			if (body.kind === "report") panelReady.resolve();
 			return Response.json({ outcome: "accepted" });
 		}
 		roleReads++;

@@ -1,3 +1,4 @@
+import { reportKind } from "./report";
 /**
  * A response-timing adapter in front of the actual panel, for the dependability questions the
  * request budget raises (P25, P26, P27).
@@ -23,7 +24,7 @@
  * `null` is not a value either: a held request is a request that really is still on the wire.
  */
 /** The kinds of session event the panel protocol fixes. */
-export type EventKind = "register" | "heartbeat" | "state" | "unregister";
+export type EventKind = "full" | "compact" | "unregister";
 
 /** One request as the adapter recorded it; the fields after arrival fill in as it proceeds. */
 interface MutableReceipt {
@@ -76,7 +77,7 @@ function kindOf(body: string): string {
 	try {
 		const parsed: unknown = JSON.parse(body);
 		if (parsed !== null && typeof parsed === "object" && "kind" in parsed && typeof parsed.kind === "string") {
-			return parsed.kind;
+			return reportKind(parsed);
 		}
 	} catch {
 		// A body that is not JSON is still recorded: this adapter does not decide the protocol.

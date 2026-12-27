@@ -1,3 +1,4 @@
+import { reportKind } from "../connect-argo/support/report";
 import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
 /** Real locally installed OMP coverage, with isolated agent state and controlled provider requests. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -140,12 +141,12 @@ class PanelDouble {
 				const envelope = await request.json() as { sessionId?: unknown; kind?: unknown; data?: Record<string, unknown> };
 				double.#events.push({
 					sessionId: String(envelope.sessionId),
-					kind: String(envelope.kind),
+					kind: reportKind(envelope),
 					value: envelope.data?.value,
 					reason: envelope.data?.reason,
 				});
 				if (double.#refusing) return Response.json({ error: "the panel refuses this session" }, { status: 503 });
-				return Response.json(envelope.kind === "register"
+				return Response.json(reportKind(envelope) === "full"
 					? { outcome: "registered", onlineCount: 1, agentId: "consumer-agent", token: "consumer-test-token", historySaved: true }
 					: { outcome: "accepted" });
 			},
@@ -166,7 +167,7 @@ class PanelDouble {
 
 	/** The session states the extension reported to it, in arrival order. */
 	reportedStates(): readonly unknown[] {
-		return this.kinds("state").map(event => event.value);
+		return this.kinds("compact").map(event => event.value);
 	}
 
 	refuse(): void {
@@ -290,7 +291,7 @@ function notices(session: ControlledSession): ReadonlyArray<{ readonly level: un
 
 /** The last state report the run's panel endpoint received, or nothing while it received none. */
 function lastStateReport(panel: PanelDouble): PanelEvent | undefined {
-	const reports = panel.kinds("state");
+	const reports = panel.kinds("compact");
 	return reports[reports.length - 1];
 }
 
@@ -364,7 +365,7 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			const refused = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(refused.status).toBe("completed");
 			expect(await noticeReaches(session, ARM_REFUSED_MESSAGE)).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("full").length === 1)).toBe(true);
 			expect(lastAreaLines(session)).toEqual([CODEBASE_TOOLS_LINE]);
 
 			const requestCount = run.capture.requests().length;
@@ -380,7 +381,7 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.status).toBe("completed");
 			expect(await noticeReaches(session, ARM_ACCEPTED_MESSAGE)).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("register").length === 2)).toBe(true);
+			expect(await waitFor(() => run.panel.kinds("full").length === 2)).toBe(true);
 			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
 
 			// The other direction of the same isolation: the second consumer's own `off` removes its
@@ -477,8 +478,8 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.status).toBe("completed");
 			expect(await areaReaches(session, [CODEBASE_TOOLS_LINE, CONNECT_ARGO_LINE])).toBe(true);
-			expect(await waitFor(() => run.panel.kinds("state").length > 0)).toBe(true);
-			const statesBefore = run.panel.kinds("state").length;
+			expect(await waitFor(() => run.panel.kinds("compact").length > 0)).toBe(true);
+			const statesBefore = run.panel.kinds("compact").length;
 
 			// The provider refuses every attempt the harness makes inside this exchange. The run turns the
 			// host's own automatic retry off first — the RPC-level setting of this session, stated here
@@ -496,7 +497,7 @@ describe("three deployed consumers bound in one real session (P50)", () => {
 			// after the failure, and it is the round's end.
 			expect(
 				await waitFor(
-					() => run.panel.kinds("state").length > statesBefore && lastStateReport(run.panel)?.value === "awaiting-input",
+					() => run.panel.kinds("compact").length > statesBefore && lastStateReport(run.panel)?.value === "awaiting-input",
 				),
 			).toBe(true);
 

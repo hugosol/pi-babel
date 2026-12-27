@@ -50,7 +50,7 @@ const panelAnswer = (status: number, body: unknown): HttpRequestResult =>
 
 /** Exact state payloads in wire order. */
 function statePushes(requests: readonly Request[]): unknown[] {
-	return requests.map(envelopeOf).filter(event => event.kind === "state").map(event => event.data);
+	return requests.map(envelopeOf).filter(event => event.kind === "compact").map(event => event.data);
 }
 
 function lastState(requests: readonly Request[]): unknown {
@@ -65,7 +65,7 @@ function panel(): { readonly requests: Request[]; readonly request: PanelRequest
 		requests,
 		request: async (url, init = {}) => {
 			requests.push({ url, init });
-			return envelopeOf({ url, init }).kind === "register" ? panelAnswer(200, registered(1)) : panelAnswer(200, {});
+			return envelopeOf({ url, init }).kind === "full" ? panelAnswer(200, registered(1)) : panelAnswer(200, { outcome: "accepted" });
 		},
 	};
 }
@@ -119,7 +119,7 @@ describe("arming reports the state the idle fact answers (E12, P33, story 74)", 
 
 		// Two events, in order, both on the protocol's fixed route: the register the panel answered,
 		// then the state the arm path reports unconditionally.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(requests[1]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[1]?.init.method).toBe("POST");
 		expect(requests[1]?.init.proxy).toBe(false);
@@ -128,23 +128,23 @@ describe("arming reports the state the idle fact answers (E12, P33, story 74)", 
 		expect(requests[1]?.init.timeoutMs).toBe(connectArgoConfig().requestTimeoutMs);
 		expect(JSON.parse(requests[1]?.init.body ?? "")).toEqual({
 			agentId: "test-agent",
-			kind: "state",
-			data: { value: "idle", roundSequence: 0 },
+			kind: "report",
+			data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) },
 		});
 	});
 
 	test("an arm while the agent is working reports 工作中 rather than a 空闲 it never was", async () => {
 		const { requests } = await armed("state-busy", false);
 
-		expect(statePushes(requests)).toEqual([{ value: "working", roundSequence: 0 }]);
+		expect(statePushes(requests)).toEqual([{ value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number) }]);
 	});
 
 	test("repeat connect does not republish the initial state", async () => {
 		const { double, requests, ctx } = await armed("state-rearm", true);
 		double.run("connect-argo", "", ctx);
 		await settleAll();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
-		expect(statePushes(requests)).toEqual([{ value: "idle", roundSequence: 0 }]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
+		expect(statePushes(requests)).toEqual([{ value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) }]);
 	});
 });
 
@@ -154,18 +154,18 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 
 		double.startRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "working", roundSequence: 1 });
+		expect(lastState(requests)).toEqual({ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) });
 
 		await double.settleRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1 });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) });
 
 		// The whole trace: the arm's own report, then one report per real transition — and nothing
 		// repeated for the transitions that never happened between them.
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle", roundSequence: 0 },
-			{ value: "working", roundSequence: 1 },
-			{ value: "awaiting-input", roundSequence: 1 },
+			{ value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) },
+			{ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
+			{ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
 		]);
 	});
 
@@ -174,7 +174,7 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		steady.double.startRun(steady.ctx);
 		await settleAll();
 
-		expect(statePushes(steady.requests)).toEqual([{ value: "working", roundSequence: 0 }, { value: "working", roundSequence: 1 }]);
+		expect(statePushes(steady.requests)).toEqual([{ value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number) }, { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }]);
 		steady.double.shutdown(steady.ctx);
 
 		// And the same value arriving twice in a row is one report: the settle that follows a
@@ -186,9 +186,9 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		await settleAll();
 
 		expect(statePushes(again.requests)).toEqual([
-			{ value: "idle", roundSequence: 0 },
-			{ value: "working", roundSequence: 1 },
-			{ value: "awaiting-input", roundSequence: 1 },
+			{ value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) },
+			{ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
+			{ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
 		]);
 	});
 
@@ -201,12 +201,12 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		// turn or a queued drain is a pause inside the round, not the operator's turn to speak.
 		await double.settleRun(ctx, { willContinue: true });
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "working", roundSequence: 1 });
+		expect(lastState(requests)).toEqual({ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) });
 
 		// The real settle, once nothing is left to continue, is the round's end.
 		await double.settleRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1 });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) });
 	});
 
 	test("a settle that cannot establish quiescence leaves the value where it was", async () => {
@@ -221,8 +221,8 @@ describe("the round edges move the state (E12, P33, story 74)", () => {
 		await settleAll();
 
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle", roundSequence: 0 },
-			{ value: "working", roundSequence: 1 },
+			{ value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) },
+			{ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
 		]);
 	});
 });
@@ -247,7 +247,7 @@ describe("the normalized quiescent settle used by terminal consumers (E12)", () 
 			await double.settleRun(ctx);
 			await settleAll();
 
-			expect(lastState(requests), label).toEqual({ value: "awaiting-input", roundSequence: 1 });
+			expect(lastState(requests), label).toEqual({ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) });
 		});
 	}
 
@@ -256,7 +256,7 @@ describe("the normalized quiescent settle used by terminal consumers (E12)", () 
 		double.startRun(ctx);
 		await double.settleRun(ctx);
 		await settleAll();
-		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1 });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) });
 
 		// The subagent follows the armed session: its owner resolves to the very same owner key, so
 		// nothing but the framework's owner scope keeps its rounds from driving this record.
@@ -274,11 +274,11 @@ describe("the normalized quiescent settle used by terminal consumers (E12)", () 
 		await settleAll();
 
 		expect(statePushes(requests)).toEqual([
-			{ value: "idle", roundSequence: 0 },
-			{ value: "working", roundSequence: 1 },
-			{ value: "awaiting-input", roundSequence: 1 },
+			{ value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) },
+			{ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
+			{ value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
 		]);
-		expect(argoSessions.get(ownerKey("state-main"))?.state).toBe("awaiting-input");
+		expect(argoSessions.get(ownerKey("state-main"))?.reports.state).toBe("awaiting-input");
 	});
 });
 
@@ -286,23 +286,22 @@ describe("the heartbeat carries the state and never moves it (E12, story 76)", (
 	test("P37 completed rounds advance the next heartbeat, repeated beats never advance the sequence", async () => {
 		const { double, requests, ctx } = await armed("sequence", false);
 		const beat = double.timers[0]!.callback;
-		beat();
 		for (let round = 0; round < 2; round++) {
 			double.startRun(ctx);
 			await double.settleRun(double.context({ sessionId: "sequence", cwd: "E:/work/state", idle: true }));
 		}
+		const mark = requests.length;
 		beat();
 		beat();
 		await settleAll();
-		expect(requests.map(envelopeOf).filter(event => event.kind === "heartbeat").map(event => event.data)).toEqual([
-			{ value: "working", roundSequence: 0 },
-			{ value: "awaiting-input", roundSequence: 2 },
-			{ value: "awaiting-input", roundSequence: 2 },
+		expect(requests.slice(mark).map(envelopeOf).map(event => event.data)).toEqual([
+			{ value: "awaiting-input", roundSequence: 2, ready: false, timestamp: expect.any(Number) },
+			{ value: "awaiting-input", roundSequence: 2, ready: false, timestamp: expect.any(Number) },
 		]);
-		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 2 });
+		expect(lastState(requests)).toEqual({ value: "awaiting-input", roundSequence: 2, ready: false, timestamp: expect.any(Number) });
 	});
 
-	test("a beat reports the value in force and adds no state report", async () => {
+	test("a beat repeats the latest compact state", async () => {
 		jest.useFakeTimers();
 		const { double, requests, ctx } = await armed("state-beat", true);
 		double.startRun(ctx);
@@ -310,24 +309,21 @@ describe("the heartbeat carries the state and never moves it (E12, story 76)", (
 
 		double.timers[0]?.callback();
 		await settleAll();
-		const first = requests.filter(request => envelopeOf(request).kind === "heartbeat");
+		const first = requests.slice(3).filter(request => envelopeOf(request).kind === "compact");
 		expect(first).toHaveLength(1);
 		expect(JSON.parse(first[0]?.init.body ?? "")).toEqual({
 			agentId: "test-agent",
-			kind: "heartbeat",
-			data: { value: "working", roundSequence: 1 },
+			kind: "report",
+			data: { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) },
 		});
 
 		// A standing-still session beats the same value again and migrates nothing: the beat repeats
 		// the record verbatim and never becomes a second report of the same state.
 		double.timers[0]?.callback();
 		await settleAll();
-		expect(requests.filter(request => envelopeOf(request).kind === "heartbeat")).toHaveLength(2);
-		expect(statePushes(requests)).toEqual([
-			{ value: "idle", roundSequence: 0 },
-			{ value: "working", roundSequence: 1 },
-		]);
-		expect(argoSessions.get(ownerKey("state-beat"))?.state).toBe("working");
+		expect(requests.slice(3).filter(request => envelopeOf(request).kind === "compact")).toHaveLength(2);
+		expect(statePushes(requests).slice(1)).toEqual(Array(3).fill({ value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }));
+		expect(argoSessions.get(ownerKey("state-beat"))?.reports.state).toBe("working");
 	});
 });
 
@@ -345,8 +341,8 @@ describe("the tri-state lives in the extension's own record (P6)", () => {
 		// The value the panel is told lives in the owner's own record, reported on the wire's own
 		// `state` event — never as a framework State field, which is why nothing about the session
 		// was persisted for it and why the tri-state survives with no declared cell behind it.
-		expect(argoSessions.get(ownerKey("state-owner"))?.state).toBe("awaiting-input");
+		expect(argoSessions.get(ownerKey("state-owner"))?.reports.state).toBe("awaiting-input");
 		expect(double.appended).toEqual([]);
-		expect(statePushes(requests)).toEqual([{ value: "idle", roundSequence: 0 }, { value: "working", roundSequence: 1 }, { value: "awaiting-input", roundSequence: 1 }]);
+		expect(statePushes(requests)).toEqual([{ value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) }, { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }, { value: "awaiting-input", roundSequence: 1, ready: false, timestamp: expect.any(Number) }]);
 	});
 });

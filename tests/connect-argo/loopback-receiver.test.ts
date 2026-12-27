@@ -30,11 +30,11 @@ function fixture(setup?: (host: ReturnType<typeof ompDouble>) => void) {
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const event = envelopeOf({ init });
 		events.push(event);
-		if (event.kind === "state") transferred?.();
-		if (revoked && event.kind === "heartbeat") {
+		if (event.kind === "compact") transferred?.();
+		if (revoked && event.kind === "compact") {
 			return { ok: true, response: Response.json({ code: "invalid-agent-credentials" }, { status: 403 }) };
 		}
-		const result = event.kind === "register" ? registered(1, target.agentId, token) : { outcome: "accepted" };
+		const result = event.kind === "full" ? registered(1, target.agentId, token) : { outcome: "accepted" };
 		return { ok: true, response: Response.json(result) };
 	});
 	async function command(args: string) {
@@ -48,14 +48,15 @@ function fixture(setup?: (host: ReturnType<typeof ompDouble>) => void) {
 		transferred = reported.resolve;
 		host.switchSession(host.context({ sessionId, cwd: process.cwd(), idle: false }), "new");
 		await reported.promise;
-		const registration = events.filter(e => e.kind === "register").pop()!;
+		const registration = events.filter(e => e.kind === "full").pop()!;
 		expect(registration.sessionId).toBe(sessionId);
 		const data = registration.data as { inputPort: number };
 		return data.inputPort;
 	}, revoke() { revoked = true; host.timers[0]!.callback(); }, async connect(secret: string) {
+		revoked = false;
 		token = secret;
 		await command("");
-		const registrations = events.filter(e => e.kind === "register");
+		const registrations = events.filter(e => e.kind === "full");
 		const registration = registrations[registrations.length - 1];
 		return (registration?.data as { inputPort: number }).inputPort;
 	} };
@@ -68,14 +69,15 @@ test("AH04 bind denied leaves an ordinary registration reporting rounds and hear
 	try {
 		expect(await peer.connect("ordinary")).toBeUndefined();
 	} finally { listen.mockRestore(); }
+	await nextTask();
 	peer.host.startRun(peer.ctx);
 	peer.host.timers[0]!.callback();
 	await nextTask();
 	expect(peer.events.map(e => [e.kind, e.data])).toEqual([
-		["register", expect.objectContaining({ business: false })],
-		["state", { value: "working", roundSequence: 0 }],
-		["state", { value: "working", roundSequence: 1 }],
-		["heartbeat", { value: "working", roundSequence: 1 }],
+		["full", expect.objectContaining({ business: false })],
+		["compact", { value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number) }],
+		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }],
+		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }],
 	]);
 });
 
@@ -180,11 +182,34 @@ test("AH04 revocation during readiness stops the listener and cancels unsubmitte
 	} finally { ready.resolve(true); peer.pending.resolve(); }
 });
 
+test("a concurrent readiness wait refuses before submission and explicitly allows a fresh attempt", async () => {
+	const checking = Promise.withResolvers<void>();
+	const ready = Promise.withResolvers<boolean>();
+	const peer = fixture(host => {
+		const implementation = defineImplementation({
+			create: () => ({}),
+			inputReadiness: { stage: "role", wait: () => { checking.resolve(); return ready.promise; } },
+		});
+		ompAdapter(defineExtension({ id: "input-contention", displayName: "Input contention" }), { implementation })(host.api);
+	});
+	const port = await peer.connect("busy");
+	const first = deliver(port, "busy", { ...target, input: "first" });
+	try {
+		await checking.promise;
+		expect(await deliver(port, "busy", { ...target, input: "second" })).toMatchObject({ status: "rejected", retryable: true });
+		expect(peer.calls).toEqual([]);
+		ready.resolve(true);
+		expect(await first).toEqual({ status: "submitted" });
+		expect(await deliver(port, "busy", { ...target, input: "second" })).toEqual({ status: "submitted" });
+		expect(peer.calls).toMatchObject([{ text: "first" }, { text: "second" }]);
+	} finally { ready.resolve(true); peer.pending.resolve(); await first; }
+});
+
 test("AH04 a structured Skill reaches the native availability check, never a text fallback", async () => {
 	const peer = fixture();
 	const port = await peer.connect("skill");
 	const input = { name: "missing", args: "--target", instructions: "do not send separately" };
-	expect(await deliver(port, "skill", { ...target, input })).toMatchObject({ status: "rejected", reason: expect.stringContaining("Skill invocation is unavailable") });
+	expect(await deliver(port, "skill", { ...target, input })).toEqual({ status: "rejected", reason: expect.stringContaining("Skill invocation is unavailable") });
 	expect(await deliver(port, "skill", { ...target, input, mode: "steer" })).toMatchObject({ status: "rejected", reason: expect.stringContaining("steer") });
 	expect(peer.calls).toEqual([]);
 });

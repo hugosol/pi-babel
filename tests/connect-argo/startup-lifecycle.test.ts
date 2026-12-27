@@ -79,7 +79,7 @@ function panel(
 			const request = { url, init };
 			requests.push(request);
 			const envelope = envelopeOf(request);
-			if (envelope.kind === "register") {
+			if (envelope.kind === "full") {
 				registers += 1;
 				return register(registers);
 			}
@@ -160,7 +160,7 @@ describe("an off invalidates the startup attempt still on the wire (P20)", () =>
 
 		double.startSession(ctx);
 		expect(await waitFor(() => requests.length === 1)).toBe(true);
-		expect(requestKinds(requests)).toEqual(["register"]);
+		expect(requestKinds(requests)).toEqual(["full"]);
 
 		// Off retires the attempt now; only a later, acknowledged cleanup can confirm release.
 		double.run("connect-argo", "off", ctx);
@@ -169,7 +169,7 @@ describe("an off invalidates the startup attempt still on the wire (P20)", () =>
 		await clock.advanceBy(HEARTBEAT_INTERVAL_MS * 6);
 
 		// The late receipt authorizes cleanup only. It never arms local effects.
-		expect(requestKinds(requests)).toEqual(["register", "unregister"]);
+		expect(requestKinds(requests)).toEqual(["full", "unregister"]);
 		expect(argoSessions.get(ownerKey("startup-off-pending"))).toBeUndefined();
 		expect(double.timers).toEqual([]);
 		expect(lastAreaLines(double)).toBeUndefined();
@@ -179,7 +179,7 @@ describe("an off invalidates the startup attempt still on the wire (P20)", () =>
 		const announced = double.nextNotification();
 		double.run("connect-argo", "", ctx);
 		await announced;
-		expect(requestKinds(requests)).toEqual(["register", "unregister", "register", "state"]);
+		expect(requestKinds(requests)).toEqual(["full", "unregister", "full", "compact"]);
 		expect(lastAreaLines(double)).toEqual([CONNECT_ARGO_MARKER]);
 		expect(double.timers).toHaveLength(1);
 	});
@@ -202,7 +202,7 @@ describe("native owner transfer retires pending Agent admission", () => {
 		await settleAll();
 		await clock.advanceBy(HEARTBEAT_INTERVAL_MS);
 
-		expect(requestKinds(requests)).toEqual(["register", "unregister", "register", "state", "heartbeat"]);
+		expect(requestKinds(requests)).toEqual(["full", "unregister", "full", "compact", "compact"]);
 		expect(argoSessions.get(ownerKey("startup-transfer-old"))).toBeUndefined();
 		expect(argoSessions.get(ownerKey("startup-transfer-next"))?.connection.agentId).toBe("test-agent");
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
@@ -228,7 +228,7 @@ describe("a disposal is the owner's end too, and its pending attempt dies with i
 		await settleAll();
 		await clock.advanceBy(HEARTBEAT_INTERVAL_MS * 6);
 
-		expect(requestKinds(requests)).toEqual(["register", "unregister"]);
+		expect(requestKinds(requests)).toEqual(["full", "unregister"]);
 		expect(argoSessions.get(ownerKey("startup-disposed"))).toBeUndefined();
 		expect(double.timers).toEqual([]);
 		expect(lastAreaLines(double)).toBeUndefined();
@@ -238,7 +238,7 @@ describe("a disposal is the owner's end too, and its pending attempt dies with i
 		// The binding's delivery stopped with disposal.
 		double.run("connect-argo", "", ctx);
 		await settleAll();
-		expect(requestKinds(requests)).toEqual(["register", "unregister"]);
+		expect(requestKinds(requests)).toEqual(["full", "unregister"]);
 	});
 });
 
@@ -255,7 +255,7 @@ test("an automatic connection ignores duplicate connect and keeps beating after 
 	double.switchSession(next, "new");
 	await settleAll();
 	await clock.advanceBy(HEARTBEAT_INTERVAL_MS);
-	expect(requestKinds(requests)).toEqual(["register", "state", "unregister", "register", "state", "heartbeat"]);
+	expect(requestKinds(requests)).toEqual(["full", "compact", "unregister", "full", "compact", "compact"]);
 	expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 	expect(lastAreaLines(double)).toEqual([CONNECT_ARGO_MARKER]);
 	expect(double.notifications).toEqual([CONNECTED, CONNECTED]);
@@ -273,7 +273,7 @@ describe("navigation after the first start never applies the entrypoint's startu
 		const connected = double.nextNotification();
 		double.startSession(first);
 		await connected;
-		expect(requestKinds(requests).filter(kind => kind === "register")).toHaveLength(1);
+		expect(requestKinds(requests).filter(kind => kind === "full")).toHaveLength(1);
 		for (const [destination, reason] of [[second, "new"], [third, "resume"], [fourth, "fork"], [first, "resume"]] as const) {
 			const connected = double.nextNotification();
 			double.switchSession(destination, reason);
@@ -283,10 +283,10 @@ describe("navigation after the first start never applies the entrypoint's startu
 		double.navigateTree(first);
 		double.switchSession(first, "resume");
 		await settleAll();
-		expect(requests.map(envelopeOf).filter(event => event.kind === "register").map(event => event.sessionId)).toEqual([
+		expect(requests.map(envelopeOf).filter(event => event.kind === "full").map(event => event.sessionId)).toEqual([
 			"startup-nav-first", "startup-nav-new", "startup-nav-resume", "startup-nav-fork", "startup-nav-first",
 		]);
-		expect(requestKinds(requests)).toEqual(["register", "state", ...Array.from({ length: 4 }, () => ["unregister", "register", "state"]).flat()]);
+		expect(requestKinds(requests)).toEqual(["full", "compact", ...Array.from({ length: 4 }, () => ["unregister", "full", "compact"]).flat()]);
 		expect(double.appended).toEqual([]);
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 	});
@@ -304,7 +304,7 @@ describe("the selected policy document is read at binding, not on each observati
 		const connected = double.nextNotification();
 		double.startSession(first);
 		await connected;
-		expect(requestKinds(requests).filter(kind => kind === "register")).toHaveLength(1);
+		expect(requestKinds(requests).filter(kind => kind === "full")).toHaveLength(1);
 		expect(lastAreaLines(double)).toEqual([CONNECT_ARGO_MARKER]);
 
 		// The document is edited while this process runs. Nothing re-reads it: the armed owner keeps
@@ -313,7 +313,7 @@ describe("the selected policy document is read at binding, not on each observati
 		expect(argoSessions.get(ownerKey("startup-policy-first"))?.sessionId).toBe("startup-policy-first");
 		expect(lastAreaLines(double)).toEqual([CONNECT_ARGO_MARKER]);
 		await clock.advanceBy(HEARTBEAT_INTERVAL_MS);
-		expect(requestKinds(requests).filter(kind => kind === "heartbeat")).toHaveLength(1);
+		expect(requestKinds(requests).slice(2).filter(kind => kind === "compact")).toHaveLength(1);
 
 		// A later session in the same process takes the ordinary session rule (no history) rather
 		// than either version's default: the startup moment was consumed by the first start.
@@ -323,7 +323,7 @@ describe("the selected policy document is read at binding, not on each observati
 		expect(argoSessions.get(ownerKey("startup-policy-first"))).toBeUndefined();
 		expect(argoSessions.get(ownerKey("startup-policy-next"))?.connection.agentId).toBe("test-agent");
 		expect(lastAreaLines(double)).toEqual([CONNECT_ARGO_MARKER]);
-		expect(requestKinds(requests).filter(kind => kind === "register")).toHaveLength(2);
+		expect(requestKinds(requests).filter(kind => kind === "full")).toHaveLength(2);
 		expect(double.notifications).toEqual([CONNECTED, CONNECTED]);
 	});
 });

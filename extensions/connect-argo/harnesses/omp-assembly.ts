@@ -271,7 +271,7 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 								if (admission) state.enable(delivery, admission);
 							}
 						},
-						session_ready: (state, delivery) => state.launch.ready(delivery),
+						session_ready: (state, delivery) => state.registrations.ready(delivery),
 						session_end: (state, delivery) => {
 							state.launch.ended(delivery);
 							state.registrations.ownerEnded(delivery);

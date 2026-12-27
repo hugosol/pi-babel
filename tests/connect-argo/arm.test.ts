@@ -91,7 +91,7 @@ function scriptedPanel(answers: ReadonlyArray<() => Promise<HttpRequestResult>>)
 		requests,
 		request: async (url, init = {}) => {
 			requests.push({ url, init });
-			if (envelopeOf({ url, init }).kind === "state") return panelAnswer(200, { outcome: "accepted" });
+			if (envelopeOf({ url, init }).kind === "compact" && envelopeOf(requests[requests.length - 2]!).kind === "full") return panelAnswer(200, { outcome: "accepted" });
 			const answer = answers[scripted] ?? answers[answers.length - 1];
 			scripted += 1;
 			if (answer === undefined) throw new Error("scriptedPanel: the script has no answer left");
@@ -137,8 +137,8 @@ describe("native Pi registration facts", () => {
 			await announced;
 			expect(envelopeOf(requests[0]!)).toEqual({
 				sessionId: "pi-native-registration",
-				kind: "register",
-				data: { cwd: "E:/work/pi-native", harness: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
+				kind: "full",
+				data: { ready: expect.any(Boolean), timestamp: expect.any(Number), value: "idle", roundSequence: 0, cwd: "E:/work/pi-native", harness: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
 			});
 		} finally {
 			await command.handler("off", ctx);
@@ -160,7 +160,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 
 		// Two requests, in order: the register the panel answered, then the state report the arm path
 		// sends unconditionally. The heartbeat is scheduled, not beaten, so nothing else goes now.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(requests[0]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[0]?.init.method).toBe("POST");
 		expect(requests[0]?.init.headers).toEqual({ "content-type": "application/json" });
@@ -171,8 +171,8 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 		// The real session facts the adapter's opaque owner key deliberately does not carry.
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "arm-1",
-			kind: "register",
-			data: { cwd: "E:/work/alpha", harness: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
+			kind: "report",
+			data: { ready: expect.any(Boolean), timestamp: expect.any(Number), value: "idle", roundSequence: 0, cwd: "E:/work/alpha", harness: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
 		});
 
 		// The receipt's online count is what the operator is told, and the area shows the marker.
@@ -198,7 +198,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 
 		const envelope = JSON.parse(requests[0]?.init.body ?? "") as Record<string, unknown>;
 		expect(Object.keys(envelope).sort()).toEqual(["data", "kind", "sessionId"]);
-		expect(envelope.data).toEqual({ cwd: "E:/work/empty", harness: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
+		expect(envelope.data).toEqual({ ready: expect.any(Boolean), timestamp: expect.any(Number), value: "idle", roundSequence: 0, cwd: "E:/work/empty", harness: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
 	});
 });
 
@@ -337,7 +337,7 @@ describe("running connect while connected keeps the current admission", () => {
 
 		double.run("connect-argo", "", ctx);
 		const envelopes = requests.map(envelopeOf);
-		expect(envelopes.map(envelope => envelope.kind)).toEqual(["register", "state"]);
+		expect(envelopes.map(envelope => envelope.kind)).toEqual(["full", "compact"]);
 		expect(envelopes[0]?.sessionId).toBe("reregister-1");
 		expect(envelopes[1]?.agentId).toBe("test-agent");
 
@@ -462,7 +462,7 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 		double.timers[0]?.callback();
 		await refused;
 
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "heartbeat"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "compact"]);
 		expect(double.widgets[double.widgets.length - 1]).toEqual({
 			key: MARKER_AREA_KEY,
 			lines: undefined,
@@ -504,6 +504,6 @@ describe("an arm that fails leaves nothing behind and can be retried (E4, story 
 		expect(argoSessions.get(ownerKey(sessionId))?.sessionId).toBe(sessionId);
 		// The failed attempt sent its register alone; the retry sent its register and the state
 		// report that follows it.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "full", "compact"]);
 	});
 });

@@ -176,7 +176,7 @@ describe("an unregister that never arrives leaves the row to the panel's own win
 		const attempts = adapter.receipts.filter(receipt => receipt.kind === "unregister");
 		expect(attempts).toHaveLength(1);
 		expect(attempts[0]?.forwarded).toBe(false);
-		expect(adapter.receipts.filter(receipt => receipt.kind === "register").map(receipt => receipt.panelStatus)).toEqual([200]);
+		expect(adapter.receipts.filter(receipt => receipt.kind === "full").map(receipt => receipt.panelStatus)).toEqual([200]);
 
 		// The panel's half, and the panel's own timing: the row is still registered, and the panel's scan
 		// publishes it as offline once its 30s window has passed — bounded by the window plus one scan
@@ -245,6 +245,6 @@ describe("a client's timeout is not a statement about the panel (P26)", () => {
 		// Nothing here claims the client could have learned any of it: no request it made after the
 		// timeout asked the panel about the outcome, so the uncertainty the operator was told is the
 		// whole of what the client knows.
-		expect(report.sent.map(request => request.kind)).toEqual(["register", "state", "unregister"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full", "compact", "unregister"]);
 	}, 60_000);
 });

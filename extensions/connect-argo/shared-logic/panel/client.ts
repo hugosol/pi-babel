@@ -18,13 +18,13 @@ import type { AgentCredentials } from "../../../agent-connection";
 export type PushKind = PushEnvelope["kind"];
 
 export type BootstrapEvent = {
-	readonly kind: "register" | "launch_identity" | "launch_ready" | "launch_ended";
+	readonly kind: "report" | "launch_ended";
 	readonly sessionId: string;
 	readonly data: Record<string, unknown>;
 };
 
 export type AgentEvent = {
-	readonly kind: "heartbeat" | "state" | "unregister";
+	readonly kind: "report" | "unregister";
 	readonly agentId: string;
 	readonly data?: Record<string, unknown>;
 };
@@ -79,7 +79,7 @@ export function eventRejection(outcome: PushOutcome): string | undefined {
 
 /**
  * POST one event. Resolves for any HTTP response, whatever its status; rejects only when the
- * request itself fails or exceeds `timeoutMs`. No retry: a failed event is dropped.
+ * request itself fails or exceeds `timeoutMs`. The session publisher owns retry policy.
  *
  * The direct connection and the wait budget are the request's own declaration: the framework's
  * module connects to the target and imposes the budget on the whole exchange, the body read
@@ -116,7 +116,7 @@ export async function pushEvent(
 }
 
 /**
- * Read a `register` success receipt, `{ outcome: "registered", onlineCount: N }` (N includes
+ * Read a full report success receipt, `{ outcome: "registered", onlineCount: N }` (N includes
  * this session). `undefined` for anything else — a non-2xx answer, or a 2xx answer whose body
  * is not the registered receipt. HTTP rejection and invalid receipts keep distinct diagnostics.
  */

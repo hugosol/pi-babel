@@ -1,3 +1,4 @@
+import { reportKind } from "../connect-argo/support/report";
 import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
 /**
  * Explicit loading, mode selection and configuration refusal on the real OMP harness (S2; P1,
@@ -129,7 +130,7 @@ class RecordingPanel {
 				try {
 					const parsed: unknown = JSON.parse(body);
 					if (typeof parsed === "object" && parsed !== null) {
-						kind = "kind" in parsed ? String(parsed.kind) : "";
+						kind = "kind" in parsed ? reportKind(parsed) : "";
 						sessionId = "sessionId" in parsed ? String(parsed.sessionId) : "";
 						panel.#events.push({ kind, sessionId });
 					}
@@ -137,7 +138,7 @@ class RecordingPanel {
 					// A push this endpoint cannot read is still a request it received.
 				}
 				return Response.json(
-					kind === "register" ? { outcome: "registered", onlineCount: 1, agentId: "loader-agent", token: "loader-test-token", historySaved: true } : { outcome: "accepted" },
+					kind === "full" ? { outcome: "registered", onlineCount: 1, agentId: "loader-agent", token: "loader-test-token", historySaved: true } : { outcome: "accepted" },
 				);
 			},
 		});
@@ -287,7 +288,7 @@ describe("one explicit entrypoint binds only its own extension (P1, P5)", () => 
 			const unknown = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(unknown.agentInvoked).toBe(true);
 			expect(unknown.status).toBe("completed");
-			expect(panel.kinds("register")).toEqual([]);
+			expect(panel.kinds("full")).toEqual([]);
 
 			// The loaded extension's command is registered and works; its enabled first request carries
 			// the init contribution.
@@ -300,7 +301,7 @@ describe("one explicit entrypoint binds only its own extension (P1, P5)", () => 
 			const turn = await session.prompt("a turn after the explicit enable");
 			expect(turn.status).toBe("completed");
 			expect(carriesInit(lastCapturedRequest(run))).toBe(true);
-			expect(panel.kinds("register")).toEqual([]);
+			expect(panel.kinds("full")).toEqual([]);
 
 			expect((await session.stop()).exitCode).toBe(0);
 		} finally {
@@ -324,8 +325,8 @@ describe("the automatic entrypoints of both consumers bind together with one eff
 			]);
 
 			// Both chosen consumers enabled themselves; the area carries each line once.
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
-			expect(await waitFor(() => panel.kinds("state").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("compact").length === 1)).toBe(true);
 			expect(
 				await waitFor(() => {
 					const lines = lastAreaLines(session!);
@@ -354,7 +355,7 @@ describe("the automatic entrypoints of both consumers bind together with one eff
 			expect(await waitFor(() => lastAreaLines(session!) === undefined)).toBe(true);
 
 			// The startup moment was consumed once; the commands changed State without a second register.
-			expect(panel.kinds("register")).toHaveLength(1);
+			expect(panel.kinds("full")).toHaveLength(1);
 			expect((await session.stop()).exitCode).toBe(0);
 		} finally {
 			await stopSession(session);
@@ -382,13 +383,13 @@ describe("a manual entrypoint beside an automatic one consumes only its own docu
 			const turn = await session.prompt("the mixed pair's first turn");
 			expect(turn.status).toBe("completed");
 			expect(carriesInit(lastCapturedRequest(run))).toBe(true);
-			expect(panel.kinds("register")).toEqual([]);
+			expect(panel.kinds("full")).toEqual([]);
 			expect(lastAreaLines(session!)).not.toContain(CONNECT_ARGO_LINE);
 
 			// The manually loaded connect-argo still arms through its own command, exactly once.
 			const armed = await session.prompt(`/${CONNECT_ARGO_COMMAND}`);
 			expect(armed.agentInvoked).toBe(false);
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
 			expect(lastAreaLines(session!)).toHaveLength(2);
 
@@ -427,9 +428,9 @@ describe("the same automatic entrypoint ignores same-named files in the project 
 				`endpoint: "${decoyOne.endpoint}"\nrequestTimeoutMs: 1\n`,
 			);
 			firstSession = await openSession(first, deployment, ["entrypoints/omp-auto/connect-argo.ts"]);
-			expect(await waitFor(() => selected.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => selected.kinds("full").length === 1)).toBe(true);
 			expect(await waitFor(() => lastAreaLines(firstSession!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
-			expect(decoyOne.kinds("register")).toEqual([]);
+			expect(decoyOne.kinds("full")).toEqual([]);
 
 			// Second project directory: different decoys, including an unparseable policy document. A
 			// binding that read either directory would either stay off or send to the wrong endpoint.
@@ -440,9 +441,9 @@ describe("the same automatic entrypoint ignores same-named files in the project 
 				`endpoint: "${decoyTwo.endpoint}"\nrequestTimeoutMs: 999\n`,
 			);
 			secondSession = await openSession(second, deployment, ["entrypoints/omp-auto/connect-argo.ts"]);
-			expect(await waitFor(() => selected.kinds("register").length === 2)).toBe(true);
+			expect(await waitFor(() => selected.kinds("full").length === 2)).toBe(true);
 			expect(await waitFor(() => lastAreaLines(secondSession!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
-			expect(decoyTwo.kinds("register")).toEqual([]);
+			expect(decoyTwo.kinds("full")).toEqual([]);
 
 			expect((await firstSession.stop()).exitCode).toBe(0);
 			expect((await secondSession.stop()).exitCode).toBe(0);
@@ -474,7 +475,7 @@ describe("an unparseable selected document refuses its binding while a valid adj
 			]);
 
 			// The adjacent extension's own source is valid: it enables and registers normally.
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!)?.includes(CONNECT_ARGO_LINE) === true)).toBe(true);
 
 			// The refused binding reported the failure on stderr and registered no command.

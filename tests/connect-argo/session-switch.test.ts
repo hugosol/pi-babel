@@ -65,8 +65,8 @@ function panel(
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") return panelAnswer(200, registered(1));
-			if (kind === "state") return panelAnswer(200, {});
+			if (kind === "full") return panelAnswer(200, registered(1));
+			if (kind === "compact") return panelAnswer(200, { outcome: "accepted" });
 			return background(kind);
 		},
 	};
@@ -111,81 +111,20 @@ afterEach(() => {
 	jest.useRealTimers();
 });
 
-// A readiness request in flight still belongs to the originating native owner.
-test("launch evidence retires with the originating native owner without blocking ordinary registration", async () => {
-	jest.useFakeTimers();
+test("a manual binding with no selected entrypoint does not send launch identity or ready independently", async () => {
 	const previousId = process.env.PI_ARGONAUTS_LAUNCH_ID;
-	process.env.PI_ARGONAUTS_LAUNCH_ID = "dock-launch-first-owner";
-	const readyResponse = Promise.withResolvers<HttpRequestResult>();
-	const peer = panel(kind => kind === "launch_ready" ? readyResponse.promise : panelAnswer(200, {}));
+	process.env.PI_ARGONAUTS_LAUNCH_ID = "manual-without-entrypoint";
+	const peer = panel();
 	const host = bound(peer.request);
-	const original = host.context({ sessionId: "native-origin", cwd: "E:/work/launch", idle: true });
-	const file = "E:/owned/sessions/native-origin.jsonl";
-	const active: OmpCommandContext = {
-		...original,
-		mode: "tui",
-		sessionManager: { ...original.sessionManager, ...{ getSessionFile: () => file } },
-		ui: original.ui,
-	};
-	const replacement: OmpCommandContext = {
-		...host.context({ sessionId: "native-other", cwd: "E:/work/replacement", idle: true }),
-		mode: "tui", ui: active.ui,
-	};
-	const events = () => peer.requests.map(envelopeOf);
+	const active = { ...host.context({ sessionId: "native-origin", cwd: "E:/work/launch" }), mode: "tui" as const };
 	try {
 		host.startSession(active);
-		jest.advanceTimersByTime(100);
 		await settleAll();
-		const launchData = {
-			launchId: "dock-launch-first-owner", harness: "omp", pid: process.pid,
-			sessionFile: "E:/owned/sessions/native-origin.jsonl", cwd: "E:/work/launch",
-		};
-		expect(events()).toEqual([
-			{ sessionId: "native-origin", kind: "launch_identity", data: launchData },
-			{ sessionId: "native-origin", kind: "launch_ready", data: launchData },
-		]);
-		jest.advanceTimersByTime(100);
-		await settleAll();
-		expect(events().slice(-1)[0]).toEqual({ sessionId: "native-origin", kind: "launch_ready", data: launchData });
-		host.switchSession(replacement, "new");
-		const sentReady = peer.requests.find(request => envelopeOf(request).kind === "launch_ready");
-		expect(sentReady?.init.signal?.aborted).toBe(true);
-		readyResponse.resolve(panelAnswer(200, {}));
-		jest.advanceTimersByTime(100);
-		await settleAll();
-		expect(events().slice(-1)[0]).toEqual({ sessionId: "native-origin", kind: "launch_ended", data: launchData });
-		const notified = host.nextNotification();
-		host.run("connect-argo", "", replacement);
-		await notified;
-		await settleAll();
-		expect(events().map(({ kind, sessionId, agentId }) => [kind, sessionId ?? agentId])).toEqual([
-			["launch_identity", "native-origin"], ["launch_ready", "native-origin"], ["launch_ended", "native-origin"],
-			["register", "native-other"], ["state", "test-agent"],
-		]);
-		host.shutdown(replacement);
-		const reloaded = bound(peer.request);
-		reloaded.startSession(active);
-		jest.advanceTimersByTime(100);
-		await settleAll();
-		// Reopening the original native ID in a replacement binding is still not this launch.
-		expect(events().filter(event => event.kind.startsWith("launch_")).map(event => event.kind)).toEqual([
-			"launch_identity", "launch_ready", "launch_ended",
-		]);
-		reloaded.shutdown(active);
-
-		process.env.PI_ARGONAUTS_LAUNCH_ID = "dock-launch-terminates-before-ready";
-		const terminating = bound(peer.request);
-		terminating.startSession(active);
-		terminating.shutdown(active);
-		jest.advanceTimersByTime(100);
-		await settleAll();
-		const terminated = events().slice(-2);
-		expect(terminated.map(event => [event.kind, event.sessionId, (event.data as typeof launchData).launchId])).toEqual([
-			["launch_identity", "native-origin", "dock-launch-terminates-before-ready"],
-			["launch_ended", "native-origin", "dock-launch-terminates-before-ready"],
-		]);
+		expect(peer.requests).toEqual([]);
+		host.shutdown(active);
+		expect(peer.requests.map(envelopeOf)).toEqual([{ sessionId: "native-origin", kind: "launch_ended",
+			data: { launchId: "manual-without-entrypoint", harness: "omp", pid: process.pid, cwd: "E:/work/launch" } }]);
 	} finally {
-		readyResponse.resolve(panelAnswer(200, {}));
 		if (previousId === undefined) delete process.env.PI_ARGONAUTS_LAUNCH_ID;
 		else process.env.PI_ARGONAUTS_LAUNCH_ID = previousId;
 	}
@@ -203,11 +142,11 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") {
+			if (kind === "full") {
 				const entered = envelopeOf(request).sessionId === "switch-new";
 				return panelAnswer(200, registered(1, entered ? "entered-agent" : "left-agent", entered ? "entered-token" : "left-token"));
 			}
-			if (kind === "state") return panelAnswer(200, {});
+			if (kind === "compact") return panelAnswer(200, { outcome: "accepted" });
 			atRemoval = {
 				record: argoSessions.get(ownerKey("switch-old")),
 				beatCancelled: double.timers[0]?.cancelled,
@@ -230,15 +169,15 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		expect(double.timers[0]?.cancelled).toBe(true);
 		expect(double.timers).toHaveLength(1);
 		expect(argoSessions.get(ownerKey("switch-old"))).toBeUndefined();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 		expect(new Headers(requests[2]!.init.headers).get("authorization")).toBe("Bearer left-token");
 		expect(atRemoval).toEqual({ record: undefined, beatCancelled: true });
 
 		releaseUnregister();
 		await settleAll();
 		expect(requests.map(envelopeOf).map(event => [event.kind, event.sessionId ?? event.agentId])).toEqual([
-			["register", "switch-old"], ["state", "left-agent"], ["unregister", "left-agent"],
-			["register", "switch-new"], ["state", "entered-agent"],
+			["full", "switch-old"], ["compact", "left-agent"], ["unregister", "left-agent"],
+			["full", "switch-new"], ["compact", "entered-agent"],
 		]);
 		expect(envelopeOf(requests[3]!).data).toMatchObject({ sessionName: "After switch" });
 		expect(new Headers(requests[4]!.init.headers).get("authorization")).toBe("Bearer entered-token");
@@ -251,7 +190,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		const host = bound(async (_url, init = {}) => {
 			const event = envelopeOf({ init });
 			seen.push(event);
-			if (event.kind === "register") return event.sessionId === "competing-root"
+			if (event.kind === "full") return event.sessionId === "competing-root"
 				? panelAnswer(200, registered(1, "occupied-group"))
 				: panelAnswer(409, { code: "session-occupied" });
 			return panelAnswer(200, { outcome: "accepted" });
@@ -267,7 +206,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		host.switchSession(fork, "fork");
 		expect(await refused).toContain("已被占用");
 		await settleAll();
-		expect(seen.map(({ kind }) => kind)).toEqual(["register", "state", "unregister", "register"]);
+		expect(seen.map(({ kind }) => kind)).toEqual(["full", "compact", "unregister", "full"]);
 		expect(seen[3]).toMatchObject({ sessionId: "contending-fork", data: { forkSources: [
 			{ kind: "fork", sessionId: "contending-fork", parentSessionId: "competing-root" },
 			{ kind: "root", sessionId: "competing-root" },
@@ -287,7 +226,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		expect(argoSessions.get(ownerKey("switch-entered"))?.connection.agentId).toBe("test-agent");
 		expect(argoSessions.get(ownerKey("switch-left"))).toBeUndefined();
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister", "register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister", "full", "compact"]);
 		expect(double.widgets[double.widgets.length - 1]?.lines).toEqual(["⚓ connectArgo"]);
 	});
 
@@ -298,8 +237,8 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") return Promise.resolve(panelAnswer(200, registered(1)));
-			if (kind === "state") return Promise.resolve(panelAnswer(200, {}));
+			if (kind === "full") return Promise.resolve(panelAnswer(200, registered(1)));
+			if (kind === "compact") return Promise.resolve(panelAnswer(200, { outcome: "accepted" }));
 			return new Promise<HttpRequestResult>((resolve) => {
 				// A panel that is gone never answers: the unregister is abandoned when the wait it
 				// declared runs out, on this file's own fake clock, advanced by exactly that below.
@@ -309,7 +248,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		await arm(double, "switch-silent-old");
 
 		double.switchSession(double.context({ sessionId: "switch-silent-new", cwd: "E:/work/switch" }), "new");
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 
 		// The request's own budget: the extension's configured value, advanced to rather than waited out.
 		jest.advanceTimersByTime(connectArgoConfig().requestTimeoutMs);
@@ -318,7 +257,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		expect(requests[2]?.init.timeoutMs).toBe(connectArgoConfig().requestTimeoutMs);
 		expect(double.notifications).toEqual([CONNECTED, "已在本地断开 Pi-Argonauts；远端注销未确认"]);
 		expect(argoSessions.get(ownerKey("switch-silent-new"))).toBeUndefined();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 	});
 
 	test("a beat and a capability that outlive the boundary write nothing back", async () => {
@@ -336,7 +275,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 		// a cancelled timer's, or one already in flight — finds nothing to report.
 		beat.callback();
 		await settleAll();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister", "register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister", "full", "compact"]);
 
 		// And the capability the arm kept for that owner is inert: the declared value is not written
 		// back into the retired cell, the area is not republished, and no notice speaks for a session
@@ -375,7 +314,7 @@ describe("another identity takes the session's place (E13, P34, P15)", () => {
 
 		expect(argoSessions.get(ownerKey("owner-scope"))).toBe(record);
 		expect(double.timers[0]?.cancelled).toBe(false);
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED]);
 	});
 });
@@ -398,7 +337,7 @@ describe("the session is disposed rather than transferred (E14, P35)", () => {
 		expect(double.timers).toHaveLength(1);
 		// Nothing is sent and nothing is said: the process is going away, so there is no operator to
 		// tell and no row this extension could still name on its way out.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED]);
 	});
 
@@ -438,7 +377,7 @@ describe("a navigation that keeps the session's identity is not a boundary (E13,
 
 		// Not one of them is a boundary: nothing was sent, nothing was said, the record is the one the
 		// arm created and the beat is still scheduled.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(double.notifications).toEqual([CONNECTED]);
 		expect(argoSessions.get(ownerKey("navigate-1"))).toBe(record);
 		expect(beat.cancelled).toBe(false);
@@ -448,6 +387,6 @@ describe("a navigation that keeps the session's identity is not a boundary (E13,
 		// panel as it would have with no event at all.
 		beat.callback();
 		await settleAll();
-		expect(requests.map(request => envelopeOf(request).kind).filter(kind => kind === "heartbeat")).toEqual(["heartbeat"]);
+		expect(requests.map(request => envelopeOf(request).kind).slice(2)).toEqual(["compact"]);
 	});
 });

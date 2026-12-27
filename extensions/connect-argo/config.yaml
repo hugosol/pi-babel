@@ -12,11 +12,8 @@
 # Point this at another host only when the panel really runs there.
 endpoint: "http://127.0.0.1:18787"
 
-# The wait budget of one request, in milliseconds: every request this extension makes waits at
-# most this long — register, unregister and the background heartbeat/state pushes share it, and
-# no path keeps a budget of its own. A whole number of milliseconds the harness's timer
-# schedules, from 1 to 2147483647; the framework refuses the extension at binding for anything
-# else.
+# Ordinary reports, unregister and withdrawal use this budget in milliseconds (1–2147483647).
+# Managed startup reports use up to 3000 ms per attempt within a 30-second window.
 #
 # This file is the only source: there is no code default, no environment override and no
 # hot-reload entry, so no fallback value stands in for a missing or illegal entry, and a changed

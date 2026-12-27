@@ -27,7 +27,6 @@ import {
 import type { HttpRequestOptions, HttpRequestResult } from "../../framework/interface/general/http";
 import { CONNECT_ARGO } from "../../extensions/connect-argo/definition";
 import { readConfig } from "../../framework/core/config";
-import { OUTBOX_LIMIT } from "../../extensions/connect-argo/shared-logic/panel/outbox";
 import { argoSessions } from "../../extensions/connect-argo/shared-logic/session/session";
 import connectArgo from "../../extensions/connect-argo/harnesses/omp";
 import { REPO_ROOT } from "../harness-dock/baseline";
@@ -82,10 +81,10 @@ function panel(answerHeartbeat: (request: Request) => Promise<HttpRequestResult>
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") return panelAnswer(200, registered(1));
+			if (kind === "full") return panelAnswer(200, registered(1));
 			// Part of the connection, not part of what a queue test drives: the arm's own state
 			// report is answered the way any live panel answers it, and counts as no beat in flight.
-			if (kind === "state") return panelAnswer(200, { outcome: "accepted" });
+			if (requests.length === 2 && kind === "compact") return panelAnswer(200, { outcome: "accepted" });
 			inFlight += 1;
 			peak = Math.max(peak, inFlight);
 			try {
@@ -106,7 +105,7 @@ function stalledPanel(): Panel & { readonly release: () => void } {
 	let reachable = false;
 	const stalled = panel(request => {
 		if (reachable) return Promise.resolve(panelAnswer(200, { outcome: "accepted" }));
-		return new Promise<HttpRequestResult>(resolve => held.push(() => resolve(panelAnswer(200, {}))));
+		return new Promise<HttpRequestResult>(resolve => held.push(() => resolve(panelAnswer(200, { outcome: "accepted" }))));
 	});
 	return {
 		...stalled,
@@ -170,15 +169,15 @@ describe("an armed session beats on its one managed interval with the state it h
 		expect(double.timers).toHaveLength(1);
 		expect(double.timers[0]?.cancelled).toBe(false);
 		// Arming asked the panel and told it the state it holds: the beat is what follows.
-		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state"]);
+		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact"]);
 
 		fireTimer(double);
 		await settleAll();
 
 		// One beat: the protocol's route, a fixed envelope, and the state this idle session holds.
 		expect(requests.slice(1).map(envelopeOf)).toEqual([
-			{ agentId: "test-agent", kind: "state", data: { value: "idle", roundSequence: 0 } },
-			{ agentId: "test-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "test-agent", kind: "compact", data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) } },
+			{ agentId: "test-agent", kind: "compact", data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) } },
 		]);
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
@@ -192,7 +191,7 @@ describe("an armed session beats on its one managed interval with the state it h
 		// The next beat says the same thing again: the panel's keepAlive is the repetition.
 		fireTimer(double);
 		await settleAll();
-		expect(requests.filter(request => envelopeOf(request).kind === "heartbeat")).toHaveLength(2);
+		expect(requests.slice(2).filter(request => envelopeOf(request).kind === "compact")).toHaveLength(2);
 		expect(double.timers).toHaveLength(1);
 	});
 
@@ -204,9 +203,9 @@ describe("an armed session beats on its one managed interval with the state it h
 		await settleAll();
 
 		// The beat carries the state the record holds — and the arm's own report said the same thing.
-		const beats = requests.filter(request => envelopeOf(request).kind === "heartbeat");
+		const beats = requests.slice(2).filter(request => envelopeOf(request).kind === "compact");
 		expect(beats).toHaveLength(1);
-		expect(envelopeOf(beats[0]!).data).toEqual({ value: "working", roundSequence: 0 });
+		expect(envelopeOf(beats[0]!).data).toEqual({ value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number) });
 	});
 });
 
@@ -222,8 +221,8 @@ describe("native session names on the existing heartbeat", () => {
 		return { host, native };
 	}
 
-	const beats = (peer: Panel) => peer.requests.map(envelopeOf).filter(event => event.kind === "heartbeat").map(event => event.data);
-	const idle = { value: "idle", roundSequence: 0 };
+	const beats = (peer: Panel) => peer.requests.slice(2).map(envelopeOf).filter(event => event.kind === "compact").map(event => event.data);
+	const idle = { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number) };
 
 	test("reports renames and clears once, never a replacement owner's name", async () => {
 		const peer = reachablePanel();
@@ -290,17 +289,17 @@ describe("native session names on the existing heartbeat", () => {
 		expect(beats(peer)).toEqual([{ ...idle, sessionName: "B" }, { ...idle, sessionName: "A" }]);
 	});
 
-	test("shedding a queued rename still sends the latest name once after a stalled beat", async () => {
+	test("coalescing a pending rename still sends the latest name once after a stalled beat", async () => {
 		const peer = stalledPanel();
 		const { host, native } = await connect(peer, "Original");
 		fireTimer(host);
 		native.sessionName = "Superseded";
 		fireTimer(host);
 		native.sessionName = "Latest";
-		for (let i = 0; i < OUTBOX_LIMIT + 1; i++) fireTimer(host);
+		for (let i = 0; i < 20; i++) fireTimer(host);
 		peer.release();
 		await settleAll();
-		expect(beats(peer)).toEqual([idle, { ...idle, sessionName: "Latest" }, ...Array(OUTBOX_LIMIT - 1).fill(idle)]);
+		expect(beats(peer)).toEqual([idle, { ...idle, sessionName: "Latest" }]);
 	});
 });
 
@@ -333,7 +332,7 @@ describe("no heartbeat exists before an arm and none survives an `off` (E5, P28)
 		// Even the beat that was already running when the timer was cancelled finds nothing to say.
 		fireTimer(double);
 		await settleAll();
-		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact", "unregister"]);
 	});
 });
 
@@ -346,13 +345,13 @@ describe("a repeat is the same connection asked again (E3)", () => {
 		fireTimer(double);
 		fireTimer(double);
 		await settleAll();
-		expect(stalled.requests.filter(request => envelopeOf(request).kind === "heartbeat")).toHaveLength(1);
+		expect(stalled.requests.slice(2).filter(request => envelopeOf(request).kind === "compact")).toHaveLength(1);
 
 		double.run("connect-argo", "", double.context({ sessionId: "beat-repeat", cwd: "E:/work/beat" }));
 		expect(double.timers.filter(timer => !timer.cancelled)).toHaveLength(1);
 		stalled.release();
 		await settleAll();
-		expect(stalled.requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state", "heartbeat", "heartbeat"]);
+		expect(stalled.requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact", "compact", "compact"]);
 	});
 });
 
@@ -367,8 +366,8 @@ describe("a queued push waits the configured budget and is never retried (E11, P
 		const double = await armed(async (url, init = {}) => {
 			requests.push({ url, init });
 			const kind = envelopeOf({ url, init }).kind;
-			if (kind === "register") return panelAnswer(200, registered(1));
-			if (kind === "state") return panelAnswer(200, { outcome: "accepted" });
+			if (kind === "full") return panelAnswer(200, registered(1));
+			if (requests.length === 2 && kind === "compact") return panelAnswer(200, { outcome: "accepted" });
 			return new Promise<HttpRequestResult>((resolve) => {
 				// A panel that is gone never answers: the push is abandoned when the wait it declared
 				// runs out, on this file's own fake clock, advanced by exactly that budget below.
@@ -397,30 +396,28 @@ describe("a queued push waits the configured budget and is never retried (E11, P
 		fireTimer(double);
 		await settleAll();
 		expect(requests).toHaveLength(4);
-		expect(envelopeOf(requests[3]!).kind).toBe("heartbeat");
+		expect(envelopeOf(requests[3]!).kind).toBe("compact");
 	});
 });
 
-describe("the outbox is bounded and sends one event at a time (E11, P32)", () => {
-	test("beats pile up only to the queue's bound, and one flusher drains them in order", async () => {
+describe("a stalled sender retains one latest snapshot (E11, P32)", () => {
+	test("many beats in flight produce one follow-up", async () => {
 		const stalled = stalledPanel();
 		const double = await armed(stalled.request, "beat-burst");
 
 		// A panel that stopped answering while the beats keep coming: the one flusher is stuck on
 		// the first push and everything after it waits in the queue.
-		for (let beat = 0; beat < OUTBOX_LIMIT + 4; beat += 1) fireTimer(double);
+		for (let beat = 0; beat < 20; beat += 1) fireTimer(double);
 		await settleAll();
 
-		const heartbeats = () => stalled.requests.filter(request => envelopeOf(request).kind === "heartbeat");
+		const heartbeats = () => stalled.requests.slice(2).filter(request => envelopeOf(request).kind === "compact");
 		expect(heartbeats()).toHaveLength(1);
 		expect(stalled.maxInFlight()).toBe(1);
 
 		stalled.release();
 		await settleAll();
 
-		// The queue never held more than its bound, so exactly the one push on the wire and the
-		// bound's worth behind it were ever sent — the oldest beats were dropped, not buffered.
-		expect(heartbeats()).toHaveLength(1 + OUTBOX_LIMIT);
+		expect(heartbeats()).toHaveLength(2);
 		expect(stalled.maxInFlight()).toBe(1);
 	});
 });

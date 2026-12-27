@@ -1,3 +1,4 @@
+import { reportKind } from "./report";
 import { setPanelRequestForTest } from "../../../extensions/connect-argo/shared-logic/panel/client";
 import { argoSessions, stopLocalEffects } from "../../../extensions/connect-argo/shared-logic/session/session";
 import type { HttpRequestOptions } from "../../../framework/interface/general/http";
@@ -16,9 +17,10 @@ export interface WireEnvelope {
 }
 
 export function envelopeOf({ init }: { readonly init: HttpRequestOptions; readonly url?: string }): WireEnvelope {
-	const event = JSON.parse(init.body ?? "") as WireEnvelope;
+	const wire = JSON.parse(init.body ?? "") as WireEnvelope;
+	const event = { ...wire, kind: reportKind(wire) };
 	const headers = new Headers(init.headers);
-	if (event.kind === "register" || event.kind.startsWith("launch_")) {
+	if (event.kind === "full" || event.kind.startsWith("launch_")) {
 		if (!event.sessionId || event.agentId || headers.has("authorization") || headers.has("x-argo-agent-id")) {
 			throw new Error("invalid bootstrap envelope");
 		}

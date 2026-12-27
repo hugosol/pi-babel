@@ -1,3 +1,4 @@
+import { probeKind } from "./support/report";
 /**
  * The connection semantics the unified request budget must not have rewritten (P20, P21, P22, P23).
  *
@@ -25,7 +26,7 @@
  *
  * The outbound queue's own policy — one flusher, one event at a time, the bound that drops the
  * oldest heartbeat — is not restated or redefined here: it keeps the regression coverage it already
- * has (`outbox.test.ts`, and the queue cases in `heartbeat.test.ts`), and this suite only observes
+ * has (`launch-reports.test.ts` and `heartbeat.test.ts`), and this suite only observes
  * that a configured budget did not change how many events a session sends.
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -95,14 +96,15 @@ interface WireEnvelope {
 }
 
 /** Registration names the native session; subsequent events name the admitted Agent. */
-function envelopeOf(body: string): WireEnvelope {
+function envelopeOf(body: string, previous?: string): WireEnvelope {
 	const parsed: unknown = JSON.parse(body);
 	if (parsed === null || typeof parsed !== "object") throw new Error("the body is not an envelope");
 	if (!("kind" in parsed) || typeof parsed.kind !== "string") throw new Error("the envelope carries no kind");
 	const sessionId = "sessionId" in parsed && typeof parsed.sessionId === "string" ? parsed.sessionId : undefined;
 	const agentId = "agentId" in parsed && typeof parsed.agentId === "string" ? parsed.agentId : undefined;
-	if (parsed.kind === "register" ? !sessionId || agentId !== undefined : !agentId || sessionId !== undefined) throw new Error("the envelope carries the wrong identity");
-	return { ...(sessionId ? { sessionId } : {}), ...(agentId ? { agentId } : {}), kind: parsed.kind };
+	const kind = probeKind(parsed, previous);
+	if (kind === "full" ? !sessionId || agentId !== undefined : !agentId || sessionId !== undefined) throw new Error("the envelope carries the wrong identity");
+	return { ...(sessionId ? { sessionId } : {}), ...(agentId ? { agentId } : {}), kind };
 }
 
 /**
@@ -124,7 +126,7 @@ interface Panel {
 /** What the local panel does with a request; `accepted` is an ordinary 2xx answer. */
 interface PanelScript {
 	/** A fixed delay before answering the named kind, in milliseconds. */
-	readonly delayMs?: Partial<Record<"register" | "unregister" | "heartbeat", number>>;
+	readonly delayMs?: Partial<Record<"full" | "unregister" | "heartbeat", number>>;
 	/** What each background push is answered with, in beat order; the last answer repeats. */
 	readonly beatAnswers?: readonly ("accepted" | "rejected")[];
 }
@@ -144,7 +146,7 @@ function startPanel(script: PanelScript = {}): Panel {
 		port: 0,
 		async fetch(request) {
 			const body = await request.text();
-			const envelope = envelopeOf(body);
+			const envelope = envelopeOf(body, requests[requests.length - 1]?.kind);
 			requests.push({
 				method: request.method,
 				path: new URL(request.url).pathname,
@@ -155,11 +157,11 @@ function startPanel(script: PanelScript = {}): Panel {
 				receivedAt: performance.now(),
 			});
 			const delayed =
-				envelope.kind === "register" || envelope.kind === "unregister" || envelope.kind === "heartbeat"
+				envelope.kind === "full" || envelope.kind === "unregister" || envelope.kind === "heartbeat"
 					? script.delayMs?.[envelope.kind]
 					: undefined;
 			if (delayed !== undefined) await Bun.sleep(delayed);
-			if (envelope.kind === "register") {
+			if (envelope.kind === "full") {
 				return Response.json(registered(1, "budget-agent", "budget-test-token"));
 			}
 			if (envelope.kind === "heartbeat") {
@@ -225,7 +227,7 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 		// One beat per period and nothing else, at the virtual instant each period names: the beat is
 		// produced by advancing exactly 10s, so a cadence that had been reinterpreted as a retry
 		// period, or shifted by the request budget, could not land here.
-		expect(kindsOf(report)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat", "unregister"]);
+		expect(kindsOf(report)).toEqual(["full", "compact", "heartbeat", "heartbeat", "heartbeat", "unregister"]);
 		expect(ofKind(report, "heartbeat").map(beat => beat.virtualMs)).toEqual([
 			HEARTBEAT_PERIOD_MS,
 			2 * HEARTBEAT_PERIOD_MS,
@@ -243,13 +245,13 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 		// the protocol answers it, with each beat carrying the state the session holds.
 		expect(panel.requests.map(request => request.kind)).toEqual(kindsOf(report));
 		expect(envelopesOf(report).slice(1)).toEqual([
-			{ agentId: "budget-agent", kind: "state", data: { value: "idle", roundSequence: 0 } },
-			{ agentId: "budget-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-			{ agentId: "budget-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-			{ agentId: "budget-agent", kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
 			{ agentId: "budget-agent", kind: "unregister" },
 		]);
-		expect(ofKind(report, "register")[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, agentId: "budget-agent", historySaved: true });
+		expect(ofKind(report, "full")[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, agentId: "budget-agent", historySaved: true });
 		expect(ofKind(report, "heartbeat").map(beat => beat.answerBody)).toEqual([
 			{ outcome: "accepted" },
 			{ outcome: "accepted" },
@@ -266,7 +268,7 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 		// The run really waited with the larger budget, and the beat's period did not move with it:
 		// the request wait and the cadence are different facts about this extension.
 		expect(report.configuration.requestTimeoutMs).toBe(LARGER_BUDGET_MS);
-		expect(kindsOf(report)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat", "unregister"]);
+		expect(kindsOf(report)).toEqual(["full", "compact", "heartbeat", "heartbeat", "heartbeat", "unregister"]);
 		expect(ofKind(report, "heartbeat").map(beat => beat.virtualMs)).toEqual([
 			HEARTBEAT_PERIOD_MS,
 			2 * HEARTBEAT_PERIOD_MS,
@@ -278,21 +280,21 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 
 describe("a failed or timed-out request is never retried, backed off or compensated (P20)", () => {
 	test("a register the panel answers too late is attempted once, and nothing follows it", async () => {
-		const panel = panelFor({ delayMs: { register: PANEL_DELAY_MS } });
+		const panel = panelFor({ delayMs: { full: PANEL_DELAY_MS } });
 		const root = track(createRunRoot("register-follow-up", panel.endpoint, TIGHT_BUDGET_MS));
 
 		const report = await runProbe(root.configFile, "register-timeout-follow-up");
 
 		// One attempt, abandoned at the configured budget; the panel did receive it and answered too
 		// late — the run's own outcome and the panel's record are different facts, and both hold.
-		expect(kindsOf(report)).toEqual(["register"]);
+		expect(kindsOf(report)).toEqual(["full"]);
 		expect(report.sent[0]?.outcome).toBe("timed-out");
 		// Three further periods of controlled time produced nothing: no immediate retry, no backoff,
 		// no compensating request, and no beat — a failed register never armed this session.
 		expect(report.sent).toHaveLength(1);
 		expect(report.armed).toBe(false);
 		expect(report.notifications).toEqual([ARM_FAILED]);
-		expect(received(panel, "register")).toHaveLength(1);
+		expect(received(panel, "full")).toHaveLength(1);
 	});
 
 	test("an unregister the panel answers too late is asked once, and nothing follows it", async () => {
@@ -301,7 +303,7 @@ describe("a failed or timed-out request is never retried, backed off or compensa
 
 		const report = await runProbe(root.configFile, "off-timeout-follow-up");
 
-		expect(kindsOf(report)).toEqual(["register", "state", "unregister"]);
+		expect(kindsOf(report)).toEqual(["full", "compact", "unregister"]);
 		const unregister = report.sent[2];
 		expect(unregister?.outcome).toBe("timed-out");
 		// The local half was already complete when the request left, and the three periods after it
@@ -316,7 +318,7 @@ describe("a failed or timed-out request is never retried, backed off or compensa
 		const panel = panelFor({ delayMs: { unregister: HELD_RESPONSE_DELAY_MS } });
 		const root = track(createRunRoot("switch-follow-up", panel.endpoint, SHIPPED_BUDGET_MS));
 		const report = await runProbe(root.configFile, "switch-timeout-follow-up");
-		expect(kindsOf(report)).toEqual(["register", "state", "unregister"]);
+		expect(kindsOf(report)).toEqual(["full", "compact", "unregister"]);
 		expect(report.sent[2]?.outcome).toBe("timed-out");
 		expect(report.sent[2]?.stateWhenSent).toEqual({ armed: false, beatsRunning: 0 });
 		expect(report.notifications).toEqual([CONNECTED, PANEL_SILENT]);
@@ -332,7 +334,7 @@ describe("a failed or timed-out request is never retried, backed off or compensa
 		// Two beats, one period apart, each its own request: the beat that ran out of budget was not
 		// retried between the periods, and the following beat is a new event of the same protocol
 		// kind, not the same event sent again.
-		expect(kindsOf(report)).toEqual(["register", "state", "heartbeat", "heartbeat"]);
+		expect(kindsOf(report)).toEqual(["full", "compact", "heartbeat", "heartbeat"]);
 		const beats = ofKind(report, "heartbeat");
 		expect(beats.map(beat => beat.virtualMs)).toEqual([HEARTBEAT_PERIOD_MS, 2 * HEARTBEAT_PERIOD_MS]);
 		expect(beats.map(beat => beat.outcome)).toEqual(["timed-out", "timed-out"]);
@@ -342,7 +344,7 @@ describe("a failed or timed-out request is never retried, backed off or compensa
 		expect(report.notifications).toEqual([CONNECTED, FIRST_FAILURE]);
 		expect(report.armed).toBe(true);
 		expect(kindsOf(report)).not.toContain("unregister");
-		expect(panel.requests.map(request => request.kind)).toEqual(["register", "state", "heartbeat", "heartbeat"]);
+		expect(panel.requests.map(request => request.kind)).toEqual(["full", "compact", "heartbeat", "heartbeat"]);
 	});
 });
 
@@ -356,7 +358,7 @@ describe("the background push still ends the connection on the third consecutive
 		const report = await runProbe(root.configFile, "beat-failure-sequence");
 
 		// One beat per period, each a real request answered by the panel's own script.
-		expect(kindsOf(report)).toEqual(["register", "state", "heartbeat", "heartbeat", "heartbeat", "heartbeat", "heartbeat", "heartbeat"]);
+		expect(kindsOf(report)).toEqual(["full", "compact", "heartbeat", "heartbeat", "heartbeat", "heartbeat", "heartbeat", "heartbeat"]);
 		expect(ofKind(report, "heartbeat").map(beat => beat.virtualMs)).toEqual([
 			HEARTBEAT_PERIOD_MS,
 			2 * HEARTBEAT_PERIOD_MS,
@@ -418,17 +420,18 @@ describe("the protocol the actual pi-argonauts panel receives is the frozen one 
 			expect(envelopesOf(report)).toEqual([
 				{
 					sessionId: "budget-interop",
-					kind: "register",
+					kind: "report",
 					data: {
+						ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0,
 						cwd: "E:/work/interop", harness: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false, inputPort: expect.any(Number),
 						forkSources: [{ kind: "root", sessionId: "budget-interop" }],
 					},
 				},
-				{ agentId, kind: "state", data: { value: "idle", roundSequence: 0 } },
-				{ agentId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-				{ agentId, kind: "heartbeat", data: { value: "idle", roundSequence: 0 } },
-				{ agentId, kind: "state", data: { value: "working", roundSequence: 1 } },
-				{ agentId, kind: "state", data: { value: "awaiting-input", roundSequence: 1 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "working", roundSequence: 1 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), value: "awaiting-input", roundSequence: 1 } },
 				{ agentId, kind: "unregister" },
 			]);
 
@@ -446,7 +449,7 @@ describe("the protocol the actual pi-argonauts panel receives is the frozen one 
 			// awaited first, because the panel's frames are published asynchronously and this connection
 			// reads them from the live stream.
 			await panel.waitFor(frame => frame.event === "remove", "the removal the unregister performed");
-			expect(panel.frames.map(frame => frame.event)).toEqual(["snapshot", "upsert", "upsert", "upsert", "upsert", "remove"]);
+			expect(panel.frames.map(frame => frame.event)).toEqual(["snapshot", "upsert", "upsert", "upsert", "remove"]);
 			const views = publishedViews(panel);
 			expect(views[0]).toMatchObject({
 				agentId,
@@ -457,7 +460,7 @@ describe("the protocol the actual pi-argonauts panel receives is the frozen one 
 				model: "interop-model",
 				online: true,
 			});
-			expect(views.map(view => view.state)).toEqual([undefined, "idle", "working", "awaiting-input"]);
+			expect(views.map(view => view.state)).toEqual(["idle", "working", "awaiting-input"]);
 			const frames = panel.frames;
 			expect(frames[frames.length - 1]?.data).toEqual({ agentId, harness: "omp", sessionId: "budget-interop" });
 			expect(await panel.snapshot()).toEqual([]);

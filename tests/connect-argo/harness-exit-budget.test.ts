@@ -114,7 +114,7 @@ describe("a long request budget does not extend the harness's own exit (P27)", (
 			const armed = await session.prompt("/connect-argo");
 			expect(armed.agentInvoked).toBe(false);
 			expect(armed.status).toBe("completed");
-			await adapter.waitFor(receipt => receipt.kind === "register", "the register the arm sent");
+			await adapter.waitFor(receipt => receipt.kind === "full", "the register the arm sent");
 			// The row is read where the panel *published* it rather than off the dependency's receipt:
 			// forwarding a request is asynchronous, so a request the adapter has received is not yet a
 			// row the panel holds.

@@ -26,7 +26,7 @@ test("session-identity-fork-groups P58: a history persistence refusal never open
         expect(double.notificationLevels).toEqual(["error"]);
         expect(double.widgets[double.widgets.length - 1]?.lines).toBeUndefined();
         await clock.advanceBy(60_000);
-        expect(requests).toEqual(["register"]);
+        expect(requests).toEqual(["report"]);
         expect(double.timers).toHaveLength(0);
     } finally {
         double.run("connect-argo", "off", ctx);
