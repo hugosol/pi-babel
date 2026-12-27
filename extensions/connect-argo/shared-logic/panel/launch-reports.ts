@@ -14,11 +14,9 @@ interface LaunchOwner {
 	readonly ownerKey: string;
 	readonly sessionId: string;
 	readonly data: Record<string, string | number>;
-	readonly publications: AbortController;
-	ready: boolean;
+	readonly deadline: number;
 }
 
-type LaunchKind = "launch_identity" | "launch_ready" | "launch_ended";
 type NativeLaunchFacts = Pick<SessionFacts, "harness" | "sessionId" | "cwd"> & { readonly sessionFile?: string | undefined };
 
 /** One managed invocation can claim its initial owner, never an in-process replacement. */
@@ -38,7 +36,7 @@ export class LaunchReports {
 	get admission(): LaunchReports | undefined { return this.#active ? this : undefined; }
 
 	registration(ownerKey: string, sessionId: string) {
-		if (this.#active?.ownerKey === ownerKey && this.#active.sessionId === sessionId) return this.#wire;
+		if (this.#active?.ownerKey === ownerKey && this.#active.sessionId === sessionId) return { launch: this.#wire, deadline: this.#active.deadline };
 		return undefined;
 	}
 
@@ -58,34 +56,22 @@ export class LaunchReports {
 		const owner: LaunchOwner = {
 			ownerKey: delivery.owner.key, sessionId,
 			data: { ...this.#wire, harness, pid: process.pid, cwd, ...(sessionFile ? { sessionFile } : {}) },
-			publications: new AbortController(), ready: false,
+			deadline: performance.now() + 30_000,
 		};
 		this.#active = owner;
-		this.#report("launch_identity", owner, owner.publications.signal);
 	}
 
-	ready(delivery: SessionEventDelivery): void {
-		const owner = this.#active;
-		if (owner === undefined || owner.ready || delivery.owner.kind !== "owner" ||
-			delivery.owner.key !== owner.ownerKey || delivery.session.sessionId !== owner.sessionId) return;
-		owner.ready = true;
-		this.#report("launch_ready", owner, owner.publications.signal);
-	}
 
 	ended(delivery: SessionEventDelivery): void {
 		const owner = this.#active;
 		if (owner === undefined || delivery.owner.kind !== "owner" ||
 			delivery.owner.key !== owner.ownerKey || delivery.session.sessionId !== owner.sessionId) return;
 		this.#active = undefined;
-		owner.publications.abort();
 		// This is a withdrawal of launch evidence, not an unregister or a change in online state.
-		this.#report("launch_ended", owner);
-	}
-
-	#report(kind: LaunchKind, { sessionId, data }: LaunchOwner, signal?: AbortSignal): void {
+		const { sessionId, data } = owner;
 		const { endpoint, requestTimeoutMs } = connectArgoConfig();
 		// Terminal exit can prevent delivery; the receiver must also validate current target life
 		// and reject late reports after withdrawal. This notification does not retry or block input.
-		void pushEvent(endpoint, { sessionId, kind, data }, requestTimeoutMs, signal).catch(() => {});
+		void pushEvent(endpoint, { sessionId, kind: "launch_ended", data }, requestTimeoutMs).catch(() => {});
 	}
 }

@@ -46,7 +46,7 @@ test("session-identity-fork-groups P02/P09/P58: Pi reconnects on switching to an
 		await second.sessionStarts(fork, "resume");
 		await expect(observations.nextState).resolves.toBeUndefined();
 		expect(currentAgentConnection(nativeSessionScope(second.contextOf(fork).sessionManager), fork.sessionId)?.sessionId).toBe(fork.sessionId);
-		const registrations = observations.events.filter(event => event.kind === "register");
+		const registrations = observations.events.filter(event => event.kind === "full");
 		expect(registrations).toHaveLength(2);
 		expect(registrations[1]).toMatchObject({
 			sessionId: fork.sessionId,
@@ -68,12 +68,12 @@ function panel() {
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const event = envelopeOf({ init });
 		events.push(event);
-		if (event.kind === "register") {
+		if (event.kind === "full") {
 			attempts += 1;
 			return { ok: true, response: Response.json(registered(1, "persistent-agent", `token-${attempts}`)) };
 		}
-		if (event.kind === "launch_ready") launchReady.resolve();
-		if (event.kind === "state") (attempts === 1 ? firstState : nextState).resolve();
+		if (event.kind === "compact" && event.data && typeof event.data === "object" && "ready" in event.data && event.data.ready) launchReady.resolve();
+		if (event.kind === "compact") (attempts === 1 ? firstState : nextState).resolve();
 		if (event.kind === "unregister") unregistered.resolve();
 		return { ok: true, response: Response.json({ outcome: "accepted" }) };
 	});
@@ -97,8 +97,8 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		expect(commandRegistrations).toBe(1);
 		host.startSession(ctx);
 		await observations.firstState;
-		expect(observations.events.find(event => event.kind === "register")).toEqual({
-			kind: "register", sessionId: "resume-native", data: { harness: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
+		expect(observations.events.find(event => event.kind === "full")).toEqual({
+			kind: "full", sessionId: "resume-native", data: { ready: expect.any(Boolean), timestamp: expect.any(Number), value: "idle", roundSequence: 0, harness: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
 				sessionFile: "E:/owned/resume/history.jsonl", sessionName: null, forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
 		});
 		const old = currentAgentConnection(nativeSessionScope(ctx.sessionManager), "resume-native");
@@ -116,7 +116,7 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		expect(currentAgentConnection(nativeSessionScope(ctx.sessionManager), "resume-native")).not.toBe(old);
 		expect(JSON.stringify(host.notifications)).not.toContain("token-1");
 		expect(host.appended).toEqual([]);
-		const registers = observations.events.filter(event => event.kind === "register");
+		const registers = observations.events.filter(event => event.kind === "full");
 		expect(registers).toHaveLength(2);
 		expect(registers[1]?.data).not.toHaveProperty("launch");
 	} finally {
@@ -158,7 +158,7 @@ test("AH16 late shutdown and receipt for the same OMP identity retire only the f
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const event = envelopeOf({ init });
 		events.push(event);
-		if (event.kind === "register") {
+		if (event.kind === "full") {
 			const ordinal = ++writes;
 			if (ordinal === 1) {
 				firstWrite.resolve();
@@ -167,8 +167,8 @@ test("AH16 late shutdown and receipt for the same OMP identity retire only the f
 			return { ok: true, response: Response.json(registered(1, `agent-${ordinal}`)) };
 		}
 		if (event.kind === "unregister") released.resolve();
-		if (event.kind === "state") secondState.resolve();
-		if (event.kind === "launch_ready" && event.data && typeof event.data === "object" && "launchId" in event.data && event.data.launchId === "second-omp") ready.resolve();
+		if (event.kind === "compact") secondState.resolve();
+		if (event.agentId === "agent-2" && event.data && typeof event.data === "object" && "ready" in event.data && event.data.ready) ready.resolve();
 		return { ok: true, response: Response.json({ outcome: "accepted" }) };
 	});
 	const first = ompDouble();
@@ -182,21 +182,19 @@ test("AH16 late shutdown and receipt for the same OMP identity retire only the f
 	const facts = { harness: "omp", pid: process.pid, cwd: native.cwd };
 	try {
 		first.startSession(a);
-		expect(reports("launch_identity")).toEqual([{ ...facts, launchId: "first-omp" }]);
 		await firstWrite.promise;
 		second.startSession(b);
 		first.shutdown(a);
 		await Promise.all([secondState.promise, ready.promise]);
 		pending.resolve();
 		await released.promise;
-		expect(reports("launch_identity")).toEqual([{ ...facts, launchId: "first-omp" }, { ...facts, launchId: "second-omp" }]);
-		expect(reports("launch_ready")).toContainEqual({ ...facts, launchId: "second-omp" });
 		expect(reports("launch_ended")).toEqual([{ ...facts, launchId: "first-omp" }]);
-		expect(reports("register")).toEqual([
-			expect.objectContaining({ launch: { launchId: "first-omp" } }),
-			expect.objectContaining({ launch: { launchId: "second-omp" } }),
+		expect(reports("full")).toEqual([
+			expect.objectContaining({ ...facts, launch: { launchId: "first-omp" } }),
+			expect.objectContaining({ ...facts, launch: { launchId: "second-omp" } }),
 		]);
-		expect(events.filter(e => e.agentId).map(e => [e.kind, e.agentId])).toEqual([["state", "agent-2"], ["unregister", "agent-1"]]);
+		expect(events.filter(e => e.agentId === "agent-1").map(e => e.kind)).toEqual(["unregister"]);
+		expect(events.filter(e => e.kind === "compact").every(e => e.agentId === "agent-2")).toBe(true);
 		second.shutdown(b);
 		expect(reports("launch_ended")).toEqual([{ ...facts, launchId: "first-omp" }, { ...facts, launchId: "second-omp" }]);
 	} finally { pending.resolve(); }
@@ -223,14 +221,13 @@ test("AH16 OMP child and late shutdown cannot advance or cancel the current inpu
 	host.agents.set("Main", { id: "Main", kind: "main", session: { sessionManager: original.sessionManager } });
 	const child = { ...host.context({ sessionId: "child", kind: "sub", parentId: "Main", cwd }), mode: "tui" as const };
 	const port = (sessionId: string) => {
-		const data = observations.events.find(e => e.kind === "register" && e.sessionId === sessionId)?.data;
+		const data = observations.events.find(e => e.kind === "full" && e.sessionId === sessionId)?.data;
 		if (!data || typeof data !== "object" || !("inputPort" in data) || typeof data.inputPort !== "number") throw new Error(`Missing receiver for ${sessionId}`);
 		return data.inputPort;
 	};
 	try {
 		host.startSession(child);
 		host.startSession(original);
-		expect(observations.events.filter(e => e.kind === "launch_identity").map(e => e.sessionId)).toEqual(["original"]);
 		host.shutdown(child);
 		await Promise.all([observations.firstState, observations.launchReady]);
 		const target = { harness: "omp", agentId: "persistent-agent" };
@@ -245,12 +242,12 @@ test("AH16 OMP child and late shutdown cannot advance or cancel the current inpu
 		if (result) expect(result.status).toBe("rejected");
 		expect(await deliver(port("next"), "token-2", { ...target, sessionId: "next", input: "fresh request" })).toEqual({ status: "submitted" });
 		expect(calls).toEqual(["fresh request"]);
-		const registrations = observations.events.filter(e => e.kind === "register");
+		const registrations = observations.events.filter(e => e.kind === "full");
 		expect(registrations.map(e => e.sessionId)).toEqual(["original", "next"]);
 		expect(registrations[0]?.data).toMatchObject({ launch: { launchId: "transfer-omp" } });
 		expect(registrations[1]?.data).not.toHaveProperty("launch");
 		expect(observations.events.filter(e => e.kind.startsWith("launch_")).map(e => [e.kind, e.sessionId])).toEqual([
-			["launch_identity", "original"], ["launch_ready", "original"], ["launch_ended", "original"],
+			["launch_ended", "original"],
 		]);
 	} finally { permit.resolve(true); host.shutdown(next); }
 });
@@ -271,7 +268,7 @@ test("session-identity-fork-groups P58: an explicit retry submits newly proven f
 	const registrations: unknown[] = [];
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const event = envelopeOf({ init });
-		if (event.kind !== "register") return { ok: true, response: Response.json({ outcome: "accepted" }) };
+		if (event.kind !== "full") return { ok: true, response: Response.json({ outcome: "accepted" }) };
 		registrations.push(event.data);
 		return { ok: true, response: registrations.length === 1
 			? Response.json({ code: "session-ungrouped" }, { status: 409 })
@@ -316,11 +313,9 @@ test("AH31 managed Pi reports the process cwd, not the resumed session header", 
 	try {
 		await host.sessionStarts(native, "startup");
 		await Promise.all([observations.firstState, observations.launchReady]);
-		for (const kind of ["launch_identity", "launch_ready", "register"]) {
-			expect(observations.events.filter(e => e.kind === kind)).toMatchObject([
-				{ sessionId: native.sessionId, data: { harness: "pi", pid: process.pid, cwd: process.cwd() } },
-			]);
-		}
+		expect(observations.events.filter(e => e.kind === "full")).toMatchObject([
+			{ sessionId: native.sessionId, data: { harness: "pi", pid: process.pid, cwd: process.cwd(), launch: { launchId: "resumed-cwd" } } },
+		]);
 	} finally { await host.sessionShutsDown(native, "quit"); }
 });
 
@@ -338,7 +333,7 @@ test("AH16 Pi keeps an interrupted transfer with its launch when the same native
 	try {
 		await second.sessionStarts(native, "startup");
 		await observations.nextState;
-		expect(observations.events.filter(e => e.kind === "register")).toMatchObject([
+		expect(observations.events.filter(e => e.kind === "full")).toMatchObject([
 			{ sessionId: native.sessionId, data: { launch: { launchId: "first-pi" } } },
 			{ sessionId: native.sessionId, data: { launch: { launchId: "second-pi" } } },
 		]);
@@ -348,7 +343,7 @@ test("AH16 Pi keeps an interrupted transfer with its launch when the same native
 		try {
 			await replacement.sessionStarts(next, "new");
 			await resumed.firstState;
-			expect(resumed.events.map(e => e.kind)).toEqual(["register", "state"]);
+			expect(resumed.events.map(e => e.kind)).toEqual(["full", "compact"]);
 			expect(resumed.events[0]?.sessionId).toBe(next.sessionId);
 			expect(resumed.events[0]?.data).not.toHaveProperty("launch");
 		} finally { await replacement.sessionShutsDown(next, "quit"); }
@@ -364,7 +359,7 @@ test("session-identity-fork-groups P26: a later Pi binding retains unconfirmed r
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const { kind } = envelopeOf({ init });
 		events.push(kind);
-		if (kind === "register") return { ok: true, response: Response.json(registered()) };
+		if (kind === "full") return { ok: true, response: Response.json(registered()) };
 		if (kind === "unregister") {
 			lost.resolve();
 			return { ok: false, failure: { kind: "transport", error: new Error("lost release response") } };
@@ -385,7 +380,7 @@ test("session-identity-fork-groups P26: a later Pi binding retains unconfirmed r
 		second.sessionStarts(entered, "new");
 		await nextTask();
 		expect(second.notices).toContainEqual({ level: "error", message: "已在本地断开 Pi-Argonauts；远端注销未确认" });
-		expect(events).toEqual(["register", "state", "unregister"]);
+		expect(events).toEqual(["full", "compact", "unregister"]);
 	} finally { await second.sessionShutsDown(entered, "quit"); }
 });
 
@@ -409,8 +404,8 @@ test("session-identity-fork-groups P30/P58: Pi replacement reuses Agent with fre
 		expect(authority?.signal.aborted).toBe(true);
 		expect(second.widgets[second.widgets.length - 1]?.content).toEqual(["⚓ connectArgo"]);
 		expect(observations.events.map(event => [event.kind, event.sessionId ?? event.agentId])).toEqual([
-			["register", "pi-original-native"], ["state", "persistent-agent"],
-			["unregister", "persistent-agent"], ["register", "pi-fork-native"], ["state", "persistent-agent"],
+			["full", "pi-original-native"], ["compact", "persistent-agent"],
+			["unregister", "persistent-agent"], ["full", "pi-fork-native"], ["compact", "persistent-agent"],
 		]);
 	} finally {
 		await second.sessionShutsDown(fork, "quit");

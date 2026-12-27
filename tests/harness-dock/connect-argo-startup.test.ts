@@ -1,3 +1,4 @@
+import { reportKind } from "../connect-argo/support/report";
 import { type InstalledOmp, resolveInstalledOmp } from "./installed-omp";
 /**
  * connect-argo's startup modes on the real OMP harness (S2; P2, P3, P4, P15, P16, P17, P18,
@@ -85,12 +86,12 @@ class PanelDouble {
 				let kind = "";
 				try {
 					const envelope = JSON.parse(body) as { sessionId?: unknown; kind?: unknown; data?: unknown };
-					kind = String(envelope.kind);
+					kind = reportKind(envelope);
 					double.#events.push({ sessionId: String(envelope.sessionId), kind, data: envelope.data });
 				} catch {
 					// A push this endpoint cannot read is still a request it received.
 				}
-				if (kind === "register") {
+				if (kind === "full") {
 					if (double.#holding) {
 						await new Promise<void>(resolve => {
 							double.#release = resolve;
@@ -99,7 +100,7 @@ class PanelDouble {
 					// The answer is decided after the hold: a case may refuse the attempt while it is
 					// still unanswered, which is exactly what enables a controlled refusal.
 					if (double.#refusing) return Response.json({ error: "refused" }, { status: 503 });
-					return Response.json({ outcome: "registered", onlineCount: 1, agentId: `startup-agent-${double.kinds("register").length}`, token: "startup-test-token", historySaved: true });
+					return Response.json({ outcome: "registered", onlineCount: 1, agentId: `startup-agent-${double.kinds("full").length}`, token: "startup-test-token", historySaved: true });
 				}
 				return Response.json({ outcome: "accepted" });
 			},
@@ -324,7 +325,7 @@ describe("the automatic entrypoint activates on the real host without a command 
 			const observed = "Startup dock observed native input";
 			writeFileSync(observer, `export default host => { host.on("input", (_event, ctx) => { ctx.ui.notify(${JSON.stringify(observed)}, "info"); }); };`);
 			session = await openSession(run, "auto", [], observer);
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
 			// The register is deliberately unanswered: the area still shows no line.
 			expect(lastAreaLines(session!)).toBeUndefined();
 
@@ -335,18 +336,18 @@ describe("the automatic entrypoint activates on the real host without a command 
 			expect(run.capture.requests()).toHaveLength(1);
 			expect(run.capture.requests()[0]?.raw).toContain("a turn while the panel has not answered");
 			expect(lastAreaLines(session!)).toBeUndefined();
-			expect(panel.kinds("register")).toHaveLength(1);
+			expect(panel.kinds("full")).toHaveLength(1);
 
 			panel.release();
 			expect(await waitFor(() => notices(session!).includes(CONNECTED))).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!)?.[0] === MARKER_TEXT)).toBe(true);
 			expect(run.capture.requests()).toHaveLength(1);
-			expect(await waitFor(() => panel.kinds("state").length > 0)).toBe(true);
+			expect(await waitFor(() => panel.kinds("compact").length > 0)).toBe(true);
 
 			// A later request in the same process is served without another automatic register.
 			const second = await session!.prompt("a following turn");
 			expect(second.status).toBe("completed");
-			expect(panel.kinds("register")).toHaveLength(1);
+			expect(panel.kinds("full")).toHaveLength(1);
 
 			const exit = await session!.stop();
 			expect(exit.exitCode).toBe(0);
@@ -366,7 +367,7 @@ describe("the automatic entrypoint activates on the real host without a command 
 		let session: ControlledSession | undefined;
 		try {
 			session = await openSession(run, "auto");
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
 			panel.refuse();
 
 			expect(await waitFor(() => notices(session!).some(message => message.includes("无法连接 Pi-Argonauts")))).toBe(true);
@@ -401,13 +402,13 @@ describe("the manual entrypoint keeps its loadable, command-driven behavior (P2,
 			const second = await session!.prompt("another manual-mode turn");
 			expect(second.status).toBe("completed");
 			expect(run.capture.requests().length).toBeGreaterThan(0);
-			expect(panel.kinds("register")).toEqual([]);
+			expect(panel.kinds("full")).toEqual([]);
 			expect(lastAreaLines(session!)).toBeUndefined();
 
 			const armed = await session!.prompt("/connect-argo");
 			expect(armed.agentInvoked).toBe(false);
 			expect(armed.status).toBe("completed");
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
 			expect(await waitFor(() => notices(session!).includes(CONNECTED))).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!)?.[0] === MARKER_TEXT)).toBe(true);
 
@@ -486,21 +487,20 @@ describe("a refused automatic registration requires an explicit retry (P19)", ()
 		let session: ControlledSession | undefined;
 		try {
 			session = await openSession(run, "auto");
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
 			// The attempt is deliberately unanswered at first: the area carries no line.
 			expect(lastAreaLines(session!)).toBeUndefined();
 
 			panel.refuse();
 			expect(await waitFor(() => notices(session!).includes(ARM_FAILED))).toBe(true);
 			// A refusal is a failed arm: no state report, no heartbeat, no marker line.
-			expect(panel.kinds("state")).toEqual([]);
-			expect(panel.kinds("heartbeat")).toEqual([]);
+			expect(panel.kinds("compact")).toEqual([]);
 			expect(lastAreaLines(session!)).toBeUndefined();
 
 			expect(await session.prompt("a turn after the startup refusal")).toMatchObject({ status: "completed", agentInvoked: true });
 			expect(run.capture.requests()).toHaveLength(1);
 			expect(run.capture.requests()[0]?.raw).toContain("a turn after the startup refusal");
-			expect(panel.kinds("register")).toHaveLength(1);
+			expect(panel.kinds("full")).toHaveLength(1);
 
 			// The original command is the operator's retry, and its effects are the unchanged ones.
 			panel.accept();
@@ -508,8 +508,8 @@ describe("a refused automatic registration requires an explicit retry (P19)", ()
 			expect(connected.agentInvoked).toBe(false);
 			expect(await waitFor(() => notices(session!).includes(CONNECTED))).toBe(true);
 			expect(await waitFor(() => lastAreaLines(session!)?.[0] === MARKER_TEXT)).toBe(true);
-			expect(panel.kinds("register")).toHaveLength(2);
-			expect(await waitFor(() => panel.kinds("state").length === 1)).toBe(true);
+			expect(panel.kinds("full")).toHaveLength(2);
+			expect(await waitFor(() => panel.kinds("compact").length === 1)).toBe(true);
 			expect(run.capture.requests()).toHaveLength(1);
 			expect((await session!.prompt("new input after explicit retry")).agentInvoked).toBe(true);
 			expect(run.capture.requests()).toHaveLength(2);
@@ -553,7 +553,7 @@ describe("a restored session's old enabled payload is not a connection (P22, P24
 			// A manual-mode process resuming that session must not restore "connected" from the branch.
 			manual = await openSession(run, "manual", ["--resume", file]);
 			expect((await manual.prompt("a manual turn over the old payload")).status).toBe("completed");
-			expect(panel.kinds("register")).toEqual([]);
+			expect(panel.kinds("full")).toEqual([]);
 			expect(lastAreaLines(manual)).toBeUndefined();
 			expect((await manual.stop()).exitCode).toBe(0);
 			expect(connectArgoStatePayloads(file)).toEqual([{ enabled: true }]);
@@ -563,14 +563,14 @@ describe("a restored session's old enabled payload is not a connection (P22, P24
 			// supplies the receipt that would.
 			panel.hold();
 			automatic = await openSession(run, "auto", ["--resume", file]);
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
-			expect(panel.kinds("register")[0]?.sessionId).toBe(sessionIdOf(file));
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
+			expect(panel.kinds("full")[0]?.sessionId).toBe(sessionIdOf(file));
 			expect(lastAreaLines(automatic)).toBeUndefined();
 
 			panel.refuse();
 			expect(await waitFor(() => notices(automatic!).includes(ARM_FAILED))).toBe(true);
 			expect(lastAreaLines(automatic)).toBeUndefined();
-			expect(panel.kinds("state")).toEqual([]);
+			expect(panel.kinds("compact")).toEqual([]);
 			const count = run.capture.requests().length;
 			const turn = await automatic.prompt("a turn after the refused resumed register");
 			expect(turn).toMatchObject({ status: "completed", agentInvoked: true });
@@ -583,8 +583,8 @@ describe("a restored session's old enabled payload is not a connection (P22, P24
 			panel.accept();
 			expect((await automatic.prompt("/connect-argo")).status).toBe("completed");
 			expect(await waitFor(() => lastAreaLines(automatic!)?.[0] === MARKER_TEXT)).toBe(true);
-			expect(panel.kinds("register")).toHaveLength(2);
-			expect(await waitFor(() => panel.kinds("state").length === 1)).toBe(true);
+			expect(panel.kinds("full")).toHaveLength(2);
+			expect(await waitFor(() => panel.kinds("compact").length === 1)).toBe(true);
 			expect(connectArgoStatePayloads(file)).toEqual([{ enabled: true }]);
 
 			expect((await automatic.stop()).exitCode).toBe(0);
@@ -610,17 +610,17 @@ describe("a session with no recorded value resumed at startup takes its mode's c
 			const file = await sessionFileOf(first);
 			expect((await first.stop()).exitCode).toBe(0);
 			expect(connectArgoStatePayloads(file)).toEqual([]);
-			expect(panel.kinds("register")).toEqual([]);
+			expect(panel.kinds("full")).toEqual([]);
 
 			// This new process's first owner start is the restored session: the automatic mode's
 			// choice applies even though the session was resumed, which is not a runtime navigation.
 			resumed = await openSession(run, "auto", ["--resume", file]);
-			expect(await waitFor(() => panel.kinds("register").length === 1)).toBe(true);
-			expect(panel.kinds("register")[0]?.sessionId).toBe(sessionIdOf(file));
+			expect(await waitFor(() => panel.kinds("full").length === 1)).toBe(true);
+			expect(panel.kinds("full")[0]?.sessionId).toBe(sessionIdOf(file));
 			expect(await sessionFileOf(resumed)).toBe(file);
 			expect(await waitFor(() => notices(resumed!).includes(CONNECTED))).toBe(true);
 			expect(await waitFor(() => lastAreaLines(resumed!)?.[0] === MARKER_TEXT)).toBe(true);
-			expect(await waitFor(() => panel.kinds("state").length === 1)).toBe(true);
+			expect(await waitFor(() => panel.kinds("compact").length === 1)).toBe(true);
 
 			const turn = await resumed.prompt("a turn on the resumed automatic session");
 			expect(turn.status).toBe("completed");

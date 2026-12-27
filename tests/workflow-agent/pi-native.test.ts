@@ -37,7 +37,7 @@ test(check, async () => {
 	const backend = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 		const path = new URL(request.url).pathname;
 		const payload = await request.json() as Record<string, unknown>;
-		if (path === "/api/sessions/events" && payload.kind === "register") {
+		if (path === "/api/sessions/events" && payload.kind === "report" && payload.sessionId) {
 			sessionEvents.push(payload);
 			token = `pi-workflow-test-token-${++registration}`;
 			return Response.json({ outcome: "registered", onlineCount: 1, agentId, token, historySaved: true });
@@ -47,7 +47,7 @@ test(check, async () => {
 		}
 		if (path === "/api/sessions/events") {
 			sessionEvents.push(payload);
-			if (payload.kind === "state") initialState.resolve();
+			if (payload.kind === "report") initialState.resolve();
 			return Response.json({ outcome: "accepted" });
 		}
 		if (path === "/api/workflow/node/context") return Response.json({ runId: "fixture-role-run", nodeId: "fixture-node", executionId: "fixture-execution" });
@@ -98,7 +98,7 @@ test(check, async () => {
 		expect(calls).toEqual([{ path: "/api/workflow/node/report", body: { body: valid.body, canComplete: false, outputs: valid.outputs, agentId } }]);
 		const state = await running.request({ type: "get_state" });
 		if (!state.data || typeof state.data !== "object" || !("sessionId" in state.data)) throw new Error("Pi get_state did not publish sessionId");
-		expect(sessionEvents.find(event => event.kind === "register")?.sessionId).toBe(state.data.sessionId);
+		expect(sessionEvents.find(event => event.kind === "report" && event.sessionId)?.sessionId).toBe(state.data.sessionId);
 		const visible = capture.requests()[0]!.json as { tools: { function: { name: string } }[] };
 		expect(visible.tools.map(tool => tool.function.name)).toContain("report");
 		const prompt = "正常成果准备好后，调用 approve";

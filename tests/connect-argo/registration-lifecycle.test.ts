@@ -105,8 +105,8 @@ test("session-identity-fork-groups P32 waits for the current panel credential to
 	const state = heldRequest();
 	const host = bound(async (_url, init = {}) => {
 		const { kind } = envelopeOf({ init });
-		if (kind === "register") return panelAnswer(200, registered());
-		if (kind !== "state") return panelAnswer(200, { outcome: "accepted" });
+		if (kind === "full") return panelAnswer(200, registered());
+		if (kind !== "compact") return panelAnswer(200, { outcome: "accepted" });
 		stateArrived.resolve();
 		return state.promise;
 	});
@@ -135,7 +135,7 @@ test("session-identity-fork-groups P32 waits for the current panel credential to
 test.each(["default", "steer"] as const)("AH01 AH02 %s proactive node text requires both a live business receipt and a confirmed role", async delivery => {
 	const mode = delivery === "steer" ? delivery : undefined;
 	const host = bound(async (_url, init = {}) => panelAnswer(200,
-		envelopeOf({ init }).kind === "register" ? registered() : { outcome: "accepted" }));
+		envelopeOf({ init }).kind === "full" ? registered() : { outcome: "accepted" }));
 	const sent: string[] = [];
 	host.api.sendUserMessage = async text => { sent.push(text); };
 	let associated = false;
@@ -177,7 +177,7 @@ test("session-identity-fork-groups P40/P41/P43 panel commands bypass a pending a
 	const receipt = [heldRequest(), heldRequest()];
 	let attempts = 0;
 	const host = bound(async (_url, init = {}) => {
-		if (envelopeOf({ init }).kind === "register") {
+		if (envelopeOf({ init }).kind === "full") {
 			const index = attempts++;
 			arrived[index]!.resolve();
 			return receipt[index]!.promise;
@@ -215,7 +215,7 @@ test.each(["unavailable", "history-save-failed", "session-occupied"] as const)("
 	const arrived = Promise.withResolvers<void>();
 	const receipt = heldRequest();
 	const host = bound(async (_url, init = {}) => {
-		if (envelopeOf({ init }).kind !== "register") return panelAnswer(200, { outcome: "accepted" });
+		if (envelopeOf({ init }).kind !== "full") return panelAnswer(200, { outcome: "accepted" });
 		arrived.resolve();
 		return receipt.promise;
 	});
@@ -244,7 +244,7 @@ test.each([false, true])("a settled heartbeat outage gates only protected busine
 	const observed = Promise.withResolvers<unknown>();
 	const host = bound(async (_url, init = {}) => {
 		const event = envelopeOf({ init });
-		if (event.kind === "register") {
+		if (event.kind === "full") {
 			observed.resolve(event.data);
 			return panelAnswer(200, registered());
 		}
@@ -281,7 +281,7 @@ test("late role bindings replace ordinary admission only for their native owner,
 	const registrations: Array<{ sessionId: string | undefined; data: unknown }> = [];
 	const peer: PanelRequest = async (_url, init = {}) => {
 		const event = envelopeOf({ init });
-		if (event.kind !== "register") return panelAnswer(200, { outcome: "accepted" });
+		if (event.kind !== "full") return panelAnswer(200, { outcome: "accepted" });
 		registrations.push({ sessionId: event.sessionId, data: event.data });
 		const data = event.data as { business: boolean };
 		return data.business
@@ -341,13 +341,13 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 		const double = bound(async (url, init = {}) => {
 			const request = { url, init };
 			requests.push(request);
-			return envelopeOf(request).kind === "register" ? held.promise : panelAnswer(200, { outcome: "accepted" });
+			return envelopeOf(request).kind === "full" ? held.promise : panelAnswer(200, { outcome: "accepted" });
 		});
 		const ctx = double.context({ sessionId: "interrupted-off", cwd: "E:/work/registration" });
 		double.startSession(ctx);
 		double.run("connect-argo", "", ctx);
 		await settleAll();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full"]);
 
 		// The operator asks off before the panel has answered: the attempt is invalidated now, and
 		// the successful receipt that follows it is not allowed to arm anything.
@@ -355,7 +355,7 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 		held.release(panelAnswer(200, registered(1)));
 		await settleAll();
 
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "unregister"]);
 		expect(envelopeOf(requests[1]!)).toEqual({ kind: "unregister", agentId: "test-agent" });
 		expect(argoSessions.get(ownerKey("interrupted-off"))).toBeUndefined();
 		expect(double.timers).toEqual([]);
@@ -369,7 +369,7 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 		const double = bound(async (url, init = {}) => {
 			const request = { url, init };
 			requests.push(request);
-			if (envelopeOf(request).kind !== "register") return panelAnswer(200, { outcome: "accepted" });
+			if (envelopeOf(request).kind !== "full") return panelAnswer(200, { outcome: "accepted" });
 			return requests.length === 1 ? held.promise : panelAnswer(200, registered(1, "test-agent", "fresh-test-token"));
 		});
 		const ctx = double.context({ sessionId: "interrupted-switch", cwd: "E:/work/registration" });
@@ -384,7 +384,7 @@ describe("an invalidated registration attempt never creates effects (E7, P28)", 
 		held.release(panelAnswer(200, registered(1)));
 		await settleAll();
 
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "unregister", "register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "unregister", "full", "compact"]);
 		expect(envelopeOf(requests[2]!).sessionId).toBe("interrupted-switch");
 		expect(new Headers(requests[3]!.init.headers).get("authorization")).toBe("Bearer fresh-test-token");
 		expect(double.appended).toEqual([]);
@@ -403,7 +403,7 @@ describe("one registration may be pending for the process", () => {
 		const double = bound(async (url, init = {}) => {
 			const request = { url, init };
 			requests.push(request);
-			if (envelopeOf(request).kind !== "register") return panelAnswer(200, { outcome: "accepted" });
+			if (envelopeOf(request).kind !== "full") return panelAnswer(200, { outcome: "accepted" });
 			registerCount += 1;
 			return registerCount === 1 ? first.promise : panelAnswer(200, registered(2));
 		});
@@ -414,11 +414,11 @@ describe("one registration may be pending for the process", () => {
 		double.run("connect-argo", "", ctx);
 		double.run("connect-argo", "", ctx);
 		await settleAll();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full"]);
 		first.release(panelAnswer(200, registered(1)));
 		await announced;
 		await settleAll();
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(double.timers).toHaveLength(1);
 		expect(double.notifications).toEqual([CONNECTED(1)]);
 		expect(argoSessions.get(ownerKey("serialized"))?.sessionId).toBe("serialized");
@@ -430,9 +430,9 @@ describe("registration completion failures stay owned", () => {
 		const first = heldRequest();
 		let registerCount = 0;
 		const double = bound(async (_url, init = {}) => {
-			if (envelopeOf({ url: "", init }).kind !== "register") return panelAnswer(200, { outcome: "accepted" });
+			if (envelopeOf({ url: "", init }).kind !== "full") return panelAnswer(200, { outcome: "accepted" });
 			registerCount += 1;
-			return registerCount === 1 ? first.promise : panelAnswer(200, registered(registerCount));
+			return registerCount === 1 && failure === "feedback" ? first.promise : panelAnswer(200, registered(registerCount));
 		});
 		const ctx = double.context({ sessionId: `completion-${failure}`, cwd: "E:/work/registration" });
 		double.startSession(ctx);
@@ -464,7 +464,7 @@ describe("registration completion failures stay owned", () => {
 				? { ok: false, failure: { kind: "transport", error: new Error("panel unavailable") } }
 				: panelAnswer(200, registered(1)));
 			await settleAll();
-			expect(registerCount).toBe(1);
+			expect(registerCount).toBe(failure === "state" ? 0 : 1);
 			expect(double.notifications).toEqual([]);
 			expect(diagnostics).toHaveBeenCalledTimes(1);
 			expect(String(diagnostics.mock.calls[0]?.[0])).toMatch(/connect-argo.*registration.*failed/i);
@@ -475,8 +475,8 @@ describe("registration completion failures stay owned", () => {
 			const turn = Promise.withResolvers<void>();
 			setImmediate(turn.resolve);
 			await turn.promise;
-			expect(registerCount).toBe(2);
-			expect(double.notifications).toEqual([CONNECTED(2)]);
+			expect(registerCount).toBe(failure === "state" ? 1 : 2);
+			expect(double.notifications).toEqual([CONNECTED(registerCount)]);
 			expect(argoSessions.get(ownerKey(`completion-${failure}`))?.sessionId).toBe(`completion-${failure}`);
 			expect(diagnostics).toHaveBeenCalledTimes(1);
 			expect(unhandled).toEqual([]);
@@ -491,7 +491,7 @@ describe("registration completion failures stay owned", () => {
 		let registerCount = 0;
 		const double = bound(async (_url, init = {}) => {
 			const kind = envelopeOf({ url: "", init }).kind;
-			if (kind === "register") return panelAnswer(200, registered(++registerCount));
+			if (kind === "full") return panelAnswer(200, registered(++registerCount));
 			return kind === "unregister" ? unregister.promise : panelAnswer(200, { outcome: "accepted" });
 		});
 		const ctx = double.context({ sessionId: "off-completion-failure", cwd: "E:/work/registration" });
@@ -542,7 +542,7 @@ describe("the disconnecting window refuses a new activation and then reopens (E7
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") {
+			if (kind === "full") {
 				registerCount += 1;
 				return panelAnswer(200, registered(registerCount));
 			}
@@ -561,7 +561,7 @@ describe("the disconnecting window refuses a new activation and then reopens (E7
 		// A new activation in that window is refused and not queued: no second register goes out.
 		double.run("connect-argo", "", ctx);
 		expect(double.notifications).toEqual([CONNECTED(1), DISCONNECTING]);
-		expect(requests.filter(request => envelopeOf(request).kind === "register")).toHaveLength(1);
+		expect(requests.filter(request => envelopeOf(request).kind === "full")).toHaveLength(1);
 		expect(argoSessions.get(ownerKey("window"))).toBeUndefined();
 
 		// The unregister settles: the window reopens and the operator may connect again.
@@ -576,6 +576,6 @@ describe("the disconnecting window refuses a new activation and then reopens (E7
 		await reconnected;
 		await settleAll();
 		expect(double.notifications).toEqual([CONNECTED(1), DISCONNECTING, DISCONNECTED, CONNECTED(2)]);
-		expect(requests.filter(request => envelopeOf(request).kind === "register")).toHaveLength(2);
+		expect(requests.filter(request => envelopeOf(request).kind === "full")).toHaveLength(2);
 	});
 });

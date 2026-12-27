@@ -66,7 +66,7 @@ function panel(): { readonly requests: Request[]; readonly request: PanelRequest
 		request: async (url, init = {}) => {
 			requests.push({ url, init });
 			const kind = envelopeOf({ url, init }).kind;
-			return ({ ok: true as const, response: new Response(JSON.stringify(kind === "register" ? registered() : { outcome: "accepted" }),
+			return ({ ok: true as const, response: new Response(JSON.stringify(kind === "full" ? registered() : { outcome: "accepted" }),
 				{ status: 200 },) });
 		},
 	};
@@ -161,7 +161,7 @@ describe("the manual entrypoint starts off and stays off until its command (P2, 
 		const announced = double.nextNotification();
 		double.run("connect-argo", "", ctx);
 		await announced;
-		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state"]);
+		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact"]);
 		expect(double.widgets[double.widgets.length - 1]?.lines).toEqual([MARKER_TEXT]);
 	});
 });
@@ -181,7 +181,7 @@ describe("the selected policy, not the mode's name, decides the startup result (
 		const announced = automatic.nextNotification();
 		automatic.startSession(automaticCtx);
 		await announced;
-		expect(automaticPanel.requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state"]);
+		expect(automaticPanel.requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact"]);
 		expect(automatic.widgets[automatic.widgets.length - 1]?.lines).toEqual([MARKER_TEXT]);
 	});
 
@@ -192,7 +192,7 @@ describe("the selected policy, not the mode's name, decides the startup result (
 		const announced = enabled.nextNotification();
 		enabled.startSession(enabledCtx);
 		await announced;
-		expect(enabledPanel.requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state"]);
+		expect(enabledPanel.requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact"]);
 
 		const disabledPanel = panel();
 		const disabled = bound(connectArgoOmp(policyOf(false)), disabledPanel.request);
@@ -215,13 +215,13 @@ describe("the automatic entrypoint activates without a command (P3, P16, P33)", 
 
 		// Two requests, in order: the register the policy's intent started, then the state report
 		// the command path also sends once an arm succeeds.
-		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "state"]);
+		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "compact"]);
 		expect(requests[0]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[0]?.init.method).toBe("POST");
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "startup-auto",
-			kind: "register",
-			data: { cwd: "E:/work/auto", harness: "omp", model: "deepseek", sessionName: "startup-auto", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "startup-auto", reason: "unreadable" }] },
+			kind: "report",
+			data: { ready: expect.any(Boolean), timestamp: expect.any(Number), value: "idle", roundSequence: 0, cwd: "E:/work/auto", harness: "omp", model: "deepseek", sessionName: "startup-auto", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "startup-auto", reason: "unreadable" }] },
 		});
 
 		// The accepted receipt is what the operator hears, and only then does the area show the line.
@@ -242,11 +242,11 @@ describe("the automatic entrypoint activates without a command (P3, P16, P33)", 
 		// The heartbeat the successful startup scheduled really beats: the same cadence and wire
 		// envelope the command path uses, not a second post-startup behavior.
 		double.timers[0]?.callback();
-		expect(await waitFor(() => requests.some(sent => envelopeOf(sent).kind === "heartbeat"))).toBe(true);
+		expect(await waitFor(() => requests.length === 3)).toBe(true);
 		expect(JSON.parse(requests[requests.length - 1]?.init.body ?? "")).toEqual({
 			agentId: "test-agent",
-			kind: "heartbeat",
-			data: { value: "idle", roundSequence: 0 },
+			kind: "report",
+			data: { ready: false, timestamp: expect.any(Number), value: "idle", roundSequence: 0 },
 		});
 	});
 });
@@ -259,7 +259,7 @@ describe("the marker follows the receipt, not the attempt (P18, P19)", () => {
 		setPanelRequestForTest(async (url, init = {}) => {
 			requests.push({ url, init });
 			const envelope = envelopeOf({ url, init });
-			if (envelope.kind !== "register") {
+			if (envelope.kind !== "full") {
 				return ({ ok: true as const, response: new Response(JSON.stringify({ outcome: "accepted" }), { status: 200 }) });
 			}
 			registers += 1;
@@ -276,7 +276,7 @@ describe("the marker follows the receipt, not the attempt (P18, P19)", () => {
 
 		// The register is on the wire and unanswered: the declared value is still off, so no line,
 		// no heartbeat and no state report have happened.
-		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register"]);
+		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full"]);
 		expect(double.widgets[double.widgets.length - 1]?.lines).toBeUndefined();
 		expect(double.timers).toEqual([]);
 		expect(double.notifications).toEqual([]);
@@ -294,7 +294,7 @@ describe("the marker follows the receipt, not the attempt (P18, P19)", () => {
 		const succeeded = double.nextNotification();
 		double.run("connect-argo", "", ctx);
 		await succeeded;
-		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["register", "register", "state"]);
+		expect(requests.map(envelopeOf).map(envelope => envelope.kind)).toEqual(["full", "full", "compact"]);
 		expect(double.notifications).toEqual([ARM_FAILED, "已接入 Pi-Argonauts 面板（当前 1 个在线会话）"]);
 		expect(double.widgets[double.widgets.length - 1]?.lines).toEqual([MARKER_TEXT]);
 		expect(double.timers).toHaveLength(1);
@@ -311,7 +311,7 @@ describe("automatic activation intent survives native changes without duplicate 
 		const announced = double.nextNotification();
 		double.startSession(first);
 		await announced;
-		expect(requests.filter(sent => envelopeOf(sent).kind === "register")).toHaveLength(1);
+		expect(requests.filter(sent => envelopeOf(sent).kind === "full")).toHaveLength(1);
 
 		// Observation and navigation in the same process: a run cycle, a tree navigation and a switch
 		// to another main session. The startup moment was consumed by the first start.
@@ -319,10 +319,10 @@ describe("automatic activation intent survives native changes without duplicate 
 		await double.settleRun(first);
 		double.navigateTree(first);
 		double.switchSession(second, "new");
-		await waitFor(() => requests.filter(sent => envelopeOf(sent).kind === "register").length === 2);
+		await waitFor(() => requests.filter(sent => envelopeOf(sent).kind === "full").length === 2);
 		double.run("connect-argo", "", second);
 		double.run("connect-argo", "", second);
-		expect(requests.filter(sent => envelopeOf(sent).kind === "register").map(sent => envelopeOf(sent).sessionId)).toEqual(["startup-once", "startup-once-next"]);
+		expect(requests.filter(sent => envelopeOf(sent).kind === "full").map(sent => envelopeOf(sent).sessionId)).toEqual(["startup-once", "startup-once-next"]);
 		expect(requests.filter(sent => envelopeOf(sent).kind === "unregister")).toHaveLength(1);
 	});
 });
@@ -460,7 +460,7 @@ function failingPanel(failure: RegisterFailure): { readonly requests: Request[];
 		requests,
 		request: async (url, init = {}) => {
 			requests.push({ url, init });
-			if (envelopeOf({ url, init }).kind !== "register") {
+			if (envelopeOf({ url, init }).kind !== "full") {
 				return ({ ok: true as const, response: new Response(JSON.stringify({ outcome: "accepted" }), { status: 200 }) });
 			}
 			registers += 1;
@@ -505,7 +505,7 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			// The one attempt failed and said exactly what a failed command-path arm says.
 			expect(double.notifications).toEqual([failure.expected]);
 			expect(double.notificationLevels).toEqual(["error"]);
-			expect(sentKinds(requests)).toEqual(["register"]);
+			expect(sentKinds(requests)).toEqual(["full"]);
 			// The startup publication is the area cleared: the declared value never left off.
 			expect(double.widgets[double.widgets.length - 1]).toEqual({
 				key: MARKER_AREA_KEY,
@@ -523,7 +523,7 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			// scheduled timer, and none was scheduled.
 			double.startRun(ctx);
 			await double.settleRun(ctx);
-			expect(sentKinds(requests)).toEqual(["register"]);
+			expect(sentKinds(requests)).toEqual(["full"]);
 			expect(double.timers).toEqual([]);
 
 			// The existing manual operation remains the way in: the same command arms this session,
@@ -533,8 +533,8 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			await connected;
 			// The arm's state report leaves through the owner's outbound queue, so await the push
 			// itself rather than assuming it landed in the same microtask as the notification.
-			expect(await waitFor(() => sentKinds(requests).includes("state"))).toBe(true);
-			expect(sentKinds(requests)).toEqual(["register", "register", "state"]);
+			expect(await waitFor(() => sentKinds(requests).includes("compact"))).toBe(true);
+			expect(sentKinds(requests)).toEqual(["full", "full", "compact"]);
 			expect(double.notifications).toEqual([failure.expected, CONNECTED]);
 			expect(double.widgets[double.widgets.length - 1]?.lines).toEqual([MARKER_TEXT]);
 			expect(double.timers).toHaveLength(1);
@@ -543,7 +543,7 @@ describe("a failed startup registration keeps the existing close and feedback ru
 			const disconnected = double.nextNotification();
 			double.run("connect-argo", "off", ctx);
 			await disconnected;
-			expect(sentKinds(requests)).toEqual(["register", "register", "state", "unregister"]);
+			expect(sentKinds(requests)).toEqual(["full", "full", "compact", "unregister"]);
 			expect(double.notifications).toEqual([failure.expected, CONNECTED, DISCONNECTED]);
 			expect(double.widgets[double.widgets.length - 1]?.lines).toBeUndefined();
 			expect(double.timers.every(timer => timer.cancelled)).toBe(true);
@@ -609,7 +609,7 @@ describe("startup and command admission keep the existing refusal rules (P23)", 
 			requests.push({ url, init });
 			const kind = envelopeOf({ url, init }).kind;
 			if (kind === "unregister") return unregister.promise;
-			return ({ ok: true as const, response: new Response(JSON.stringify(kind === "register" ? registered() : { outcome: "accepted" }),
+			return ({ ok: true as const, response: new Response(JSON.stringify(kind === "full" ? registered() : { outcome: "accepted" }),
 				{ status: 200 },) });
 		});
 		const double = ompDouble();
@@ -619,7 +619,7 @@ describe("startup and command admission keep the existing refusal rules (P23)", 
 		const connected = double.nextNotification();
 		double.startSession(ctx);
 		await connected;
-		expect(await waitFor(() => sentKinds(requests).includes("state"))).toBe(true);
+		expect(await waitFor(() => sentKinds(requests).includes("compact"))).toBe(true);
 
 		// The operator's off puts the unregister on the wire; a second activation arriving before it
 		// settles is refused rather than queued, exactly as on the command-only path.
@@ -629,13 +629,13 @@ describe("startup and command admission keep the existing refusal rules (P23)", 
 		double.run("connect-argo", "", ctx);
 		await refused;
 		expect(double.notifications).toEqual([CONNECTED, DISCONNECTING]);
-		expect(sentKinds(requests)).toEqual(["register", "state", "unregister"]);
+		expect(sentKinds(requests)).toEqual(["full", "compact", "unregister"]);
 
 		unregister.resolve(({ ok: true as const, response: new Response(JSON.stringify({ outcome: "accepted" }), { status: 200 }) }));
 		const disconnected = double.nextNotification();
 		await disconnected;
 		expect(double.notifications).toEqual([CONNECTED, DISCONNECTING, DISCONNECTED]);
-		expect(sentKinds(requests)).toEqual(["register", "state", "unregister"]);
+		expect(sentKinds(requests)).toEqual(["full", "compact", "unregister"]);
 		expect(double.widgets[double.widgets.length - 1]?.lines).toBeUndefined();
 	});
 });

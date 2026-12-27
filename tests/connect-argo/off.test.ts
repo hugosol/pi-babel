@@ -121,8 +121,8 @@ function armingPanel(
 	readonly request: PanelRequest;
 } {
 	return panel(kind => {
-		if (kind === "register") return panelAnswer(200, registered(1));
-		if (kind === "state") return panelAnswer(200, {});
+		if (kind === "full") return panelAnswer(200, registered(1));
+		if (kind === "compact") return panelAnswer(200, { outcome: "accepted" });
 		return background(kind);
 	});
 }
@@ -159,7 +159,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		// Nothing has answered the unregister yet, and the local half is already done: the record is
 		// dropped and the marker line has left the area, so no network wait stands between the
 		// operator's command and this session no longer claiming to be connected.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 		expect(argoSessions.get(ownerKey(sessionId))).toBeUndefined();
 		expect(double.widgets[double.widgets.length - 1]).toEqual({
 			key: MARKER_AREA_KEY,
@@ -203,7 +203,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 			double.run("connect-argo", "off", ctx);
 			await announced;
 
-			expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+			expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 			expect(double.notifications).toEqual([CONNECTED, message]);
 			expect(double.notificationLevels).toEqual(["info", level]);
 			// Disconnected either way: the record is dropped and the marker line is removed.
@@ -229,7 +229,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		double.run("connect-argo", "off", ctx);
 		await announced;
 
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 		expect(double.notifications).toEqual([CONNECTED, UNREACHABLE]);
 		// "The panel did not answer" is an error: the effect the operator asked for did not happen.
 		expect(double.notificationLevels).toEqual(["info", "error"]);
@@ -246,8 +246,8 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 			const request = { url, init };
 			requests.push(request);
 			const kind = envelopeOf(request).kind;
-			if (kind === "register") return Promise.resolve(panelAnswer(200, registered(1)));
-			if (kind === "state") return Promise.resolve(panelAnswer(200, {}));
+			if (kind === "full") return Promise.resolve(panelAnswer(200, registered(1)));
+			if (kind === "compact") return Promise.resolve(panelAnswer(200, { outcome: "accepted" }));
 			return new Promise<HttpRequestResult>((resolve) => {
 				// A panel that is gone never answers: the unregister is abandoned when the wait it
 				// declared runs out, on this file's own fake clock, advanced by exactly that below.
@@ -264,7 +264,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		const announced = double.nextNotification();
 		double.run("connect-argo", "off", ctx);
 		// In flight, and nothing has been reported yet: the request owns its own budget.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 		expect(double.notifications).toEqual([CONNECTED]);
 
 		// The request's own budget: the extension's configured value, advanced to rather than waited out.
@@ -296,7 +296,7 @@ describe("`off` drops the local switch first and removes the panel row best-effo
 		// and nothing about it schedules anything later.
 		double.run("connect-argo", "off", ctx);
 
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state", "unregister"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact", "unregister"]);
 		expect(double.notifications).toEqual([CONNECTED, DISCONNECTED]);
 		expect(double.appended).toEqual([]);
 		// The off left the arm's heartbeat cancelled and started nothing in its place: one timer in
@@ -341,7 +341,7 @@ describe("an unrecognized argument is an error that changes nothing (E8, P29)", 
 		expect(double.notifications).toEqual([CONNECTED, unknownArgument("offline")]);
 		expect(double.notificationLevels).toEqual(["info", "error"]);
 		// Nothing was sent, nothing was written, and the session is still connected exactly as it was.
-		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["register", "state"]);
+		expect(requests.map(request => envelopeOf(request).kind)).toEqual(["full", "compact"]);
 		expect(double.widgets.length).toBe(widgetsWhileConnected);
 		expect(double.appended).toEqual([]);
 		expect(argoSessions.get(ownerKey(sessionId))?.sessionId).toBe(sessionId);

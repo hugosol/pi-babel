@@ -128,7 +128,7 @@ export type WorkingInputMode = "followUp" | "steer";
 /** Submission is a handoff, not a claim that the provider has consumed the input. */
 export type InputSubmission =
 	| { readonly status: "submitted" }
-	| { readonly status: "rejected"; readonly reason: string }
+	| { readonly status: "rejected"; readonly reason: string; readonly retryable?: true }
 	| { readonly status: "unknown" };
 
 export interface InputReadinessHandle {

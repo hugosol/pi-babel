@@ -83,7 +83,7 @@ test("actual OMP connect recovers from storage refusal and reconnects the same h
 			expect(await panel.snapshot()).toEqual([]);
 		});
 		await clock.advanceBy(10_000);
-		expect(kinds).toEqual(["register"]);
+		expect(kinds).toEqual(["full"]);
 		expect(await runCommand("")).toContain("已接入");
 		const firstAgent = await monitorWorkingAgent();
 		await completeMonitoredRun();

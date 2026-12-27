@@ -31,6 +31,7 @@ interface Attempt {
 const SESSION_CHANGED = "Input cancelled: the native session changed. Submit a new input in the current session.";
 const RETRIED = "Input cancelled by a readiness retry. Submit a new input; this input will not be replayed.";
 const CLOSED = "Input cancelled by a readiness close. Submit a new input to continue.";
+const BUSY = "Input refused: another submission is waiting for readiness. Submit again after it completes.";
 
 /** One deadline and one admission decision shared by all bindings serving this native entry. */
 export class InputReadiness {
@@ -108,6 +109,7 @@ export class InputReadiness {
 		if (signal?.aborted || this.#facts.session.sessionId !== sessionId) {
 			return { status: "rejected", reason: SESSION_CHANGED };
 		}
+		if (this.#active) return { status: "rejected", reason: BUSY, retryable: true };
 		const refusal = await this.admit();
 		if (refusal) return { status: "rejected", reason: refusal };
 		if (signal?.aborted || this.#closed || !this.#participants.has(participant) || !this.isReady()) {
@@ -150,7 +152,7 @@ export class InputReadiness {
 	admit(): string | undefined | Promise<string | undefined> {
 		if (this.isReady()) return undefined;
 		if (this.#failure) return this.#failure;
-		if (this.#active) return "Input refused: another submission is waiting for readiness. Submit again after it completes.";
+		if (this.#active) return BUSY;
 
 		let timeout: number;
 		try { timeout = inputReadinessTimeoutMs(); }

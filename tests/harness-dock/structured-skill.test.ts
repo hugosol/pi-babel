@@ -18,7 +18,7 @@ function nodePanel() {
 	return Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 		const { pathname } = new URL(request.url);
 		const envelope = await request.json() as { kind?: string; data?: { business?: boolean } };
-		if (pathname === "/api/sessions/events" && envelope.kind === "register") {
+		if (pathname === "/api/sessions/events" && envelope.kind === "report" && "sessionId" in envelope) {
 			admitted = envelope.data?.business === true;
 			return Response.json({ outcome: "registered", agentId: "skill-node", token: "fixture-token", onlineCount: 1, historySaved: true });
 		}

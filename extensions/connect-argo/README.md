@@ -19,8 +19,10 @@ address or backend version. An invalid 2xx receipt points to an incompatible res
 Unknown codes, response bodies, and transport error details are not displayed because they may
 contain credentials. Existing occupancy, history-save, and unresolved-group notices are unchanged.
 
-A timeout or cancellation does not prove that the backend rejected the registration. Failure
-leaves connect-argo disabled and does not schedule a retry.
+A timeout does not prove the backend rejected a report. Ordinary connections do not retry
+registration. Managed launches retry transient failures within the [startup window](#managed-launch-observations).
+A duplicate refusal never returns the missing credential. The extension cannot recover a token
+from a launch ID, native session ID, or other public facts.
 
 ## Agent connection and native sessions
 
@@ -49,13 +51,24 @@ remote row expires under the backend's policy.
 
 ## Managed launch observations
 
-Each new process (including Resume) receives its own `PI_ARGONAUTS_LAUNCH_ID`. On startup,
-connect-argo publishes through the existing `POST /api/sessions/events` interface. The envelope is
-`{sessionId, kind, data: {launchId, harness, pid, cwd, sessionFile?}}`. `sessionId` and the
-optional `sessionFile` are native session manager readings; a native path need not have been
-persisted yet. `launchId` is only a correlation value, not proof of ownership. The receiver
-must independently bind it to the live target in the selected host instance and validate the
-publishing process (`pid`, a number). Each event carries the same tuple; HTTP arrivals may reorder.
+Each managed process, including Resume, receives its own `PI_ARGONAUTS_LAUNCH_ID`. Its first
+main session sends a [full report](#transport-and-configuration) with `data.launch.launchId`.
+The native session manager supplies the session ID and optional session file, even if the file
+has not been persisted yet. The launch ID only correlates the report. The backend checks the
+process ID and live target independently.
+
+Only the framework's `session_ready` event for that owner sets `ready: true`. If it arrives
+before registration, the full report includes it. Otherwise the next compact report carries it.
+A valid registration receipt triggers a compact report immediately, even if readiness is still
+pending. The backend needs both readiness and an authenticated compact report before it can send
+initial input. A report does not prove that input reached the native session.
+
+During managed startup, each request has up to 3 seconds. After a timeout, transport failure,
+invalid receipt, HTTP 408, 429, or server error, connect-argo waits 500 ms before sending the
+latest snapshot again. An explicit history-save refusal, identity conflict, or invalid credential
+stops the attempt. The 30-second startup window includes requests and waits. After startup,
+ordinary heartbeats continue every 10 seconds while connected. Reports never overlap or queue
+intermediate states. Each new round advances the sequence even when updates coalesce.
 
 For managed Resume, `cwd` is the new process directory, not necessarily the directory recorded
 in the native file. Pi can retain the recorded directory in its extension context. If OMP
@@ -69,16 +82,12 @@ publish that source through its own invocation-bound receipt. The panel must mat
 terminal, core instance, and owner process before using that endpoint. These launch events do not
 supply a socket path or authorize changing an existing binding. Managed Resume always loads and
 enables connect-argo. Native conversation confirmation still requires the existing identity
-evidence; a host receipt is not a `launch_identity` or `launch_ready` event.
+evidence. A host receipt does not establish native identity or readiness.
 
-- `launch_identity` identifies the first main session of this managed invocation. A child
-  cannot claim it. Reopening the same history in another launch has its own lifecycle.
-- `launch_ready` adds the framework's `session_ready` observation for that same owner.
-- `launch_ended` withdraws the evidence when that owner transfers or ends. In-flight publications
-  are cancelled locally; a replacement owner cannot reuse the launch association or inherit
-  pending input. A late shutdown from a previous owner cannot close the new admission. Withdrawal is
-  best effort on process exit, so the receiver must also check live target/owner validity and
-  reject late reports after withdrawal.
+`launch_ended` withdraws the original owner's launch evidence on transfer or exit. It carries
+`{sessionId,kind,data:{launchId,harness,pid,cwd,sessionFile?}}`. The extension cancels pending
+retries. If a full report succeeds after transfer, it uses that receipt only to unregister the
+retired admission. Exit delivery is best effort. The receiver must also verify the live owner.
 
 The launcher sets `PI_ARGONAUTS_CONNECT_ARGO_ENTRYPOINT` to the configured absolute entrypoint path.
 When the launch ID is present, only the wrapper with that canonical path
@@ -169,14 +178,9 @@ native semantic equivalence, or deploy anything formally. Version evidence belon
 
 **Pi verification limit:** full lifecycle parity is not established. Do not rely on RPC stdin close to unregister an armed session. Run `/connect-argo off` before closing it. See the [Pi connect-argo evidence](../../framework/docs/harness-support.md#pi-connect-argo-entrypoint-evidence) for the historical startup observation and the remaining unregister gap.
 
-**Loading is not enabling, and a startup target is not a connection.** The automatic document states
-`enabled: true`, and the framework hands that enabling intent to the same business operation
-`/connect-argo` runs: it enqueues a panel registration. The extension is not "connected" because it
-was loaded, because the intent was stated, or because the register request was enqueued. The
-declared `enabled` value — and therefore the `⚓ connectArgo` marker — stays off until a valid panel
-receipt arrives. A refusal — or any other answer that is not a valid registered receipt, including
-a request that never completes — leaves it off with no marker, no state report and no heartbeat,
-and reports the extension's existing failure text.
+**Loading is not enabling.** An automatic startup policy starts the same registration as
+`/connect-argo`. The marker stays off until the panel returns a valid registration receipt.
+A final refusal leaves the extension disabled, without a heartbeat or an input receiver.
 
 **Only a business connection waits for the panel before model input.** Native initialization
 still runs for every session. Without registered chief, workflow or report tools, ordinary
@@ -231,19 +235,25 @@ included. Every event uses `POST /api/sessions/events`.
 
 | Event | Envelope |
 | --- | --- |
-| `register` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?}}` |
-| `launch_identity`, `launch_ready`, `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
-| `heartbeat`, `state`, `unregister` | `{kind,agentId,data?}` |
+| Full `report` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?,value,roundSequence,ready,timestamp}}` |
+| Compact `report` | `{kind,agentId,data:{value,roundSequence,ready,timestamp,sessionName?}}` |
+| `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
+| `unregister` | `{kind,agentId}` |
 
-Only register and launch observations are unauthenticated bootstrap events. Other events carry
-`x-argo-agent-id` and `Authorization: Bearer <token>`. Only a valid heartbeat can restore an
-offline retained Agent. An invalid token ends local reporting without attempting to register.
+The full report and withdrawal carry no token. The full response must contain
+`{outcome:"registered",agentId,token,onlineCount,historySaved:true}`. Compact reports and
+unregister send `x-argo-agent-id` and `Authorization: Bearer <token>`. The server confirms them
+with `{outcome:"accepted"}`. An invalid token ends local reporting without a new registration.
 
-Pi and OMP report the current native session name in `register.data.sessionName`. A string gives
-its name, `null` clears it, and an omitted field leaves the panel's name unchanged when the host
-cannot read it. The existing 10-second heartbeat includes `data.sessionName` only when the name
-changes or a previous update lacks confirmation. The next heartbeat reads the latest name rather
-than replaying a failed update. Connect-argo never writes a name back to the host.
+`timestamp` is the sender's monotonic `performance.now()` reading in milliseconds, not wall
+time. If calls share a clock tick, the next timestamp advances by one microsecond. Startup
+retries include `data.retryCount` and `data.lastError`. The only error categories
+are `timeout`, `transport`, `http`, and `invalid-receipt`.
+
+Pi and OMP send the native session name in the full report. A string sets the name, `null`
+clears it, and an omitted field leaves it unchanged. Compact reports include a name only when
+it changed or a previous update lacks confirmation. The next send samples the current name.
+Connect-argo never writes the name back to the host.
 
 ### Direct session input
 
@@ -251,11 +261,11 @@ Each registration attempts to bind a new OS-assigned port on **127.0.0.1**. The 
 `inputPort` is an integer (1–65535), never a URL. Absence means undeliverable, not offline.
 Registration refusal (including an ungrouped session), disconnection, revocation or transfer
 retires the listener. The panel must not persist a port or send to a previous admission.
-Both `state` and `heartbeat` carry `data.value` and `data.roundSequence`. The sequence starts
+Both report forms carry `data.value` and `data.roundSequence`. The sequence starts
 at zero per registration and counts observed owner Round starts, not messages or receipts.
 
 After checking current authorization and selecting one online admission, send **one** direct
-`POST http://127.0.0.1:<inputPort>/input`, without redirects, proxy, Origin, bearer header or retry.
+`POST http://127.0.0.1:<inputPort>/input`, without redirects, proxy, Origin, or bearer header.
 Use `application/octet-stream`. The body (up to 8 MiB including framing) and HTTP 200 response
 are each a fresh random 12-byte nonce, AES-256-GCM ciphertext of UTF-8 JSON, and 16-byte tag,
 concatenated as raw bytes. Key: the 32 bytes of SHA-256 over UTF-8 of the current receipt's
@@ -270,6 +280,9 @@ plain HTTP success can authenticate the result. A new admission requires a fresh
 - Response: `{"status":"submitted"}` (native call initiated, not model completion),
   `{"status":"rejected","reason":"..."}` (pre-call refusal) or `{"status":"unknown"}`. Treat
   any unauthenticated, missing or malformed response as unknown. Never infer a result from activity.
+  Only an explicit pre-submission refusal with `retryable:true` permits a fresh attempt. For
+  example, another input may be waiting for readiness. Never retry ambiguous results, session
+  changes, or failed Skill preparation.
 
 Interoperability example (test token `fixture-only`, fixed test nonces only; hex shows all wire bytes):
 
@@ -294,9 +307,9 @@ binding instead of letting it run on an invented one.
 | `endpoint` | The panel base URL. For a same-host panel, use loopback to avoid spending the request budget on mDNS resolution. |
 | `requestTimeoutMs` | The wait budget of **one** HTTP request, in **milliseconds** (a whole number, 1–2147483647). |
 
-`requestTimeoutMs` is one budget for every request the extension makes — `register` (`/connect-argo`),
-`unregister` (off or transfer), heartbeat and state; the repository ships `1000`. Native fork
-lookup is separately bounded by the same duration before a register is sent.
+`requestTimeoutMs` bounds ordinary reports, unregister, and launch withdrawal. The repository
+ships `1000`. The native fork lookup has a separate budget of the same duration. Managed
+startup reports use the [startup window](#managed-launch-observations) instead.
 A validated configuration is read once per extension per process, so **a changed value takes effect
 only after restarting the harness**, never inside the running process
 ([`tests/connect-argo/request-timeout.test.ts`](../../tests/connect-argo/request-timeout.test.ts)). The

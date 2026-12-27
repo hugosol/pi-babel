@@ -1,3 +1,4 @@
+import { probeKind } from "./support/report";
 /**
  * The request budget connect-argo's own configuration gives every request (P13, P15–P19).
  *
@@ -115,7 +116,7 @@ interface DelayedPanel {
  * observe: the arming the extension performs before a boundary or an `off` is part of the scenario,
  * not part of the budget under test.
  */
-function startDelayedPanel(delayedKind: "register" | "unregister" | "heartbeat"): DelayedPanel {
+function startDelayedPanel(delayedKind: "full" | "unregister" | "heartbeat"): DelayedPanel {
 	const requests: PanelRequest[] = [];
 	/** One promise per received request, resolved when that request has been answered. */
 	const answers: Promise<void>[] = [];
@@ -124,7 +125,8 @@ function startDelayedPanel(delayedKind: "register" | "unregister" | "heartbeat")
 		port: 0,
 		async fetch(request) {
 			const raw = await request.text();
-			const envelope = JSON.parse(raw) as { readonly sessionId?: string; readonly agentId?: string; readonly kind: string };
+			const wire = JSON.parse(raw);
+			const envelope = { ...wire, kind: probeKind(wire, requests[requests.length - 1]?.kind) };
 			const record: PanelRequest = {
 				method: request.method,
 				path: new URL(request.url).pathname,
@@ -143,7 +145,7 @@ function startDelayedPanel(delayedKind: "register" | "unregister" | "heartbeat")
 			}
 			record.answeredAt = performance.now();
 			answered.resolve();
-			const body = envelope.kind === "register" ? { outcome: "registered", onlineCount: 1, agentId: "timeout-agent", token: "timeout-test-token", historySaved: true } : { outcome: "accepted" };
+			const body = envelope.kind === "full" ? { outcome: "registered", onlineCount: 1, agentId: "timeout-agent", token: "timeout-test-token", historySaved: true } : { outcome: "accepted" };
 			return Response.json(body);
 		},
 	});
@@ -211,7 +213,7 @@ function track<T extends { dispose(): void }>(value: T): T {
 	running.push(value);
 	return value;
 }
-function panelFor(delayedKind: "register" | "unregister" | "heartbeat"): DelayedPanel {
+function panelFor(delayedKind: "full" | "unregister" | "heartbeat"): DelayedPanel {
 	const panel = startDelayedPanel(delayedKind);
 	running.push({ dispose: () => panel.stop() });
 	return panel;
@@ -223,7 +225,7 @@ afterEach(() => {
 
 describe("register waits the configured budget against a real panel (P13, P16)", () => {
 	test("the shipped budget gives up before the panel's 1200ms answer, and the attempt is a failed one", async () => {
-		const panel = panelFor("register");
+		const panel = panelFor("full");
 		const root = track(createRunRoot("register-shipped", panel.endpoint, SHIPPED_BUDGET_MS));
 
 		const report = await runProbe(root.configFile, "register");
@@ -231,7 +233,7 @@ describe("register waits the configured budget against a real panel (P13, P16)",
 		// The budget the run waited is the file's own value, read at binding: the configuration the
 		// framework validated, not a constant that happens to coincide with it.
 		expect(report.configuration).toEqual({ endpoint: panel.endpoint, requestTimeoutMs: SHIPPED_BUDGET_MS });
-		expect(report.sent.map(request => request.kind)).toEqual(["register"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full"]);
 		// The wait is the budget's, and it ended before the panel's answer existed: this run was
 		// still waiting at 900ms and no longer at the panel's 1200ms delay.
 		expect(report.sent[0]?.outcome).toBe("timed-out");
@@ -248,7 +250,7 @@ describe("register waits the configured budget against a real panel (P13, P16)",
 		// being received is not the same fact as the client's outcome. The answer outlives the run,
 		// so wait for it before reading when it happened.
 		await panel.settled();
-		const registers = received(panel, "register");
+		const registers = received(panel, "full");
 		expect(registers).toHaveLength(1);
 		expect(registers[0]?.method).toBe("POST");
 		expect(registers[0]?.path).toBe(EVENTS_PATH);
@@ -259,7 +261,7 @@ describe("register waits the configured budget against a real panel (P13, P16)",
 	});
 
 	test("a 2000ms budget in a process of its own receives the registered receipt and connects", async () => {
-		const panel = panelFor("register");
+		const panel = panelFor("full");
 		const root = track(createRunRoot("register-larger", panel.endpoint, LARGER_BUDGET_MS));
 
 		const report = await runProbe(root.configFile, "register");
@@ -267,7 +269,7 @@ describe("register waits the configured budget against a real panel (P13, P16)",
 		expect(report.configuration.requestTimeoutMs).toBe(LARGER_BUDGET_MS);
 		// The register waited past the panel's delay and was answered, and the state report the arm
 		// path sends behind it went out and was answered as well.
-		expect(report.sent.map(request => request.kind)).toEqual(["register", "state"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full", "compact"]);
 		expect(report.sent[0]?.outcome).toBe("answered");
 		expect(report.sent[0]?.status).toBe(200);
 		expect(report.sent[0]?.elapsedMs).toBeGreaterThanOrEqual(PANEL_DELAY_MS - 100);
@@ -278,7 +280,7 @@ describe("register waits the configured budget against a real panel (P13, P16)",
 		expect(report.notifications).toEqual([CONNECTED]);
 		expect(report.markerShown).toBe(true);
 		expect(report.armed).toBe(true);
-		expect(received(panel, "register")).toHaveLength(1);
+		expect(received(panel, "full")).toHaveLength(1);
 	});
 });
 
@@ -289,7 +291,7 @@ describe("`/connect-argo off` waits the same budget, locally first (P17)", () =>
 
 		const report = await runProbe(root.configFile, "off");
 
-		expect(report.sent.map(request => request.kind)).toEqual(["register", "state", "unregister"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full", "compact", "unregister"]);
 		const unregister = report.sent[2];
 		// Exactly one request waited on the budget, and it gave up before the panel's answer: the
 		// client's failure to hear back is not evidence that the panel did nothing.
@@ -348,7 +350,7 @@ describe("transfer release uses the same request budget", () => {
 		expect(releases[0]?.stateWhenSent).toEqual({ armed: false, beatsRunning: 0 });
 		expect(report.armed).toBe(false);
 		expect(report.notifications).toEqual([CONNECTED, PANEL_SILENT]);
-		expect(received(panel, "register")).toHaveLength(1);
+		expect(received(panel, "full")).toHaveLength(1);
 	});
 
 	test("a 2000ms budget confirms the release before requesting fresh admission", async () => {
@@ -359,7 +361,7 @@ describe("transfer release uses the same request budget", () => {
 		expect(release?.outcome).toBe("answered");
 		expect(release?.elapsedMs).toBeGreaterThanOrEqual(PANEL_DELAY_MS - 100);
 		expect(report.notifications).toEqual([CONNECTED, CONNECTED]);
-		expect(panel.requests.map(event => event.kind)).toEqual(["register", "state", "unregister", "register", "state"]);
+		expect(panel.requests.map(event => event.kind)).toEqual(["full", "compact", "unregister", "full", "compact"]);
 	});
 
 	test("a disposal sends no request at all: the event conditions still decide whether one is sent", async () => {
@@ -370,7 +372,7 @@ describe("transfer release uses the same request budget", () => {
 
 		// The process going away is not a row this extension could still name: no unregister is
 		// invented for it, and nothing beyond the arm's own two requests reaches the panel.
-		expect(report.sent.map(request => request.kind)).toEqual(["register", "state"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full", "compact"]);
 		expect(received(panel, "unregister")).toEqual([]);
 		expect(report.notifications).toEqual([CONNECTED]);
 	});
@@ -386,7 +388,7 @@ describe("a background push waits the same budget, not one of its own (P19)", ()
 		// The push left the loaded extension's own background path: the arm's two requests, then the
 		// beat the managed interval it asked the harness for produced.
 		expect(report.configuration.requestTimeoutMs).toBe(SHIPPED_BUDGET_MS);
-		expect(report.sent.map(request => request.kind)).toEqual(["register", "state", "heartbeat"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full", "compact", "heartbeat"]);
 		const beat = report.sent[2];
 		// The wait is the configured budget's: this run was still waiting at 900ms and no longer at
 		// the panel's 1200ms delay. A background budget of its own — the 1500ms it used to keep —
@@ -420,7 +422,7 @@ describe("a background push waits the same budget, not one of its own (P19)", ()
 		const report = await runProbe(root.configFile, "heartbeat");
 
 		expect(report.configuration.requestTimeoutMs).toBe(LARGER_BUDGET_MS);
-		expect(report.sent.map(request => request.kind)).toEqual(["register", "state", "heartbeat"]);
+		expect(report.sent.map(request => request.kind)).toEqual(["full", "compact", "heartbeat"]);
 		const beat = report.sent[2];
 		expect(beat?.outcome).toBe("answered");
 		expect(beat?.status).toBe(200);
@@ -434,7 +436,7 @@ describe("a background push waits the same budget, not one of its own (P19)", ()
 
 describe("the budget is the file's value for the life of the process (P15)", () => {
 	test("a file changed to 2000 in a running process leaves its 1000ms budget in place, and the next process adopts 2000", async () => {
-		const panel = panelFor("register");
+		const panel = panelFor("full");
 		const root = track(createRunRoot("restart", panel.endpoint, SHIPPED_BUDGET_MS));
 
 		// The process binds, reads its file, and only then is the file changed — by the run itself,

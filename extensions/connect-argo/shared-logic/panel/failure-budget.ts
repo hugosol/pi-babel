@@ -24,8 +24,7 @@
  */
 import { disarmLocally } from "./disarm";
 import { publishFeedback } from "../feedback";
-import type { PushResultObserver } from "./outbox";
-import { eventRejection } from "./client";
+import { eventAccepted, eventRejection, type PushOutcome } from "./client";
 import type { ArgoSession } from "../session/session";
 
 /** Consecutive failures that end a connection: three beats, ≈30s of silence from the panel. */
@@ -87,15 +86,15 @@ export function recordFailure(health: ConnectionHealth): FailureAction {
  * The owner's record is read at settle time rather than captured when the seam was built, which is
  * what makes the accounting belong to a connection that still exists: an owner that stopped — an
  * `off`, a re-arm the panel refused, an auto-disarm of its own — has no record, and a push that
- * settles after that is dropped exactly as silently as the queue that carried it was.
+ * settles after that is dropped exactly as silently as the report that carried it was.
  *
- * The owner's own capability is what ends the connection: an auto-disarm runs inside a flusher
+ * The owner's own capability is what ends the connection: an auto-disarm runs inside a report
  * callback, where no delivery exists, so the declared value is written through the handle the arm
  * delivery left in the record, and the notice goes out on the channel that handle carries. Both
  * are inert once the owner's session ends, so a callback that outlives its session cannot
  * recreate what the boundary took away.
  */
-export function pushResultObserver(readSession: () => ArgoSession): PushResultObserver {
+export function pushResultObserver(readSession: () => ArgoSession): (outcome: PushOutcome | undefined) => void {
 	return outcome => {
 		const session = readSession();
 		if (session.connection.signal.aborted) return;
@@ -106,7 +105,7 @@ export function pushResultObserver(readSession: () => ArgoSession): PushResultOb
 			publishFeedback(session.capability.feedback, { trigger: "connection-revoked" });
 			return;
 		}
-		if (outcome?.ok) {
+		if (eventAccepted(outcome)) {
 			resetHealth(session.health);
 			return;
 		}
@@ -126,7 +125,7 @@ export function pushResultObserver(readSession: () => ArgoSession): PushResultOb
  * Ends one owner's connection after its budget ran out, and says so once.
  *
  * The stop is the same local disconnect every other disarm performs — the heartbeat cancelled, the
- * queue dropped, the record gone — and the declared value is written through the retained
+ * pending report dropped, the record gone — and the declared value is written through the retained
  * capability, which is also what takes the marker line out of the area. The notice comes after the
  * stop, so what the operator reads describes a state that already holds. Nothing here reaches the
  * panel: an auto-disarm leaves the row to the panel's own 30s expiry, exactly as a session that

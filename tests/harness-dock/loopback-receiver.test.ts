@@ -36,12 +36,12 @@ test.each(["pi", "omp"] as const)("AH04 AH11 AH12 AH35 installed %s accepts one-
 	const panel = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 		if (new URL(request.url).pathname !== "/api/sessions/events") return new Response(null, { status: 404 });
 		const event = await request.json() as { kind: string; sessionId: string; data: { inputPort: number; pid: number; harness: string; value: string; roundSequence: number } };
-		if (event.kind === "register") {
+		if (event.kind === "report" && event.sessionId) {
 			registration = event;
 			return Response.json({ outcome: "registered", agentId, token, onlineCount: 1, historySaved: true });
 		}
 		if (request.headers.get("authorization") !== "Bearer " + token || request.headers.get("x-argo-agent-id") !== agentId) return new Response(null, { status: 403 });
-		if (event.kind === "state") states.push(event.data);
+		if (event.kind === "report") states.push(event.data);
 		if (event.kind === "unregister") released = true;
 		return Response.json({ outcome: "accepted" });
 	} });

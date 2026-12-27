@@ -46,7 +46,7 @@ test("session-identity-fork-groups P24/P25: off stops business immediately; reco
 	setPanelRequestForTest(async (_url, init = {}) => {
 		const { kind } = envelopeOf({ init });
 		panelEvents.push(kind);
-		if (kind === "register") {
+		if (kind === "full") {
 			token = `role-lease-${++admissions}`;
 			return { ok: true, response: Response.json(registered(1, "persistent-node-role", token)) };
 		}
@@ -75,12 +75,12 @@ test("session-identity-fork-groups P24/P25: off stops business immediately; reco
 		await joined;
 		expect(await report("before off")).toMatchObject({ isError: false });
 		await clock.advanceBy(10_000);
-		expect(panelEvents).toEqual(["register", "state", "heartbeat"]);
+		expect(panelEvents).toEqual(["full", "compact", "compact"]);
 		const detached = host.nextNotification();
 		host.run("connect-argo", "off", ctx);
 		await clock.advanceBy(30_000);
 		expect(await report("must not transmit")).toMatchObject({ isError: true, details: { body: { error: { kind: "agent-unavailable" } } } });
-		expect(panelEvents).toEqual(["register", "state", "heartbeat", "unregister"]);
+		expect(panelEvents).toEqual(["full", "compact", "compact", "unregister"]);
 		expect(reports).toEqual([{ agentId: "persistent-node-role", body: "before off", canComplete: false }]);
 		released.resolve({ ok: true, response: Response.json({ outcome: "accepted" }) });
 		await detached;

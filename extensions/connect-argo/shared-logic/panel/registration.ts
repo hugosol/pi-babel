@@ -9,15 +9,14 @@ import { agentCredentials, openAgentConnection, type AgentConnection, type Agent
 import { publishFeedback, type RegistrationFailure } from "../feedback";
 import type { ManagedTimers } from "../managed-timer";
 import { argoSessions, type ArgoSession, type SessionFacts, stopLocalEffects } from "../session/session";
-import { applyRoundEdge, reportState, type RoundEdge } from "../session/state-machine";
-import { eventAccepted, eventRejection, PanelRequestError, pushEvent, readRegisterOutcome } from "./client";
+import { applyRoundEdge, type RoundEdge } from "../session/state-machine";
+import { eventAccepted, eventRejection, PanelRequestError, pushEvent } from "./client";
 import { connectArgoConfig } from "./config";
 import { disarmLocally } from "./disarm";
 import { initialHealth, pushResultObserver } from "./failure-budget";
 import { listenForInput, type InputBinding } from "./input";
-import { startHeartbeat, withSessionNames } from "./heartbeat";
+import { SessionReports } from "./heartbeat";
 import type { LaunchReports } from "./launch-reports";
-import { Outbox, OutboxFlusher } from "./outbox";
 
 function registerData(facts: SessionFacts, business: boolean): Record<string, unknown> {
 	const data: Record<string, unknown> = { cwd: facts.cwd, harness: facts.harness, pid: process.pid, business };
@@ -83,6 +82,7 @@ export interface RegistrationTransfer {
 interface Attempt {
 	readonly ownerKey: string;
 	readonly stopped: AbortController;
+	reports?: SessionReports;
 	readonly finished: Promise<ReleaseResult>;
 }
 
@@ -90,6 +90,21 @@ interface Attempt {
 export class PanelRegistrations {
 	#attempt: Attempt | undefined;
 	#record: ArgoSession | undefined;
+	#readyOwner: string | undefined;
+
+	#reports(ownerKey: string) {
+		return this.#attempt?.ownerKey === ownerKey ? this.#attempt.reports : this.#activeRecord(ownerKey)?.reports;
+	}
+
+	ready(delivery: SessionEventDelivery): void {
+		if (delivery.owner.kind !== "owner" || delivery.session.kind !== "main") return;
+		this.#readyOwner = delivery.owner.key;
+		const reports = this.#reports(delivery.owner.key);
+		if (reports && !reports.ready && reports.facts.sessionId === delivery.session.sessionId) {
+			reports.ready = true;
+			reports.publish();
+		}
+	}
 
 	#activeRecord(ownerKey: string) {
 		const record = this.#record;
@@ -97,7 +112,9 @@ export class PanelRegistrations {
 	}
 
 	roundEdge(owner: OwnerReference, edge: RoundEdge): void {
-		if (owner.kind === "owner") applyRoundEdge(this.#activeRecord(owner.key), owner, edge);
+		if (owner.kind !== "owner") return;
+		const reports = this.#reports(owner.key);
+		if (reports) applyRoundEdge(reports, edge);
 	}
 	#input = { required: false, lifetime: new AbortController() };
 	#duplicate = false;
@@ -189,6 +206,7 @@ export class PanelRegistrations {
 	ownerEnded(delivery: SessionEventDelivery): void {
 		if (delivery.event.kind !== "session_end" || delivery.owner.kind !== "owner" || delivery.session.kind !== "main") return;
 		const ownerKey = delivery.owner.key;
+		if (this.#readyOwner === ownerKey) this.#readyOwner = undefined;
 		const renew = this.#input.required;
 		this.#setRequired(false);
 		const record = this.#activeRecord(ownerKey);
@@ -258,7 +276,14 @@ export class PanelRegistrations {
 				return "not-needed";
 			}
 		}
-		const { endpoint, requestTimeoutMs } = connectArgoConfig();
+		const config = connectArgoConfig();
+		const { requestTimeoutMs } = config;
+		const managed = this.#launch?.registration(ownerKey, facts.sessionId);
+		// A user retry retains the original correlation, not the exhausted automatic retry window.
+		const deadline = delivery.launch || previousRelease ? managed?.deadline : undefined;
+		const reports = new SessionReports(facts, timers, config, delivery.canAcceptInput() === true ? "idle" : "working",
+			this.#readyOwner === ownerKey, deadline);
+		attempt.reports = reports;
 		const forkSources = await readSources(delivery.readSource, facts.sessionId, AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]));
 		if (signal.aborted) return "not-needed";
 		// Let all native start handlers join before choosing the immutable wire scope.
@@ -269,19 +294,14 @@ export class PanelRegistrations {
 		const business = roleTools.present;
 		const data = registerData(facts, business);
 		data.forkSources = forkSources;
-		const launch = this.#launch?.registration(ownerKey, facts.sessionId);
+		const launch = managed?.launch;
 		if (launch) data.launch = launch;
 		const receiver = listenForInput(signal);
 		const port = await receiver.port;
 		if (signal.aborted) return "not-needed";
 		if (port) data.inputPort = port;
-		const registeredName = facts.readSessionName();
-		if (registeredName !== undefined) data.sessionName = registeredName;
-		// Do not abort this write on leave. A late successful receipt is needed for unregister.
-		const result = await pushEvent(endpoint, { sessionId: facts.sessionId, kind: "register", data }, requestTimeoutMs)
-			.catch(error => error instanceof PanelRequestError ? error : new PanelRequestError("transport"));
+		const { result, timeoutMs, receipt } = await reports.full(data, signal);
 		const outcome = result instanceof PanelRequestError ? undefined : result;
-		const receipt = outcome && readRegisterOutcome(outcome);
 		if (receipt === undefined) {
 			receiver.close();
 			const code = outcome && eventRejection(outcome);
@@ -298,7 +318,7 @@ export class PanelRegistrations {
 				else if (code === "history-save-failed") publishFeedback(delivery.capability.feedback, { trigger: "history-unavailable" });
 				else {
 					const failure: RegistrationFailure = result instanceof PanelRequestError
-						? result.kind === "timeout" ? { kind: "timeout", timeoutMs: requestTimeoutMs } : { kind: result.kind }
+						? result.kind === "timeout" ? { kind: "timeout", timeoutMs } : { kind: result.kind }
 						: result.ok ? { kind: "invalid-receipt", status: result.status } : { kind: "http", status: result.status, code };
 					publishFeedback(delivery.capability.feedback, { trigger: "arm-failed", failure });
 				}
@@ -313,15 +333,6 @@ export class PanelRegistrations {
 		}
 		this.#launch = undefined;
 
-		let acceptsInput: boolean | undefined;
-		try {
-			acceptsInput = delivery.canAcceptInput();
-		} catch (error) {
-			receiver.close();
-			await releaseRow(credentials);
-			throw error;
-		}
-		const state = acceptsInput === true ? "idle" : "working";
 		const authority = openAgentConnection(roleTools.nativeScope, facts.sessionId, credentials,
 			business ? { business: true, roleReadiness: launch ? "required" : "discover" } : { business: false }, roleTools.changed);
 		if (port) receiver.admit(authority.connection, token, facts.harness, delivery.input);
@@ -333,27 +344,17 @@ export class PanelRegistrations {
 		}, { once: true });
 		const observeHealth = pushResultObserver(() => record);
 		const record: ArgoSession = {
-			ownerKey, sessionId: facts.sessionId, capability: delivery.capability, state, roundSequence: 0,
-			connection: authority.connection, closeConnection: authority.close,
-			health: initialHealth(), outbox: new OutboxFlusher(
-				new Outbox(),
-				withSessionNames(
-					queued => pushEvent(endpoint, queued, requestTimeoutMs, authority.connection, authority.connection.signal),
-					facts.readSessionName,
-					registeredName,
-				),
-				outcome => {
-					admission?.observe(eventAccepted(outcome));
-					observeHealth(outcome);
-				},
-			),
+			ownerKey, sessionId: facts.sessionId, capability: delivery.capability, reports,
+			connection: authority.connection, closeConnection: authority.close, health: initialHealth(),
 		};
 		this.#record = record;
 		argoSessions.add(record);
 		try {
-			record.heartbeat = startHeartbeat(timers, record);
 			delivery.capability.state.write(true);
-			reportState(record, state);
+			record.heartbeat = reports.start(authority.connection, outcome => {
+				admission?.observe(eventAccepted(outcome));
+				observeHealth(outcome);
+			});
 		} catch (error) {
 			stopLocalEffects(record);
 			await releaseRow(credentials);
