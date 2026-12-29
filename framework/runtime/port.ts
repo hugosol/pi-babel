@@ -62,10 +62,12 @@ export interface NoticeTransport {
 export interface SessionDelivery {
 	/** The native manager shared by this entry's bindings; not a session identifier or authority. */
 	readonly inputScope?: object;
+	/** Start delivery only. Confirm the original native target before allowing a fresh attempt. */
+	readonly isCurrentInputSession?: () => boolean;
 	/** Start delivery only. Only "submitted" means a native call was made. */
 	readonly submitText?: (text: string, mode: WorkingInputMode) => "submitted" | "session-changed" | "unavailable";
-	/** A callback dispatches under the original admission. A string refuses; undefined submits the draft literally. */
-	readonly prepareSkill?: (draft: string) => Promise<string | (() => boolean) | undefined>;
+	/** A callback dispatches under the original admission. "unavailable" refuses; undefined submits the draft literally. */
+	readonly prepareSkill?: (draft: string) => Promise<"unavailable" | (() => boolean) | undefined>;
 	/** The semantic event: which way the session axis moved, and why. */
 	readonly event: SessionEvent;
 	/**

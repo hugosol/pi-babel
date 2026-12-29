@@ -41,7 +41,7 @@ One assignment of a node's work within a Map invocation. A node dispatch may exe
 _Avoid_: Map invocation, node definition
 
 **End dispatch**:
-The node dispatch that starts an end node's Agent. It is completed when the Agent startup is confirmed, produces no report, is not consumed by `collect`, and occupies no dispatch slot.
+A dispatch that starts an end node's Agent and completes when submission of the initial input is confirmed. It produces no report, is not consumed by `collect`, and occupies no dispatch slot.
 _Avoid_: Report submission, node completion
 
 **Auto close**:

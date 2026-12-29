@@ -65,7 +65,7 @@ import { runCommandDirected, runCommandToggle } from "./control";
 import { createContributionBinding } from "./contributions";
 import { stateValueFor } from "./state-scope";
 import { cleanupImplementation, initializeImplementation, servingOwnerKeyOf, initializationPending, leaveInitialization, retryInitialization, startupImplementation, waitForInitialization } from "./lifecycle";
-import { inputSessionChanged, joinInputReadiness, nativeSessionScope, type InputReadinessEntry } from "./input-readiness";
+import { joinInputReadiness, nativeSessionScope, rejectInput, type InputReadinessEntry } from "./input-readiness";
 import { publishMarkerOnRun, publishMarkerOnViewChange, publishMarkerOnTransition, registerMarker, markerSeat } from "./marker";
 import { createRoundSynthesis, roundLives } from "./round-events";
 import { createSessionActivityAxis, type SessionActivityAxis } from "./session-activity";
@@ -552,7 +552,7 @@ export function bindExtension(
 		port.onSession(session => {
 			if (!delivering) return;
 			if (session.event.kind === "session_end" && session.owner.kind === "owner" && session.owner.key === readyOwnerKey) {
-				readyEntry?.leave();
+				readyEntry?.leave(session.event.reason);
 				readyEntry = undefined;
 				readyOwnerKey = undefined;
 			}
@@ -574,13 +574,14 @@ export function bindExtension(
 			// this start's effective startup intent, when it was the process's startup moment.
 			const nativeScope = nativeSessionScope(session.inputScope ?? port);
 			if ((checksReadiness || session.submitText) && session.event.kind === "session_start" && session.owner.kind === "owner" && session.owner.key !== readyOwnerKey) {
-				readyEntry?.leave();
+				readyEntry?.leave("transferred");
 				const owner = session.owner;
 				readyOwnerKey = owner.key;
 				readyEntry = joinInputReadiness(nativeScope, { session: session.session }, {
 					initialize: () => waitForInitialization(implementation, owner.key),
 					retry: () => retryInitialization(definition.id, implementation, owner.key, port.reportDiagnostic, true),
 					roleTools: tools.length > 0 && implementation.inputReadiness?.stage === "role",
+					isCurrentInputSession: session.isCurrentInputSession,
 					...(session.submitText ? { submitText: session.submitText } : {}),
 					...(session.prepareSkill ? { prepareSkill: session.prepareSkill } : {}),
 					...(implementation.inputReadiness ? { check: implementation.inputReadiness } : {}),
@@ -738,14 +739,19 @@ export function bindExtension(
 				};
 				if (!checksReadiness || input.owner.kind === "inherited") return observe();
 				const entry = readyEntry;
-				const finish = (message: string | undefined) => {
-					const refusal = message ?? (entry !== readyEntry || !entry?.readiness.isReady() ? inputSessionChanged : undefined);
-					if (refusal === undefined) return observe();
-					try { input.feedback.notify("warning", refusal); } catch { /* A feedback failure never admits input. */ }
+				const refuseInput = (message: string) => {
+					try { input.feedback.notify("warning", message); } catch { /* A feedback failure never admits input. */ }
 					return "reject" as const;
 				};
-				if (entry === undefined || input.owner.kind !== "owner" || input.owner.key !== readyOwnerKey) return finish(inputSessionChanged);
+				if (!entry) return refuseInput(rejectInput("ENTRY_MISSING").reason);
+				if (input.owner.kind !== "owner" || input.owner.key !== readyOwnerKey) return refuseInput(rejectInput("SESSION_MISMATCH").reason);
 				const result = entry.readiness.admit();
+				const finish = (failure: Awaited<typeof result>) => {
+					if (failure) return refuseInput(rejectInput(failure.code, failure.phase).reason);
+					if (entry !== readyEntry) return refuseInput(rejectInput("SESSION_CHANGED", "submission").reason);
+					if (!entry.readiness.isReady()) return refuseInput(rejectInput("READINESS_EXPIRED", "submission").reason);
+					return observe();
+				};
 				return result instanceof Promise ? result.then(finish) : finish(result);
 			}, checksReadiness);
 		}
@@ -863,10 +869,10 @@ export function bindExtension(
 		retry: ownerKey => retryInitialization(definition.id, implementation, ownerKey, port.reportDiagnostic),
 	}, submitText: (sessionId, text, mode, signal) => readyEntry
 		? readyEntry.readiness.submit(readyEntry.participant, sessionId, text, mode, signal)
-		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
+		: Promise.resolve(rejectInput(signal?.aborted ? "INPUT_CANCELLED" : "ENTRY_MISSING")),
 	submitSkill: (sessionId, skill, signal) => readyEntry
 		? readyEntry.readiness.submit(readyEntry.participant, sessionId, skill, undefined, signal)
-		: Promise.resolve({ status: "rejected", reason: inputSessionChanged }),
+		: Promise.resolve(rejectInput(signal?.aborted ? "INPUT_CANCELLED" : "ENTRY_MISSING")),
 	inputReadiness: {
 		retry: () => readyEntry?.readiness.retry(),
 		close: () => readyEntry?.readiness.close(),

@@ -92,7 +92,9 @@ test("AH04 binds each one-shot request to its admission, exact target and explic
 		expect((await wrongKey.post(port)).status).toBe(403);
 		expect((await valid.post(port, { origin: "https://example.org" })).status).toBe(403);
 		for (const wrong of [{ agentId: "other" }, { harness: "pi" }, { sessionId: "other" }, { mode: "unsupported" }]) {
-			expect(await deliver(port, "current", { ...body, ...wrong })).toMatchObject({ status: "rejected", reason: expect.any(String) });
+			const reason = "sessionId" in wrong ? expect.stringContaining("[SESSION_MISMATCH]")
+				: "mode" in wrong ? expect.stringContaining("mode") : expect.stringContaining("[TARGET_MISMATCH]");
+			expect(await deliver(port, "current", { ...body, ...wrong })).toEqual({ status: "rejected", reason });
 		}
 		expect(peer.calls).toEqual([]);
 		expect(await valid.result(await valid.post(port))).toEqual({ status: "submitted" });
@@ -139,7 +141,7 @@ test.each(["switch", "A-B-A", "shutdown", "revoke"] as const)("AH12 %s while wai
 		}
 		ready.resolve(true);
 		const result = await old;
-		if (result) expect(result.status).toBe("rejected");
+		if (result) expect(result).toEqual({ status: "rejected", reason: expect.any(String) });
 		expect((await stale.post(port)).status).toBe(403);
 		const token = boundary === "switch" || boundary === "A-B-A" ? "fresh-" + sessionId : "fresh";
 		expect(await deliver(port, token, { ...target, sessionId, input: "new" })).toEqual({ status: "submitted" });
@@ -177,7 +179,7 @@ test("AH04 revocation during readiness stops the listener and cancels unsubmitte
 		ready.resolve(true);
 		const result = await old;
 		expect(peer.calls).toEqual([]);
-		if (result) expect(result.status).toBe("rejected");
+		if (result) expect(result).toEqual({ status: "rejected", reason: expect.any(String) });
 		await expect(request.post(port)).rejects.toThrow();
 	} finally { ready.resolve(true); peer.pending.resolve(); }
 });
@@ -196,13 +198,42 @@ test("a concurrent readiness wait refuses before submission and explicitly allow
 	const first = deliver(port, "busy", { ...target, input: "first" });
 	try {
 		await checking.promise;
-		expect(await deliver(port, "busy", { ...target, input: "second" })).toMatchObject({ status: "rejected", retryable: true });
+		expect(await deliver(port, "busy", { ...target, input: "second" })).toEqual({
+			status: "rejected", reason: expect.stringMatching(/\[READINESS_BUSY\].*role context/), retryable: true,
+		});
 		expect(peer.calls).toEqual([]);
 		ready.resolve(true);
 		expect(await first).toEqual({ status: "submitted" });
 		expect(await deliver(port, "busy", { ...target, input: "second" })).toEqual({ status: "submitted" });
 		expect(peer.calls).toMatchObject([{ text: "first" }, { text: "second" }]);
 	} finally { ready.resolve(true); peer.pending.resolve(); await first; }
+});
+
+test("AH04 an extension joining during readiness permits a fresh request only on the same connection", async () => {
+	const checking = Promise.withResolvers<void>();
+	const held = Promise.withResolvers<boolean>();
+	const peer = fixture(host => {
+		const implementation = defineImplementation({
+			create: () => ({}),
+			inputReadiness: { stage: "role", wait: () => { checking.resolve(); return held.promise; } },
+		});
+		ompAdapter(defineExtension({ id: "input-join", displayName: "Input join" }), { implementation })(host.api);
+	});
+	const port = await peer.connect("private-token");
+	const request = deliver(port, "private-token", { ...target, input: "private input" });
+	try {
+		await checking.promise;
+		const late = ompAdapter(defineExtension({ id: "late-binding", displayName: "Late binding" }))(peer.host.api);
+		expect(late.bound).toBe(true);
+		peer.host.startSession(peer.ctx);
+		const result = await request;
+		expect(result).toEqual({ status: "rejected", reason: expect.stringMatching(/\[PARTICIPANT_ADDED\].*role context/), retryable: true });
+		expect(JSON.stringify(result)).not.toContain("private");
+		held.resolve(true);
+		expect(peer.calls).toEqual([]);
+		expect(await deliver(port, "private-token", { ...target, input: "fresh" })).toEqual({ status: "submitted" });
+		expect(peer.calls).toMatchObject([{ text: "fresh" }]);
+	} finally { held.resolve(true); peer.pending.resolve(); await request; }
 });
 
 test("AH04 a structured Skill reaches the native availability check, never a text fallback", async () => {

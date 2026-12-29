@@ -48,9 +48,10 @@ export function observePiSession(context: PiPortContext, lifecycle: PiSessionLif
 			handler(defineAdapterDelivery("session", {
 				inputScope: ctx.sessionManager,
 				...(event.kind === "session_start" ? {
+					isCurrentInputSession: () => ctx.sessionManager.getSessionId() === session.sessionId,
 					async prepareSkill(draft) {
 						const { pi } = context;
-						if (!pi.sendUserMessage) return "Skill invocation is unavailable in this session.";
+						if (!pi.sendUserMessage) return "unavailable" as const;
 						return () => {
 							if (ctx.sessionManager.getSessionId() !== session.sessionId) return false;
 							pi.sendUserMessage!(draft, { expandPromptTemplates: true, deliverAs: "followUp" });

@@ -55,6 +55,43 @@ function document(text: string): string {
 	return file;
 }
 
+// A manager can change its native ID before the next lifecycle callback arrives.
+// A temporary readiness interruption is retryable only while Pi still confirms the same target.
+test.each([false, true])("Pi validates the live native ID before retrying expired admission (changed: %s)", async changed => {
+	const surface = boundPiSurface();
+	const session = { sessionId: "pi-readiness", idle: true, pending: false };
+	const sent: string[] = [];
+	surface.api.sendUserMessage = text => { sent.push(text); };
+	const lease = new AbortController();
+	const binding = piAdapter(defineExtension({ id: "pi-input-check", displayName: "Input check" }), {
+		implementation: defineImplementation({ create: () => ({}), inputReadiness: {
+			stage: "admission", wait: () => {
+				if (lease.signal.aborted) return true;
+				lease.abort("private lease data");
+				if (changed) session.sessionId = "different-private-session";
+				return { validWhile: lease.signal };
+			},
+		} }),
+	})(surface.api);
+	if (!binding.bound) throw new Error("Input check did not bind");
+	try {
+		await surface.sessionStarts(session, "startup");
+		const result = await binding.submitText("pi-readiness", "private input");
+		expect(result).toEqual(changed
+			? { status: "rejected", reason: expect.stringMatching(/\[SESSION_CHANGED\].*Agent admission/) }
+			: { status: "rejected", reason: expect.stringMatching(/\[READINESS_EXPIRED\].*Agent admission/), retryable: true });
+		expect(JSON.stringify(result)).not.toContain("private");
+		expect(sent).toEqual([]);
+		if (!changed) {
+			expect(await binding.submitText(session.sessionId, "fresh")).toEqual({ status: "submitted" });
+			expect(sent).toEqual(["fresh"]);
+		}
+	} finally {
+		session.sessionId = "pi-readiness";
+		await surface.sessionShutsDown(session, "quit");
+	}
+});
+
 describe("Pi native configuration compatibility (P9)", () => {
 	// CFG-STARTUP-VALID/INVALID/YAML: only the loaded block matters, invalid text never
 	// becomes a default. A permissive parse would register commands in the refused cases.
