@@ -96,8 +96,8 @@ async function scene(definitions: Maps = maps, now = Date.now, adapter: SceneAda
 		loadMap,
 		async prepareDelegation(args) {
 			prepares++;
-			return { kind: "map", title: "Confirm Bot delegation", message: args.input, map: args.botId,
-				definition: await loadMap(args.botId), request: args.input,
+			return { kind: "map", title: "Confirm Behavior delegation", message: args.input, map: args.behaviorId,
+				definition: await loadMap(args.behaviorId), request: args.input,
 				...(args.parameters === undefined ? {} : { parameters: args.parameters }) };
 		},
 		...adapter,
@@ -141,7 +141,7 @@ async function scene(definitions: Maps = maps, now = Date.now, adapter: SceneAda
 	}
 	const pending = (conversation: sdk.ConversationId) => until(async () => (await runtime.pendingApprovals()).find(item => item.conversationId === conversation), "pending approval");
 	function mapArguments(map: string, input = `Execute the ${map} Map and deliver its declared outputs.`): ChiefDelegateArguments {
-		return { botId: map, dockId: "operator-dock", input, materials: [], managerTaskId: "test-manager",
+		return { behaviorId: map, dockId: "operator-dock", input, materials: [], managerTaskId: "test-manager",
 			output_rule: definitions[map]?.outputs.map(id => ({ id })) ?? [] };
 	}
 	async function delegate(map: string, request?: string) {
@@ -296,13 +296,13 @@ const scriptMap: MapDefinition = { limit: 1, outputs: ["registered_dock"], outpu
 	variables: [{ id: "url" }, { id: "directory" }, { id: "repository" }, { id: "dock" }],
 	inputs: [{ id: "github_url", mode: "text", required: true }, { id: "parent_directory", mode: "text", required: true }],
 	inputBindings: { github_url: "url", parent_directory: "directory" }, nodes: {
-		W1: { approval: "auto", target: { bot: "github-clone" }, inputBindings: { github_url: "url", parent_directory: "directory" },
+		W1: { approval: "auto", target: { behaviorId: "github-clone" }, inputBindings: { github_url: "url", parent_directory: "directory" },
 			outputs: ["cloned_repository"], outputBindings: { cloned_repository: "repository" } },
-		W2: { approval: "auto", target: { bot: "register-dock" }, dependsOn: ["W1"], inputBindings: { repository: "repository" },
+		W2: { approval: "auto", target: { behaviorId: "register-dock" }, dependsOn: ["W1"], inputBindings: { repository: "repository" },
 			outputs: ["registered_dock"], outputBindings: { registered_dock: "dock" } },
 	} };
 
-test("native Script Bots return their PID before delivery and hand readable W1 outputs to W2 after explicit completion", async () => {
+test("native Script Behaviors return their PID before delivery and hand readable W1 outputs to W2 after explicit completion", async () => {
 	const clone = Promise.withResolvers<void>();
 	const cloneWait = Promise.withResolvers<void>();
 	const launches: string[] = [];
@@ -404,7 +404,7 @@ test("native Script Bots return their PID before delivery and hand readable W1 o
 	}
 });
 
-test.each(["failure", "missing output", "duplicate output", "unreadable output", "result wait error"] as const)("native Script Bot %s is reported without releasing dependents", async outcome => {
+test.each(["failure", "missing output", "duplicate output", "unreadable output", "result wait error"] as const)("native Script Behavior %s is reported without releasing dependents", async outcome => {
 	let launches = 0;
 	const s = await scene({}, Date.now, {
 		async resolveNode() { return { kind: "script", input: {} }; },
@@ -440,7 +440,7 @@ test.each(["failure", "missing output", "duplicate output", "unreadable output",
 	} finally { await s.close(); }
 });
 
-test.each(["manual approval", "invalid PID", "uncertain startup"] as const)("native Script Bot %s cannot deliver or start a dependent", async outcome => {
+test.each(["manual approval", "invalid PID", "uncertain startup"] as const)("native Script Behavior %s cannot deliver or start a dependent", async outcome => {
 	let launches = 0;
 	let deliveries = 0;
 	const s = await scene({}, Date.now, {
@@ -518,7 +518,7 @@ test("scheduler and both child Map paths preserve existing files even through pu
 		const files = [{ id: "brief", path: s.artifact, dockId: "operator-dock" }];
 		const node = { ...empty, approval: "auto" as const, inputBindings: { brief: "source" } };
 		const definition: MapDefinition = { ...briefMap, limit: 2, nodes: {
-			bot: { ...node, target: { botId: "child-map" } }, static: { ...node, map: "child" },
+			behavior: { ...node, target: { behaviorId: "child-map" } }, static: { ...node, map: "child" },
 			missing: { ...node, map: "child", inputBindings: {} },
 			undeclared: { ...node, map: "child", inputBindings: { brief: "source", extra: "source" } },
 		} };
@@ -534,7 +534,7 @@ test("scheduler and both child Map paths preserve existing files even through pu
 			expect(await s.invoke(manager, "run", { action: "dispatch", nodeId }, true)).toContain(detail);
 		}
 		const children = [];
-		for (const nodeId of ["bot", "static"]) {
+		for (const nodeId of ["behavior", "static"]) {
 			const nested = await s.invoke(manager, "run", { action: "dispatch", nodeId });
 			children.push(nested);
 			expect((await managerWorkInput(s.harness, nested.conversationId)).files).toEqual(files);
@@ -548,6 +548,23 @@ test("scheduler and both child Map paths preserve existing files even through pu
 		}
 		expect(seen).toEqual([files]);
 		expect(s.errors).toEqual([]);
+	} finally { await s.close(); }
+});
+
+test("a pending chief delegation from deployment v5 cannot resume", async () => {
+	const s = await scene();
+	try {
+		await s.send(s.chief.id, "chief_delegate", s.mapArguments("inner"));
+		const approval = await s.pending(s.chief.id);
+		await s.parked(approval.taskId);
+		const stored = sdk.defineDoc<{ deployment: { version: number } | null }>({
+			kind: "durable-workflow.state", version: 1, scope: "session",
+			initial: () => ({ deployment: null }), checkpointWhen: () => false,
+		});
+		await s.harness.commit(async tx => {
+			(await tx.doc(stored)).deployment!.version = 5;
+		}, context);
+		await expect(s.reopen()).rejects.toThrow("Stored workflow deployment differs");
 	} finally { await s.close(); }
 });
 
@@ -569,7 +586,7 @@ test("a saved Map with an unmigrated Dock cannot resume without its approved exe
 });
 
 test("reviewed Map uses the final manager, blank request and files, and refuses a changed plan after approval", async () => {
-	const proposal = { kind: "map", botId: "builder", mapFile: "build.json", dockId: "operator-dock", managerTaskId: "test-manager", userInput: "Build" };
+	const proposal = { kind: "map", behaviorId: "builder", mapFile: "build.json", dockId: "operator-dock", managerTaskId: "test-manager", userInput: "Build" };
 	const definition: MapDefinition = { ...briefMap, limit: 1, nodes: {} };
 	const plan = { kind: "map" as const, title: "Confirm", message: JSON.stringify(proposal), map: proposal.mapFile, definition, request: proposal.userInput };
 	let digest = "first";
@@ -635,12 +652,12 @@ test("chief Map launch reuses the defaults shown for approval", async () => {
 			requests.push(args);
 			const dockId = args.dockId ?? defaults.dockId;
 			const managerTaskId = args.managerTaskId ?? defaults.managerTaskId;
-			return { kind: "map", title: "Confirm Bot delegation", message: `${managerTaskId} in ${dockId}`, map: "child.json",
+			return { kind: "map", title: "Confirm Behavior delegation", message: `${managerTaskId} in ${dockId}`, map: "child.json",
 				definition: { ...emptyMap, limit: 1, nodes: {} }, request: args.input, dockId, managerTaskId };
 		},
 	});
 	try {
-		const args = { botId: "child.json", input: "Approved work", materials: [] };
+		const args = { behaviorId: "child.json", input: "Approved work", materials: [] };
 		const command = await s.send(s.chief.id, "chief_delegate", args);
 		const approval = await s.pending(s.chief.id);
 		expect(approval).toMatchObject({ plan: { message: "approved-manager in approved-dock" } });
@@ -658,7 +675,7 @@ test("chief delegation freezes prepared file bindings", async () => {
 	const files: { id: string; path: string; dockId: string }[] = [];
 	const s = await scene({}, Date.now, {
 		async prepareDelegation({ input }) {
-			return { kind: "map", title: "Confirm Bot delegation", message: input, map: "child.json",
+			return { kind: "map", title: "Confirm Behavior delegation", message: input, map: "child.json",
 				definition: { ...briefMap, limit: 1, nodes: {} }, request: input, files };
 		},
 	});
@@ -833,10 +850,10 @@ test("native approval rejects cancelled and stale calls and preserves a refusal"
 });
 
 const taskArguments = {
-	botId: "delivery-bot", dockId: "delivery-dock", input: "Deliver the revised result.",
+	behaviorId: "delivery-bot", dockId: "delivery-dock", input: "Deliver the revised result.",
 	materials: [{ id: "seed", dockId: "input-dock", path: "seed.txt" }], output_rule: [{ id: "result" }],
 } satisfies ChiefDelegateArguments;
-const taskPreview = { kind: "task", title: "确认 Bot 委派启动", message: "Start an independent Task Agent." } as const;
+const taskPreview = { kind: "task", title: "确认 Behavior 委派启动", message: "Start an independent Task Agent." } as const;
 
 const taskReport = {
 	id: "saved-task-report", from: "task-agent", delegationId: "task-delegation", at: 1_000,
@@ -866,26 +883,35 @@ test("chief rejects malformed or identity-bearing calls and does not launch a re
 	const s = await scene({}, Date.now, {
 		async prepareDelegation(args) { previews.push(args); return taskPreview; },
 		async launchTask({ delegationId }) { launches.push(delegationId); return { launchId: "task-launch", stage: "starting" }; },
-		async chiefDefinitions(args) { definitions.push(args); return { taskId: "deliver", kind: "tasks", description: "Actual Task definition" }; },
+		async chiefDefinitions(args) {
+			definitions.push(args);
+			if (args.kind === "behaviors") return [{ id: "delivery-bot", taskId: "deliver" }];
+			return { taskId: "deliver", kind: "tasks", description: "Actual Task definition" };
+		},
 		async readChiefReport({ id }) { reads.push(id); return taskReport; },
 	});
 	try {
 		const chief = s.chief.id;
 		const invalidArguments: sdk.JsonObject[] = [
+			{ botId: "delivery-bot", input: "Deliver", dockId: "delivery-dock", materials: [] },
+			{ ...taskArguments, botId: "other" },
 			{ map: "legacy.json", request: "legacy" }, { ...taskArguments, agentId: "some-other-chief" },
 			{ ...taskArguments, approved: true }, { ...taskArguments, input: " " },
 			{ ...taskArguments, materials: [{ id: "seed", dockId: "input-dock", path: "seed.txt", sessionId: "forged" }] },
 			{ ...taskArguments, output_rule: [{ id: "result", path: "forged.txt" }] },
 		];
 		for (const args of invalidArguments) await s.invoke(chief, "chief_delegate", args, true);
-		await s.invoke(chief, "chief_definitions", { kind: "bots", id: "not-allowed" }, true);
+		await s.invoke(chief, "chief_definitions", { kind: "bots" }, true);
+		await s.invoke(chief, "chief_definitions", { kind: "behaviors", id: "not-allowed" }, true);
 		await s.invoke(chief, "chief_definitions", { kind: "tasks", id: 42 }, true);
 		await s.invoke(chief, "chief_read_report", { id: taskReport.id, delegationId: "forged" }, true);
 		await s.invoke(chief, "chief_read_report", { id: " " }, true);
+		expect(await s.invoke<unknown>(chief, "chief_definitions", { kind: "behaviors" }))
+			.toEqual([{ id: "delivery-bot", taskId: "deliver" }]);
 		expect(await s.invoke<unknown>(chief, "chief_definitions", { kind: "tasks", id: "deliver" }))
 			.toEqual({ taskId: "deliver", kind: "tasks", description: "Actual Task definition" });
 		expect((await s.runtime.snapshot()).approvals).toEqual({});
-		expect(definitions).toEqual([{ kind: "tasks", id: "deliver" }]);
+		expect(definitions).toEqual([{ kind: "behaviors" }, { kind: "tasks", id: "deliver" }]);
 		expect(reads).toEqual([]);
 		expect(previews).toEqual([]);
 		const denied = await s.send(chief, "chief_delegate", taskArguments);
@@ -903,7 +929,7 @@ test("chief rejects malformed or identity-bearing calls and does not launch a re
 }, 10000);
 
 for (const automatic of [false, true]) test(`Task decisions keep the chief grant and recover only matching receipts (automatic: ${automatic})`, async () => {
-	const original = { kind: "task", taskId: "worker", botId: taskArguments.botId, dockId: taskArguments.dockId, userInput: taskArguments.input };
+	const original = { kind: "task", taskId: "worker", behaviorId: taskArguments.behaviorId, dockId: taskArguments.dockId, userInput: taskArguments.input };
 	const selection = { kind: "task" as const, taskId: "worker", dock: "changed", userInput: "Corrected request", model: "provider/new",
 		expectedTask: { id: "worker", prompt: "Private instructions" }, quickTitle: "Revision", harness: "pi", suite: null, thinking: "high", skill: null, skillArgs: "",
 		...(automatic && { autoComplete: true }), fileInputs: [{ id: "reference", path: "/work/reference" }], outputRule: [{ id: "revised" }] };
@@ -1177,10 +1203,10 @@ test("frozen dependencies require explicit completion even after report collecti
 
 test("chief Map starts only with current authority and preserves manager settings and child Dock", async () => {
 	const rootDefinition: MapDefinition = { ...resultMap, limit: 1, nodes: {
-		nested: { target: { bot: "nested-bot" }, ...resultPort, approval: "auto" },
+		nested: { target: { behaviorId: "nested-bot" }, ...resultPort, approval: "auto" },
 	} };
 	const childDefinition: MapDefinition = { ...bothMap, limit: 1, nodes: {
-		worker: { target: { bot: "worker-bot" }, ...bothPorts, approval: "auto" },
+		worker: { target: { behaviorId: "worker-bot" }, ...bothPorts, approval: "auto" },
 	} };
 	const rootCwd = tmpdir();
 	const childCwd = process.cwd();
@@ -1190,7 +1216,7 @@ test("chief Map starts only with current authority and preserves manager setting
 	let chiefActive = true;
 	const s = await scene({ "child.json": childDefinition }, Date.now, {
 		async prepareDelegation({ input }) {
-			return { kind: "map", title: "Confirm Bot delegation", message: `Manager request: ${input}`, map: "root.json", definition: rootDefinition,
+			return { kind: "map", title: "Confirm Behavior delegation", message: `Manager request: ${input}`, map: "root.json", definition: rootDefinition,
 				request: input, cwd: rootCwd, model, instructions: "Original manager Task instructions", thinkingLevel: "high" };
 		},
 		async authorizeChief() { if (!chiefActive) throw new Error("Chief authority ended"); },
@@ -1258,7 +1284,7 @@ test("chief Map starts only with current authority and preserves manager setting
 test("chief approval re-reads its Map at delegation and each child dispatch loads a fresh definition", async () => {
 	const definitions: Record<string, MapDefinition> = {
 		"root.json": { ...emptyMap, limit: 2, nodes: {
-			first: { target: { bot: "nested" }, ...empty, approval: "auto" },
+			first: { target: { behaviorId: "nested" }, ...empty, approval: "auto" },
 			second: { map: "child.json", ...empty, approval: "auto" },
 			missing: { map: "absent.json", ...empty, approval: "auto" },
 		} },
@@ -1304,7 +1330,7 @@ test("chief approval re-reads its Map at delegation and each child dispatch load
 test("trusted external Agent approval and reports drive the same native Map handoff", async () => {
 	const definitions: Maps = { "external.json": { ...resultMap, variables: [{ id: "artifact", description: "Delivered text" }, { id: "source" }], limit: 1, nodes: {
 		prepare: { approval: "auto", inputBindings: {}, outputBindings: { seed: "source" }, outputs: ["seed"] },
-		worker: { ...resultPort, approval: "manual", target: { bot: "source-worker", task: "original-task" }, inputBindings: { material: "source" }, dependsOn: ["prepare"], request: "Use the seed." },
+		worker: { ...resultPort, approval: "manual", target: { behaviorId: "source-worker", task: "original-task" }, inputBindings: { material: "source" }, dependsOn: ["prepare"], request: "Use the seed." },
 	} } };
 	const resolved: Parameters<NonNullable<NativeWorkflowOptions["resolveNode"]>>[0][] = [];
 	const launched: Parameters<NonNullable<NativeWorkflowOptions["startNode"]>>[0][] = [];
@@ -1345,7 +1371,7 @@ test("trusted external Agent approval and reports drive the same native Map hand
 		const status = await s.invoke<{ nodes: Record<string, { execution: unknown }> }>(manager, "run", { action: "status" });
 		expect(status.nodes.worker.execution).toEqual({ kind: "external", agentId: "original-agent" });
 		const request = "Use the seed.\n\nParent Map request:\nShip the artifact requested by the operator.";
-		expect(resolved).toEqual([{ parent, map: "external.json", target: { bot: "source-worker", task: "original-task" }, request, files: [{ id: "material", path: seed.path }], dockId: "operator-dock" }]);
+		expect(resolved).toEqual([{ parent, map: "external.json", target: { behaviorId: "source-worker", task: "original-task" }, request, files: [{ id: "material", path: seed.path }], dockId: "operator-dock" }]);
 		expect(launched).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request: expect.stringContaining("Delivered text"), expectedOutputs: ["result"] }]);
 		expect(submitted).toEqual([{ parent, input: { suite: "original-suite", task: "original-task" }, request: expect.stringContaining("Delivered text"), expectedOutputs: ["result"], agentId: "original-agent" }]);
 		const waiting = await s.send(manager, "collect");
@@ -1380,7 +1406,7 @@ test("trusted external Agent approval and reports drive the same native Map hand
 
 test("only ready reports accumulate candidates and completion binds the corrected group exactly once", async () => {
 	const definition: MapDefinition = { ...bothMap, limit: 1, outputBindings: { published: "document", log: "audit" }, outputs: ["published", "log"], nodes: {
-		design: { ...bothPorts, target: { bot: "writer" }, approval: "manual" },
+		design: { ...bothPorts, target: { behaviorId: "writer" }, approval: "manual" },
 	} };
 	const s = await scene({}, Date.now, {
 		async resolveNode({ target }) { return { kind: "external", input: target }; },
@@ -1487,17 +1513,17 @@ test("native workflow keeps role tools isolated and cancels only the current col
 	} finally { await s.close(); }
 });
 
-test("end node dispatch completes on startup, produces no report, and does not occupy a slot", async () => {
+test("end node dispatch completes on input submission, produces no report, and does not occupy a slot", async () => {
 	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
 		prepare: { ...empty, approval: "auto" },
-		finish: { ...empty, approval: "auto", target: { bot: "end-bot" }, dependsOn: ["prepare"], end: true },
+		finish: { ...empty, approval: "auto", target: { behaviorId: "end-bot" }, dependsOn: ["prepare"], end: true },
 	} } };
 	const resolved: Parameters<NonNullable<NativeWorkflowOptions["resolveNode"]>>[0][] = [];
 	const launched: Parameters<NonNullable<NativeWorkflowOptions["startNode"]>>[0][] = [];
 	const s = await scene(definitions, Date.now, {
 		async resolveNode(input) {
 			resolved.push(input);
-			return { kind: "end", input: { bot: input.target.bot } };
+			return { kind: "end", input: { behaviorId: input.target.behaviorId } };
 		},
 		async startNode(input) {
 			launched.push(input);
@@ -1538,11 +1564,11 @@ test("end node dispatch completes on startup, produces no report, and does not o
 
 test("unconfirmed end node startup leaves a pending dispatch, blocks finish, and is not retried", async () => {
 	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
-		finish: { ...empty, approval: "auto", target: { bot: "end-bot" }, end: true },
+		finish: { ...empty, approval: "auto", target: { behaviorId: "end-bot" }, end: true },
 	} } };
 	let launches = 0;
 	const s = await scene(definitions, Date.now, {
-		async resolveNode() { return { kind: "end", input: { bot: "end-bot" } }; },
+		async resolveNode() { return { kind: "end", input: { behaviorId: "end-bot" } }; },
 		async startNode() { launches++; throw new Error("startup lost"); },
 		async submitNode() {},
 	});
@@ -1561,14 +1587,46 @@ test("unconfirmed end node startup leaves a pending dispatch, blocks finish, and
 	} finally { await s.close(); }
 }, 10000);
 
+test("end node input failure survives reopen without replay or completion", async () => {
+	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
+		finish: { ...empty, approval: "auto", target: { behaviorId: "end-bot" }, end: true },
+	} } };
+	let starts = 0, submissions = 0;
+	const s = await scene(definitions, Date.now, {
+		async resolveNode() { return { kind: "end", input: {} }; },
+		async startNode() { starts++; return { agentId: "end-agent" }; },
+		async submitNode() { submissions++; throw new Error("Input rejected"); },
+	});
+	try {
+		const { callId, conversationId } = await s.delegate("end.json");
+		const dispatch = { action: "dispatch", nodeId: "finish" };
+		expect(await s.invoke(conversationId, "run", dispatch, true)).toContain("Input rejected");
+		await s.reopen();
+		const current = async () => (await s.runtime.snapshot()).calls[callId]!;
+		const pending = (await current()).nodes.finish!;
+		expect(pending).toMatchObject({ decision: "pending", execution: { kind: "end", agentId: "end-agent" },
+			inputFailure: { message: "Input rejected" } });
+		const status = await s.invoke<{ nodes: { finish: { inputFailure: unknown } } }>(conversationId, "run", { action: "status" });
+		expect(status.nodes.finish.inputFailure).toEqual({ message: "Input rejected" });
+		await s.invoke(conversationId, "run", dispatch, true);
+		await s.invoke(conversationId, "run", { action: "complete", nodeId: "finish", reason: "Agent started" }, true);
+		await s.invoke(conversationId, "run", { action: "finish" }, true);
+		expect(await s.invoke(conversationId, "collect")).toMatchObject({ occupied: 0, reports: [] });
+
+		expect((await current()).nodes.finish!.decision).toBe("pending");
+		expect({ starts, submissions }).toEqual({ starts: 1, submissions: 1 });
+		expect(s.errors).toEqual([]);
+	} finally { await s.close(); }
+}, 10000);
+
 test("auto_close closes the completed external dispatch once and leaves other nodes alone", async () => {
 	const definitions: Maps = { "close.json": { ...emptyMap, limit: 1, nodes: {
-		worker: { target: { bot: "worker-bot" }, ...empty, approval: "auto", autoClose: true, request: "Do the work." },
-		kept: { target: { bot: "kept-bot" }, ...empty, approval: "auto", request: "Stay open." },
+		worker: { target: { behaviorId: "worker-bot" }, ...empty, approval: "auto", autoClose: true, request: "Do the work." },
+		kept: { target: { behaviorId: "kept-bot" }, ...empty, approval: "auto", request: "Stay open." },
 	} } };
 	const closes: { parent: { callId: string; nodeId: string; attemptId: string }; agentId: string }[] = [];
 	const s = await scene(definitions, Date.now, {
-		async resolveNode(input) { return { kind: "external", input: { bot: input.target!.bot } }; },
+		async resolveNode(input) { return { kind: "external", input: { behaviorId: input.target!.behaviorId } }; },
 		async startNode(input) { return { agentId: `agent-${input.parent.nodeId}` }; },
 		async submitNode() {},
 		async closeNode(input) { closes.push(input); },
@@ -1601,11 +1659,11 @@ test("auto_close closes the completed external dispatch once and leaves other no
 
 test("a failed auto_close is recorded without blocking completion or finish", async () => {
 	const definitions: Maps = { "fail.json": { ...emptyMap, limit: 1, nodes: {
-		worker: { target: { bot: "worker-bot" }, ...empty, approval: "auto", autoClose: true, request: "Do the work." },
+		worker: { target: { behaviorId: "worker-bot" }, ...empty, approval: "auto", autoClose: true, request: "Do the work." },
 	} } };
 	let attempts = 0;
 	const s = await scene(definitions, Date.now, {
-		async resolveNode(input) { return { kind: "external", input: { bot: input.target!.bot } }; },
+		async resolveNode(input) { return { kind: "external", input: { behaviorId: input.target!.behaviorId } }; },
 		async startNode() { return { agentId: "fail-agent" }; },
 		async submitNode() {},
 		async closeNode() { attempts++; throw Object.assign(new Error("Host refused the close"), { code: "tab-close-failed" }); },

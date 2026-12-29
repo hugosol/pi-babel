@@ -280,9 +280,12 @@ plain HTTP success can authenticate the result. A new admission requires a fresh
 - Response: `{"status":"submitted"}` (native call initiated, not model completion),
   `{"status":"rejected","reason":"..."}` (pre-call refusal) or `{"status":"unknown"}`. Treat
   any unauthenticated, missing or malformed response as unknown. Never infer a result from activity.
-  Only an explicit pre-submission refusal with `retryable:true` permits a fresh attempt. For
-  example, another input may be waiting for readiness. Never retry ambiguous results, session
-  changes, or failed Skill preparation.
+  Readiness refusals include a stable code and the affected stage in `reason`. For example,
+  `[PARTICIPANT_ADDED]` means an extension joined the session, not that the target changed.
+  Only `retryable:true` permits a fresh attempt. Keep the same Agent, native session and connection.
+  Pi and OMP check the live session before allowing a retry for a busy gate, a newly joined
+  extension or an expired readiness check. Never infer permission from the reason text or retry
+  a cancellation, a session change, failed Skill preparation or an ambiguous result.
 
 Interoperability example (test token `fixture-only`, fixed test nonces only; hex shows all wire bytes):
 

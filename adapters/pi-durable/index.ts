@@ -11,6 +11,7 @@ import type { ExtensionImplementation } from "../../framework/interface/details/
 import type { SessionCapability } from "../../framework/interface/session";
 import type { ToolExecutionDelivery, ToolExecutionResult } from "../../framework/interface/tool";
 import type { BoundTool } from "../../framework/runtime/port";
+import { createSerialControls } from "./native/serial";
 
 export type DurableSDK = typeof PiDurable;
 export type DurableOpenOptions = Omit<HarnessOptions, "registry" | "conversationCreated">;
@@ -24,7 +25,12 @@ export type DurableToolBridge = (
 	context: Context,
 ) => DurableToolResult | Promise<DurableToolResult>;
 
+export interface DurableExtensionBinder {
+	bind(definition: ExtensionDefinition, options: { startupPolicy: string }): Extension;
+}
+
 type BindingOptions = {
+	startupPolicy?: string;
 	implementation?: ExtensionAssembly["implementation"];
 	tasks?: readonly AnyTask[];
 	executeTool?: DurableToolBridge;
@@ -76,15 +82,19 @@ export function createPiDurableDeployment(sdk: DurableSDK, context: Context, {
 	let harness: Harness;
 	let opening = false;
 	let delivering = false;
-
+	const serial = createSerialControls(sdk, context, () => {
+		if (!delivering) throw new Error("Durable Harness is not open");
+		return harness;
+	});
 
 	function bind(definition: ExtensionDefinition, options: BindingOptions = {}): Extension {
 		const { implementation, tasks, hooks = [] } = options;
 		if (opening) throw new Error("Install extensions before opening the Durable Harness");
 		if (findConfigurationViolations(definition).length > 0) throw new Error("Invalid durable extension definition");
-		if (definition.commands?.length || definition.marker || (definition.state !== undefined &&
-			(Object.keys(definition.state).some(key => key !== "inheritance") || definition.state.inheritance !== "none"))) {
-			throw new Error("The durable contribution adapter supports Tool/Prompt selection, not State, Command or Marker capabilities");
+		const serialInput = options.startupPolicy !== undefined;
+		if (!serialInput && (definition.commands?.length || definition.marker || (definition.state !== undefined &&
+			(Object.keys(definition.state).some(key => key !== "inheritance") || definition.state.inheritance !== "none")))) {
+			throw new Error("Durable controls require a manual input assembly with a startup policy");
 		}
 		for (const field of ["commands", "subscriptions", "catalog", "initialize", "inputReadiness", "startup"]) {
 			if (implementation !== undefined && field in implementation.declaration) {
@@ -101,6 +111,7 @@ export function createPiDurableDeployment(sdk: DurableSDK, context: Context, {
 		});
 		if (resolved !== undefined) implementations.set(definition.id, resolved);
 		const contributions = createContributionBinding(definition, resolved?.tools ?? [], () => delivering);
+		if (options.startupPolicy !== undefined) serial.register(definition, options.startupPolicy, contributions.planPrompt);
 		const tools: ToolRegistration[] = [];
 		contributions.registerTools({ registerTool: tool => { tools.push(nativeTool(sdk, tool, options)); } });
 
@@ -145,7 +156,7 @@ export function createPiDurableDeployment(sdk: DurableSDK, context: Context, {
 			name: definition.id,
 			tools,
 			tasks,
-			hooks: definition.prompts?.length ? [sdk.hook(sdk.GenerationTask, {
+			hooks: !serialInput && definition.prompts?.length ? [sdk.hook(sdk.GenerationTask, {
 				async beforeRequest(request, api, callContext) {
 					const message = await preparePrompt(api, callContext);
 					// This request was read at its cutoff. Add only our contribution; a fresh
@@ -160,6 +171,7 @@ export function createPiDurableDeployment(sdk: DurableSDK, context: Context, {
 
 	return {
 		bind,
+		...serial.host,
 		select(tx: Tx, conversationId: ConversationId, selected: readonly Extension[], change: Omit<AgentChange, "extensions"> = {}) {
 			return sdk.configure(tx, conversationId, { ...change, extensions: [...baseExtensions, ...selected] });
 		},
@@ -192,6 +204,7 @@ export function createPiDurableDeployment(sdk: DurableSDK, context: Context, {
 			delivering = true;
 			harness.subscribeClose(() => {
 				delivering = false;
+				serial.close();
 				for (const [id, implementation] of implementations) cleanupImplementation(id, implementation, message => console.error(message));
 			});
 			return harness;

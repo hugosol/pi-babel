@@ -1,0 +1,8 @@
+{
+	"name": "hugosol.codebase",
+	"version": "0.1.0",
+	"title": "Codebase Tools",
+	"description": "在会话输入框旁切换 codebase-tools 的代码探索提示词。",
+	"icon": "lan",
+	"requires": ["pi.harness", "pi.sessions", "pi.transcript"]
+}

@@ -117,7 +117,7 @@ type TaskLaunch = { status: "starting" }
 	| { status: "started"; receipt: JsonObject }
 	| { status: "unconfirmed"; message: string };
 type WorkflowData = WorkflowSnapshot & {
-	deployment: { version: 5; model: WorkflowModel; baseExtensions: string[] } | null;
+	deployment: { version: 6; model: WorkflowModel; baseExtensions: string[] } | null;
 	collections: Record<string, CollectReceipt>;
 	inputReceipts: Record<string, true>;
 	launches: Record<string, MapLaunchReceipt>;
@@ -349,7 +349,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		}
 	}
 	if (!record(options.model) || !text(options.model.provider) || !text(options.model.modelId)) throw new Error("Expected a workflow model provider and model ID");
-	const fixed = { version: 5 as const, model: { provider: options.model.provider, modelId: options.model.modelId }, baseExtensions: base.map(extension => extension.name) };
+	const fixed = { version: 6 as const, model: { provider: options.model.provider, modelId: options.model.modelId }, baseExtensions: base.map(extension => extension.name) };
 	const { loadMap, resolveNode, startNode, submitNode, closeNode, launchScript, awaitScript, chiefDefinitions, prepareDelegation, authorizeChief, operator, launchTask, readChiefReport } = options;
 	if (operator && !authorizeChief) throw new Error("Operator decisions require a chief authority check");
 	const changed = sdk.defineSignal({ name: "durable-workflow.reports", version: 1, schema: { type: "boolean" } });
@@ -391,15 +391,20 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					if (!submitNode) return refuse("No external node launcher configured");
 					await submitNode({ ...task.input, agentId });
 				} catch (error) {
-					await runtime.commit(() => ({ status: "terminal", outcome: { status: "failed", error: { message: errorMessage(error) } } }), callContext);
+					const message = errorMessage(error);
+					await runtime.commit(async tx => {
+						if (task.input.end) {
+							const state = await tx.doc(document);
+							state.calls[parent.callId].nodes[parent.nodeId].inputFailure = { message };
+						}
+						return { status: "terminal", outcome: { status: "failed", error: { message } } };
+					}, callContext);
 					return;
 				}
 				await runtime.commit(async tx => {
-					const state = await tx.doc(document);
 					if (task.input.end) {
-						const node = state.calls[parent.callId].nodes[parent.nodeId];
-						const completed: NodeDispatch = { ...node, decision: "completed", reason: "End node Agent started" };
-						state.calls[parent.callId].nodes[parent.nodeId] = completed;
+						const call = (await tx.doc(document)).calls[parent.callId];
+						call.nodes[parent.nodeId] = { ...call.nodes[parent.nodeId], decision: "completed", reason: "End node input submission confirmed" };
 					}
 					return { status: "terminal", outcome: { status: "completed", result: { agentId } } };
 				}, callContext);
@@ -414,9 +419,9 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				const reportId = `script-result:${parent.attemptId}`;
 				let args: SubmittedReport;
 				try {
-					if (!awaitScript) return refuse("No Script Bot result adapter configured");
+					if (!awaitScript) return refuse("No Script Behavior result adapter configured");
 					const receipt = await awaitWithContext(awaitScript({ parent }), callContext);
-					if (!record(receipt)) return refuse("Invalid Script Bot result");
+					if (!record(receipt)) return refuse("Invalid Script Behavior result");
 					args = parseExternalReport({ ...receipt, reportId });
 				} catch (error) {
 					if (runtime.signal.aborted) throw error;
@@ -439,10 +444,10 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				const { parent } = task.input;
 				let pid: number;
 				try {
-					if (!launchScript) return refuse("No Script Bot launcher configured");
+					if (!launchScript) return refuse("No Script Behavior launcher configured");
 					// On replay the host must return the receipt for this attempt without starting another process.
 					const receipt = await awaitWithContext(launchScript(task.input), callContext);
-					if (!record(receipt) || !Number.isSafeInteger(receipt.pid) || receipt.pid <= 0) return refuse("Expected a positive Script Bot PID");
+					if (!record(receipt) || !Number.isSafeInteger(receipt.pid) || receipt.pid <= 0) return refuse("Expected a positive Script Behavior PID");
 					pid = receipt.pid;
 				} catch (error) {
 					if (runtime.signal.aborted) throw error;
@@ -646,8 +651,8 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 	}
 
 	async function reviewDelegation(approval: ChiefApproval, original: JsonObject, selection: DelegationSelection) {
-		if (!operator || selection.kind !== approval.plan.kind || original.kind !== selection.kind || original.botId !== approval.args.botId) {
-			return invalidDecision("Expected a selection for the proposed Bot delegation");
+		if (!operator || selection.kind !== approval.plan.kind || original.kind !== selection.kind || original.behaviorId !== approval.args.behaviorId) {
+			return invalidDecision("Expected a selection for the proposed Behavior delegation");
 		}
 		if ("autoComplete" in selection && (selection.kind !== "task" || typeof selection.autoComplete !== "boolean")) {
 			return invalidDecision("Only a Task selection accepts a boolean autoComplete");
@@ -801,8 +806,8 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					files };
 			} else if ((target?.kind === "external" || target?.kind === "end") && (!startNode || !submitNode)) return refuse("No external node launcher configured");
 			else if (target?.kind === "script") {
-				if (definition.approval !== "auto") return refuse("Script Bots require automatic approval");
-				if (!launchScript || !awaitScript) return refuse("No Script Bot launch and result adapter configured");
+				if (definition.approval !== "auto") return refuse("Script Behaviors require automatic approval");
+				if (!launchScript || !awaitScript) return refuse("No Script Behavior launch and result adapter configured");
 			}
 			node = await api.commit(async tx => {
 				const state = await tx.doc(document);
@@ -834,10 +839,12 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		if (node.execution.kind === "script") {
 			if (node.execution.pid !== undefined) return { attemptId, pid: node.execution.pid };
 			const { state: { outcome } } = await api.waitForTask(node.taskId as TaskId<ScriptLaunchReceipt>, callContext);
-			if (outcome.status !== "completed") return refuse(outcome.error?.message ?? `Script Bot launch ${outcome.status}`);
+			if (outcome.status !== "completed") return refuse(outcome.error?.message ?? `Script Behavior launch ${outcome.status}`);
 			return { attemptId, pid: outcome.result.pid };
 		}
-		if (node.execution.agentId !== undefined) return { attemptId, agentId: node.execution.agentId };
+		if (node.execution.agentId !== undefined && (node.execution.kind !== "end" || node.decision === "completed")) {
+			return { attemptId, agentId: node.execution.agentId };
+		}
 		const { state: { outcome } } = await api.waitForTask(node.taskId as TaskId<LaunchReceipt>, callContext);
 		if (outcome.status !== "completed") return refuse(outcome.error?.message ?? `Node launch ${outcome.status}`);
 		return { attemptId, agentId: outcome.result.agentId };
@@ -889,7 +896,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		const node = own(call.nodes, args.nodeId) ?? refuse("Node not dispatched");
 		if (node.decision === "completed") return { completed: true };
 		if (call.status !== "active") return refuse("Map is not active");
-		if (node.execution.kind === "end") return refuse("End node completes when its Agent startup is confirmed; finish the Map instead");
+		if (node.execution.kind === "end") return refuse("End node input submission is not confirmed. The Map cannot finish.");
 		completeExecution(node.approved, node.latestReportIndex === undefined ? undefined : call.reports[node.latestReportIndex]);
 		await bindFiles(call, node.outputs.map(file => ({ id: nodeDefinition.outputBindings[file.id], path: file.path })));
 		if (node.execution.kind === "native") await tx.signal(node.taskId as TaskId, ended, "end", true);

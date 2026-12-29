@@ -13,7 +13,7 @@ import { nativeRegistrationFile, setNativeRegistrationFile } from "../workflow-a
 // Herdr, refusing durable chief and provider. P22 oracle: storage failure has no report/notification;
 // definite notification failure preserves the saved fact; losing the response
 // AFTER backend commit cannot prove absence or rollback. No internal mock is used.
-const body = { background: "Private summary requested; publishing forbidden.", execution: "Brief Bot / actual independent Agent",
+const body = { background: "Private summary requested; publishing forbidden.", execution: "Brief Behavior / actual independent Agent",
 	summary: "The requested private summary is ready.", deliverables: ["C:/owned/draft.md"], pendingDecisions: ["Does the draft meet requirements?"] };
 for (const host of ["omp", "pi"] as const) for (const automatic of [false, true]) test(`AH14 ${host} P22 real backend (auto: ${automatic}) distinguishes save failure notification failure and post-commit response loss`, async () => {
 	const backend = await workflowBackend();
@@ -69,7 +69,7 @@ for (const host of ["omp", "pi"] as const) for (const automatic of [false, true]
 			throw new Error("Owned Agent did not finish startup");
 		}
 		chief = await backend.post("/api/agents/console", { dockId: "owned", taskId: tasks.chief.id, purpose: "chief" });
-		writeFileSync(join(backend.root.path, "bots/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender.id }));
+		writeFileSync(join(backend.root.path, "behaviors/sender.json"), JSON.stringify({ id: "sender", name: "sender", when: "", description: "", input_rule: "", output_rule: "", task_id: tasks.sender.id }));
 		const nativeFile = join(backend.root.path, "native-sender.jsonl");
 		writeFileSync(nativeFile, JSON.stringify({ type: "session", version: 3, id: nativeId, cwd: dock.root.workDir }) + "\n");
 		writeFileSync(join(backend.root.path, "behavior.json"), JSON.stringify({ native_session: { source: `herdr:${host}`, agent: host, kind: "path", value: nativeFile }, native_cwd: dock.root.workDir, input_port: address.port }));
@@ -87,7 +87,7 @@ for (const host of ["omp", "pi"] as const) for (const automatic of [false, true]
 				return result;
 			} finally { updates.close(); }
 		}
-		const args = { botId: "sender", dockId: "owned", input: "Summarize only", materials: [] };
+		const args = { behaviorId: "sender", dockId: "owned", input: "Summarize only", materials: [] };
 		const original = (await operation("proposal", { type: "nativePrepareDelegation", args })).value.delegation;
 		const task = tasks.sender;
 		const selection = { kind: "task", taskId: task.id, expectedTask: task, dock: "owned", userInput: original.userInput,

@@ -23,6 +23,10 @@ import type { ExtensionDefinition } from "../interface/details/definition";
 import type { OwnerReference } from "../interface/state";
 import { DEFAULT_STATE_VALUE, type StateStore, type StateValue } from "../core/state";
 
+export function readsOwnerState(definition: ExtensionDefinition, kind: OwnerReference["kind"]): boolean {
+	return kind === "owner" || (kind === "inherited" && stateInheritance(definition) === "follow");
+}
+
 /**
  * The value one delivery reads for the extension's declared field.
  *
@@ -35,11 +39,7 @@ export function stateValueFor(
 	state: StateStore,
 	owner: OwnerReference,
 ): StateValue {
-	if (owner.kind === "unresolved") return DEFAULT_STATE_VALUE;
-	const field = activationField(definition);
-	if (owner.kind === "inherited") {
-		if (stateInheritance(definition) !== "follow") return DEFAULT_STATE_VALUE;
-		return state.followed(owner.key).read(field);
-	}
-	return state.view(owner.key).read(field);
+	if (owner.kind === "unresolved" || !readsOwnerState(definition, owner.kind)) return DEFAULT_STATE_VALUE;
+	const view = owner.kind === "inherited" ? state.followed(owner.key) : state.view(owner.key);
+	return view.read(activationField(definition));
 }

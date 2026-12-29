@@ -18,6 +18,7 @@
 import { describe, expect, test, vi } from "bun:test";
 import type { OmpCommandContext, OmpExtensionApi, OmpSessionContext } from "../../adapters/omp";
 import * as frameworkOmp from "../../adapters/omp";
+import { joinInputReadiness } from "../../framework/behaviors/input-readiness";
 import type { InputReadinessDeclaration } from "../../framework/interface/details/implementation";
 import type { UserInputDelivery } from "../../framework/interface/session";
 import {
@@ -370,6 +371,79 @@ test("AH01 text requested at session start waits for this entry's initialization
 	}
 });
 
+test("AH01 cancellation releases the gate without exposing the caller’s reason or replaying input", async () => {
+	const host = readinessHost();
+	const checking = Promise.withResolvers<void>();
+	const held = Promise.withResolvers<boolean>();
+	let first = true;
+	const binding = host.bind("cancellable", { stage: "role", wait: () => {
+		if (!first) return true;
+		first = false;
+		checking.resolve();
+		return held.promise;
+	} });
+	if (!binding.bound) throw new Error("Sender did not bind");
+	const request = new AbortController();
+	const submit = () => binding.submitText("readiness-a", "private input", undefined, request.signal);
+	try {
+		expect(await submit()).toEqual({ status: "rejected", reason: expect.stringContaining("[ENTRY_MISSING]") });
+		await host.start();
+		const pending = submit();
+		await checking.promise;
+		request.abort(new Error("private credential"));
+		const cancelled = await pending;
+		expect(cancelled).toEqual({ status: "rejected", reason: expect.stringMatching(/\[INPUT_CANCELLED\].*role context/) });
+		expect(JSON.stringify(cancelled)).not.toContain("private");
+		expect(await submit()).toEqual({ status: "rejected", reason: expect.stringMatching(/\[INPUT_CANCELLED\].*input validation/) });
+		expect(await binding.submitText("readiness-a", "fresh")).toEqual({ status: "submitted" });
+		held.resolve(true);
+		expect(host.sent).toEqual(["fresh"]);
+	} finally {
+		held.resolve(true);
+		await host.end();
+	}
+});
+
+test.each(["PARTICIPANT_LEFT", "READINESS_CLOSED", "READINESS_RETRIED", "SESSION_ENDED", "INPUT_CANCELLED", "SKILL_PREPARATION_FAILED"] as const)(
+	"AH03 %s during Skill preparation cannot dispatch or authorize a retry", async code => {
+		const preparing = Promise.withResolvers<void>();
+		const release = Promise.withResolvers<void>();
+		const request = new AbortController();
+		const facts = { session: { sessionId: "skill-session", kind: "main" as const, unavailable: [] } };
+		const scope = {};
+		const initialize = async () => ({ status: "ready" as const });
+		let calls = 0;
+		const entry = joinInputReadiness(scope, facts, {
+			initialize, retry: initialize, roleTools: false, isCurrentInputSession: () => true,
+			prepareSkill: async () => {
+				preparing.resolve();
+				await release.promise;
+				if (code === "SKILL_PREPARATION_FAILED") throw new Error("private Skill details");
+				return () => { calls++; return true; };
+			},
+		});
+		const skill = { name: "private-skill", args: "", instructions: "" };
+		const input = entry.readiness.submit(entry.participant, facts.session.sessionId, skill, undefined, request.signal);
+		try {
+			await preparing.promise;
+			switch (code) {
+				case "PARTICIPANT_LEFT": entry.leave(); break;
+				case "SESSION_ENDED": entry.leave("disposed"); break;
+				case "INPUT_CANCELLED": request.abort("private token"); break;
+				case "READINESS_CLOSED": entry.readiness.close(); break;
+				case "READINESS_RETRIED":
+				case "SKILL_PREPARATION_FAILED": entry.readiness.retry(); break;
+			}
+			release.resolve();
+			const result = await input;
+			expect(result).toEqual({ status: "rejected", reason: expect.stringContaining(`[${code}]`) });
+			if (result.status === "rejected") expect(result.reason).toContain("Skill preparation");
+			expect(JSON.stringify(result)).not.toContain("private");
+			expect(calls).toBe(0);
+		} finally { release.resolve(); entry.leave(); }
+	},
+);
+
 // S4 / P28: a fresh deadline per phase would admit the expired text after recovery.
 // Observe the public native send boundary, not the input event it might later publish.
 test.each(["initialization", "admission", "role"] as const)("AH01 proactive text expires during %s within one 15s budget and never replays", async phase => {
@@ -403,7 +477,7 @@ test.each(["initialization", "admission", "role"] as const)("AH01 proactive text
 		vi.advanceTimersByTime(4_999);
 		expect(host.sent).toEqual([]);
 		vi.advanceTimersByTime(1);
-		expect(await expired).toMatchObject({ status: "rejected", reason: expect.stringContaining("timed out") });
+		expect(await expired).toEqual({ status: "rejected", reason: expect.stringMatching(/\[READINESS_TIMEOUT\].*timed out/) });
 		initialized.resolve();
 		admitted.resolve(true);
 		role.resolve(true);
@@ -437,8 +511,10 @@ test("AH02 steer cannot cross a session transfer while waiting for readiness", a
 		await checking.promise;
 		expect(host.sent).toEqual([]);
 		await host.switch("readiness-b", "resume");
-		expect(await old).toMatchObject({ status: "rejected", reason: expect.stringContaining("session changed") });
-		expect(await binding.submitText("readiness-a", "wrong target", "steer")).toMatchObject({ status: "rejected" });
+		expect(await old).toEqual({ status: "rejected", reason: expect.stringMatching(/\[SESSION_CHANGED\].*Agent admission/) });
+		expect(await binding.submitText("readiness-a", "wrong target", "steer")).toEqual({
+			status: "rejected", reason: expect.stringContaining("[SESSION_MISMATCH]"),
+		});
 		await host.switch("readiness-a", "resume");
 		ready.resolve(true);
 		expect(await binding.submitText("readiness-a", "fresh", "steer")).toEqual({ status: "submitted" });

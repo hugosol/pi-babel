@@ -118,6 +118,7 @@ export function observeSessionEvents(
 		handler(defineAdapterDelivery("session", {
 			inputScope: ctx.sessionManager,
 			...(event.kind === "session_start" ? {
+				isCurrentInputSession: () => ctx.sessionManager.getSessionId() === session.sessionId,
 				prepareSkill: skill => prepareOmpSkill(pi, ctx, session.sessionId, skill),
 				submitText(text, mode) {
 					if (ctx.sessionManager.getSessionId() !== session.sessionId) return "session-changed";

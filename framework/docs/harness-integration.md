@@ -12,7 +12,7 @@
 - harness 版本是否受支持、支持记录与升级决定，见 [harness 支持基线](harness-support.md#version-verification)；
 - 具体 native API 教程。native 源码与已安装产物才是 native 行为的事实来源。
 
-**当前状态：** `omp` 与 `pi` 两个 adapter 已实现。`pi-durable` 的接入范围限定为 Tool / Prompt，不代表已提供 Session、Round、Provider 等其他能力；取舍见 [durable 映射决定](../../docs/adr/0002-semantic-extension-framework.md#durable-tool-and-prompt-mapping-2026-12-05)。本文描述接入方法与判断原则，不是版本支持声明，也不表示所有领域都已对每个 harness 提供。历史证据段落描述记录时点的范围；当前 adapter 的映射集合以源码和静态检查为准，不从历史段落外推。
+**当前状态：** `omp` 与 `pi` 两个 adapter 已实现。`pi-durable` 支持 [workflow 的 Tool / Prompt](../../docs/adr/0002-semantic-extension-framework.md#durable-tool-and-prompt-mapping-2026-12-05) 和 [codebase-tools 的手动开关与串行输入](../../extensions/codebase-tools/README.md#pi-durable)。后者在提交时[组合提示词](../../docs/adr/0008-injected-prompt-carriers.md)，不代表已提供完整的 Session、Round 或 Provider 能力。本文描述接入方法与判断原则，不是版本支持声明，也不表示所有领域都已对每个 harness 提供。历史证据段落描述记录时点的范围；当前 adapter 的映射集合以源码和静态检查为准，不从历史段落外推。
 
 **术语：** host program 是 **harness**，`adapters/<harness>` 是它在 framework 里的公共映射；驱动测试的装置是 **harness dock**，不是 harness。完整定义见 [ADR-0003](../../docs/adr/0003-harness-terminology.md)。
 

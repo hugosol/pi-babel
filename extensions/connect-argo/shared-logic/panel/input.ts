@@ -57,8 +57,12 @@ async function receive(request: IncomingMessage, response: ServerResponse, admis
 	const id = packet.toString("hex", 0, 12);
 	const { agentId, harness, sessionId, input, mode } = (body ?? {}) as Record<string, unknown>;
 	let result: InputSubmission;
-	if (connection.signal.aborted || connection.agentId !== agentId || connection.sessionId !== sessionId || admission.harness !== harness) {
-		result = { status: "rejected", reason: "Input target does not match this admission." };
+	if (connection.signal.aborted) {
+		result = { status: "rejected", reason: "[INPUT_CANCELLED] The connection closed before input validation. Check the original connection." };
+	} else if (connection.sessionId !== sessionId) {
+		result = { status: "rejected", reason: "[SESSION_MISMATCH] The requested native session does not match this connection. Check the input target." };
+	} else if (connection.agentId !== agentId || admission.harness !== harness) {
+		result = { status: "rejected", reason: "[TARGET_MISMATCH] The requested Agent or harness does not match this connection. Check the input target." };
 	} else if (admission.seen.has(id)) {
 		result = { status: "rejected", reason: "Repeated input request." };
 	} else if ((typeof input !== "string" && !isSkill(input)) || (mode !== undefined && mode !== "followUp" && mode !== "steer")) {

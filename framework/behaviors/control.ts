@@ -21,9 +21,10 @@ import type { CommandInvocation, StateValues } from "../runtime/port";
 import type { StateStore } from "../core/state";
 import { type MarkerSeat, publishMarkerOnTransition } from "./marker";
 
-/** The feedback text for one activation value, derived from the extension's display name. */
-export function activationFeedback(definition: ExtensionDefinition, value: boolean): string {
-	return `${definition.displayName} ${value ? "enabled" : "disabled"}`;
+/** Compute the transition without publishing feedback before the State write succeeds. */
+export function toggleActivation(definition: ExtensionDefinition, current: boolean) {
+	const value = !current;
+	return { value, level: "info" as const, message: `${definition.displayName} ${value ? "enabled" : "disabled"}` };
 }
 
 /**
@@ -55,11 +56,9 @@ export function runCommandToggle(
 		persist: values => invocation.persist(values),
 		publishMarker: () => publishMarkerOnTransition(definition, ownerKey, invocation.markers, seat),
 	});
-	const next = !seam.read();
-
-	seam.write(next);
-
-	invocation.feedback.notify("info", activationFeedback(definition, next));
+	const next = toggleActivation(definition, seam.read());
+	seam.write(next.value);
+	invocation.feedback.notify(next.level, next.message);
 }
 
 /** The framework's normalization of a directed command's argument.

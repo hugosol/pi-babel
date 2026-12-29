@@ -1,0 +1,30 @@
+.toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 28px;
+	min-width: 46px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 8px;
+	color: var(--semantic-color-foreground-secondary);
+	background: transparent;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+.toggle[aria-pressed="true"] {
+	color: light-dark(#056652, #6edaba);
+	background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.toggle:hover:not(:disabled) {
+	background: color-mix(in srgb, currentColor 17%, transparent);
+}
+.toggle:disabled {
+	cursor: default;
+	opacity: 0.7;
+}
+.toggle[aria-busy="true"] {
+	cursor: progress;
+}
