@@ -108,8 +108,6 @@ export type NativeWorkflow = {
 	nodeContext(agentId: string): Promise<NodeContext | null>;
 	approveNode(agentId: string, executionId: string, source: ApprovalSource): Promise<ApprovalReceipt>;
 	reportNode(agentId: string, report: ExternalNodeReport): Promise<ReportReceipt>;
-	/** Records the host's manual submission result. Never sends input or starts an Agent. */
-	recordEndInput(input: { parent: ParentNode; agentId: string; retryId: string; failure?: NodeDispatch["inputFailure"] }): Promise<{ conversationId: number; changed: boolean }>;
 	receiveChiefReport(input: { reportId: string; report: unknown }): Promise<{ received: true; process: boolean }>;
 };
 
@@ -155,16 +153,6 @@ function requireMigratedDocks(state: WorkflowSnapshot) {
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
-}
-
-function endInputFailure(message: string, retryId: unknown) {
-	return text(retryId) ? { message, retryId } : { message };
-}
-
-function completeEndInput(call: MapInvocation, nodeId: string) {
-	const completed: NodeDispatch = { ...call.nodes[nodeId], decision: "completed", reason: "End node input submission confirmed" };
-	delete completed.inputFailure;
-	call.nodes[nodeId] = completed;
 }
 
 class ParameterRefusal extends Error {
@@ -339,7 +327,6 @@ function managerStatus(call: MapInvocation) {
 		nodes: Object.fromEntries(Object.entries(definition.nodes).map(([id, node]) => {
 			const dispatch = own(call.nodes, id);
 			if (dispatch) {
-				if (dispatch.inputFailure) return [id, { ...dispatch, inputFailure: { message: dispatch.inputFailure.message } }];
 				const report = dispatch.latestReportIndex === undefined ? undefined : call.reports[dispatch.latestReportIndex];
 				return [id, report === undefined ? dispatch : { ...dispatch, latestReport: report }];
 			}
@@ -408,15 +395,17 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 					await runtime.commit(async tx => {
 						if (task.input.end) {
 							const state = await tx.doc(document);
-							const retryId = error instanceof Error && "retryId" in error ? error.retryId : undefined;
-							state.calls[parent.callId].nodes[parent.nodeId].inputFailure = endInputFailure(message, retryId);
+							state.calls[parent.callId].nodes[parent.nodeId].inputFailure = { message };
 						}
 						return { status: "terminal", outcome: { status: "failed", error: { message } } };
 					}, callContext);
 					return;
 				}
 				await runtime.commit(async tx => {
-					if (task.input.end) completeEndInput((await tx.doc(document)).calls[parent.callId], parent.nodeId);
+					if (task.input.end) {
+						const call = (await tx.doc(document)).calls[parent.callId];
+						call.nodes[parent.nodeId] = { ...call.nodes[parent.nodeId], decision: "completed", reason: "End node input submission confirmed" };
+					}
 					return { status: "terminal", outcome: { status: "completed", result: { agentId } } };
 				}, callContext);
 			},
@@ -907,7 +896,7 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 		const node = own(call.nodes, args.nodeId) ?? refuse("Node not dispatched");
 		if (node.decision === "completed") return { completed: true };
 		if (call.status !== "active") return refuse("Map is not active");
-		if (node.execution.kind === "end") return refuse("End node input submission is not confirmed. Wait for the operator.");
+		if (node.execution.kind === "end") return refuse("End node input submission is not confirmed. The Map cannot finish.");
 		completeExecution(node.approved, node.latestReportIndex === undefined ? undefined : call.reports[node.latestReportIndex]);
 		await bindFiles(call, node.outputs.map(file => ({ id: nodeDefinition.outputBindings[file.id], path: file.path })));
 		if (node.execution.kind === "native") await tx.signal(node.taskId as TaskId, ended, "end", true);
@@ -1282,31 +1271,6 @@ export function createNativeWorkflow(sdk: DurableSDK, context: Context, options:
 				const state = await tx.doc(document);
 				const owner = externalOwner(state, agentId) ?? refuse("No matching external node execution");
 				return report(tx, state, owner, args);
-			}, context);
-		},
-		async recordEndInput({ parent, agentId, retryId, failure }) {
-			if (!record(parent) || !text(parent.callId) || !text(parent.nodeId) || !text(agentId) || !text(retryId)
-				|| (failure !== undefined && (!record(failure) || typeof failure.message !== "string"))) {
-				return refuse("Invalid end node input result");
-			}
-			return activeHarness().commit(async tx => {
-				const state = await tx.doc(document);
-				const call = own(state.calls, parent.callId) ?? refuse("Unknown Map invocation");
-				const node = own(call.nodes, parent.nodeId);
-				if (!node || node.execution.kind !== "end" || node.execution.agentId !== agentId || node.attemptId !== parent.attemptId) {
-					return refuse("No matching end node execution");
-				}
-				const key = `end:${node.taskId}:${retryId}`;
-				if (failure === undefined && own(state.inputReceipts, key)) return { conversationId: call.conversationId, changed: false };
-				if (call.status !== "active" || node.decision !== "pending" || node.inputFailure?.retryId !== retryId) {
-					return refuse("No matching pending end node input retry");
-				}
-				if (failure !== undefined) node.inputFailure = endInputFailure(failure.message, failure.retryId);
-				else {
-					completeEndInput(call, parent.nodeId);
-					state.inputReceipts[key] = true;
-				}
-				return { conversationId: call.conversationId, changed: true };
 			}, context);
 		},
 		async receiveChiefReport({ reportId, report }) {

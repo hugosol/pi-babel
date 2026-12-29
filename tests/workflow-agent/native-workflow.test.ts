@@ -1587,7 +1587,7 @@ test("unconfirmed end node startup leaves a pending dispatch, blocks finish, and
 	} finally { await s.close(); }
 }, 10000);
 
-test("end node input retry requires the exact pending dispatch and replays only its confirmed receipt", async () => {
+test("end node input failure survives reopen without replay or completion", async () => {
 	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
 		finish: { ...empty, approval: "auto", target: { behaviorId: "end-bot" }, end: true },
 	} } };
@@ -1595,7 +1595,7 @@ test("end node input retry requires the exact pending dispatch and replays only 
 	const s = await scene(definitions, Date.now, {
 		async resolveNode() { return { kind: "end", input: {} }; },
 		async startNode() { starts++; return { agentId: "end-agent" }; },
-		async submitNode() { submissions++; throw Object.assign(new Error("Input rejected"), { retryId: "first" }); },
+		async submitNode() { submissions++; throw new Error("Input rejected"); },
 	});
 	try {
 		const { callId, conversationId } = await s.delegate("end.json");
@@ -1605,7 +1605,7 @@ test("end node input retry requires the exact pending dispatch and replays only 
 		const current = async () => (await s.runtime.snapshot()).calls[callId]!;
 		const pending = (await current()).nodes.finish!;
 		expect(pending).toMatchObject({ decision: "pending", execution: { kind: "end", agentId: "end-agent" },
-			inputFailure: { message: "Input rejected", retryId: "first" } });
+			inputFailure: { message: "Input rejected" } });
 		const status = await s.invoke<{ nodes: { finish: { inputFailure: unknown } } }>(conversationId, "run", { action: "status" });
 		expect(status.nodes.finish.inputFailure).toEqual({ message: "Input rejected" });
 		await s.invoke(conversationId, "run", dispatch, true);
@@ -1613,70 +1613,8 @@ test("end node input retry requires the exact pending dispatch and replays only 
 		await s.invoke(conversationId, "run", { action: "finish" }, true);
 		expect(await s.invoke(conversationId, "collect")).toMatchObject({ occupied: 0, reports: [] });
 
-		const parent = { callId, nodeId: "finish", attemptId: pending.attemptId };
-		const first = { parent, agentId: "end-agent", retryId: "first" };
-		for (const changed of [{ parent: { ...parent, callId: "other" } }, { parent: { ...parent, nodeId: "other" } },
-			{ parent: { ...parent, attemptId: "other" } }, { agentId: "other" }, { retryId: "other" }]) {
-			await expect(s.runtime.recordEndInput({ ...first, ...changed })).rejects.toThrow();
-		}
-		const failure = { message: "Still blocked", retryId: "second" };
-		expect(await s.runtime.recordEndInput({ ...first, failure })).toEqual({ conversationId, changed: true });
-		expect((await current()).nodes.finish).toMatchObject({ decision: "pending", inputFailure: failure });
-		await expect(s.runtime.recordEndInput(first)).rejects.toThrow();
-		const second = { ...first, retryId: "second" };
-		expect(await s.runtime.recordEndInput(second)).toEqual({ conversationId, changed: true });
-		const completed = await current();
-		expect(completed.nodes.finish).toMatchObject({ decision: "completed", approved: null, execution: pending.execution, attemptId: parent.attemptId });
-		expect(completed.nodes.finish!.inputFailure).toBeUndefined();
-		expect(completed.reports).toEqual([]);
-		await s.reopen();
-		expect(await s.runtime.recordEndInput(second)).toEqual({ conversationId, changed: false });
-		await expect(s.runtime.recordEndInput(first)).rejects.toThrow();
-		await expect(s.runtime.recordEndInput({ ...second, failure })).rejects.toThrow();
-		await s.send(conversationId, "run", { action: "finish" });
-		await until(async () => (await current()).status === "finished" ? true : undefined, "finished Map");
-		expect(await s.runtime.recordEndInput(second)).toEqual({ conversationId, changed: false });
+		expect((await current()).nodes.finish!.decision).toBe("pending");
 		expect({ starts, submissions }).toEqual({ starts: 1, submissions: 1 });
-		expect(s.errors).toEqual([]);
-	} finally { await s.close(); }
-}, 10000);
-
-test("end node unknown input outcomes cannot be retried, even after a retryable failure", async () => {
-	const end = { ...empty, approval: "auto" as const, target: { behaviorId: "end-bot" }, end: true };
-	const definitions: Maps = { "end.json": { ...emptyMap, limit: 1, nodes: {
-		lost: end, blank: end, invalid: end, retry: end, worker: { ...end, end: false },
-	} } };
-	const submitted: string[] = [];
-	const s = await scene(definitions, Date.now, {
-		async resolveNode({ parent }) { return { kind: parent.nodeId === "worker" ? "external" : "end", input: {} }; },
-		async startNode({ parent }) { return { agentId: parent.nodeId }; },
-		async submitNode({ agentId }) {
-			submitted.push(agentId);
-			const error = new Error("No confirmation");
-			if (agentId === "lost") throw error;
-			if (agentId === "blank") throw Object.assign(error, { retryId: "  " });
-			if (agentId === "invalid") throw Object.assign(error, { retryId: 42 });
-			throw Object.assign(new Error("Rejected"), { retryId: "original" });
-		},
-	});
-	try {
-		const { callId, conversationId } = await s.delegate("end.json");
-		const nodes = ["lost", "blank", "invalid", "retry", "worker"];
-		for (const nodeId of nodes) {
-			await s.invoke(conversationId, "run", { action: "dispatch", nodeId }, true);
-			const node = (await s.runtime.snapshot()).calls[callId]!.nodes[nodeId]!;
-			const receipt = { parent: { callId, nodeId, attemptId: node.attemptId }, agentId: nodeId, retryId: "original" };
-			if (nodeId === "retry") await s.runtime.recordEndInput({ ...receipt, failure: { message: "No confirmation" } });
-			await expect(s.runtime.recordEndInput(receipt)).rejects.toThrow();
-		}
-		await s.reopen();
-		const call = (await s.runtime.snapshot()).calls[callId]!;
-		for (const nodeId of nodes) {
-			expect(call.nodes[nodeId]!.decision).toBe("pending");
-			expect(call.nodes[nodeId]!.inputFailure).toEqual(nodeId === "worker" ? undefined : { message: "No confirmation" });
-		}
-		expect(call.reports).toEqual([]);
-		expect(submitted).toEqual(nodes);
 		expect(s.errors).toEqual([]);
 	} finally { await s.close(); }
 }, 10000);

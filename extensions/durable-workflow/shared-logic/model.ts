@@ -88,7 +88,7 @@ export type NodeDispatch = {
 	collected: boolean;
 	latestReportIndex?: number;
 	autoClose?: AutoCloseFact;
-	inputFailure?: { message: string; retryId?: string };
+	inputFailure?: { message: string };
 	files: FileBinding[];
 	outputs: OutputBinding[];
 } & ({ decision: "pending" } | { decision: "completed"; reason: string });

@@ -16,7 +16,7 @@ For a direct SDK integration, `loadMap(name)` returns one `MapDefinition`. `limi
 
 An end node resolves to an `end` dispatch. Its Agent starts once with the standalone end-node role. The dispatch completes only when submission of the initial input is confirmed. It produces no report, is never consumed by `collect`, and does not occupy a dispatch slot. A failed startup or unconfirmed submission leaves the dispatch pending and blocks `finish`. The end Agent remains open after the Map finishes.
 
-Only the operator can retry input that was definitely not submitted. The trusted host supplies a nonempty `retryId` on the `submitNode` error only in that case. For an operator retry, submit the same input to the same Agent and call `recordEndInput({ parent, agentId, retryId, failure? })` with the result. Omit `failure` only on confirmed submission. An unknown outcome has no retry ID and must not be resent. Never expose this method as a model tool.
+The host can retry a temporary refusal within the original submission when the receiver confirms that it did not submit the input. An unknown outcome must not be resent.
 
 1. Call `open(storage, { models, ...options })`, then `openChief()`. The stored deployment model and extension selection must match. Current source Map definitions do not have to equal definitions already frozen by historical invocations. Incompatible storage is not automatically migrated.
 2. Submit the operator's request with the chief conversation's native `submit` method. To resume existing work without submitting a new request, call `harness.resume()`. Open a new deployment instance to reopen storage after closing the Harness.
