@@ -15,8 +15,9 @@ can register a tool differently while the extension gives that tool the same mea
 
 Pi (`pi`) and OMP (`oh-my-pi`) support interactive extensions such as `codebase-tools`,
 `connect-argo`, and `model-cost`. Pi Durable (`pi-durable`) shares Tool and Prompt semantics
-for [durable workflows](extensions/durable-workflow/README.md). Its adapter does not provide
-the interactive Session, Round, or Provider capabilities.
+for [durable workflows](extensions/durable-workflow/README.md). It also supports
+[manual codebase-tools for serial input](extensions/codebase-tools/README.md#pi-durable).
+Its adapter does not provide the full interactive Session, Round, or Provider capabilities.
 
 ## Extension layout
 

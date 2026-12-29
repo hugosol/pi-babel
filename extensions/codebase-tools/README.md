@@ -68,6 +68,58 @@ What the automatic mode does, and does not do:
 The full behavior is specified in
 [extension startup modes and the startup policy](../../framework/docs/framework-capabilities.md#extension-startup-modes-and-the-startup-policy).
 
+## Pi Roam
+
+For the per-conversation button beside Send, see the [Pi Roam plugin](../../pi-roam/codebase-tools/README.md).
+Roam owns its Harness and queue. This integration builds the manual prompt plan from the Durable entrypoint
+and uses Roam's generation hook, not the serial submission API below.
+
+## Pi Durable
+
+Use the [manual entrypoint](../../entrypoints/pi-durable/codebase-tools.ts) with the shared
+[Durable adapter](../../adapters/pi-durable). The application installs the extension before opening
+the Harness and selects it separately for each conversation. Selection does not turn it on.
+
+```ts
+import { createPiDurableDeployment } from "./adapters/pi-durable";
+import codebaseTools from "./entrypoints/pi-durable/codebase-tools";
+
+// The host supplies the Durable SDK, Chord context, storage, models, and model reference.
+const deployment = createPiDurableDeployment(sdk, context);
+const tools = codebaseTools(deployment);
+const harness = await deployment.open(storage, { models });
+const root = await harness.root(context, { agent: { model, extensions: [tools] } });
+const stopMarkers = await deployment.subscribeMarkers(root.id, lines => renderMarkers(lines));
+const stopFeedback = deployment.subscribeFeedback(root.id, (level, text) => notify(level, text));
+try {
+    // Forward an operator command, not a startup action. A restored root keeps its selection and State.
+    await deployment.executeCommand(root.id, "codebase-tools", "");
+    const submission = await deployment.submitInput(root.id, input);
+    await submission.wait(context);
+} finally {
+    stopFeedback();
+    stopMarkers();
+    await harness.close(context);
+}
+```
+
+`listCommands(id)` discovers the selected commands. Only the owning conversation can toggle.
+A selected task-owned child follows its Owner's current value but has its own prompt history.
+Select the extension explicitly on an independent fork to use the State and injection progress
+at its fork point. Marker subscriptions start with the current lines. Feedback is not replayed.
+
+Pass serial user input through `submitInput`. It rejects with `ConversationBusy` during a run or
+when the inbox still contains pending work. A state change applies to the next accepted input.
+Native `submit`, steering, queued follow-ups, and `continue` bypass this injection path. Do not
+resubmit a rejected input automatically. Wait for the current run and resolve pending work first.
+
+The model receives the original content followed by the selected prompt in the same message.
+For user rows, use `deployment.getVisibleContent(entry)` instead of rendering model content.
+It returns the original string or content blocks, or `undefined` for an unrecognized row.
+Hidden text remains in storage. This extension does not install MCP or LSP tools.
+
+Run `bun test tests/codebase-tools/pi-durable.test.ts` for the Durable behavior checks.
+
 ## pi adapter
 
 Load only the pi entrypoint, not the implementation directories:

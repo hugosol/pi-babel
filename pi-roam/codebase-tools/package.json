@@ -1,0 +1,22 @@
+{
+	"name": "pi-babel-roam-codebase-tools",
+	"version": "0.1.0",
+	"private": true,
+	"license": "UNLICENSED",
+	"description": "在会话输入框旁切换 codebase-tools 的代码探索提示词。",
+	"type": "module",
+	"keywords": ["pi-roam-plugin"],
+	"peerDependencies": { "@earendil-works/pi-roam": "^1.12.0" },
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0",
+		"@types/node": "22.19.19",
+		"typescript": "7.1.1-rc"
+	},
+	"scripts": {
+		"build": "bun ../../scripts/build-roam-codebase-tools.ts",
+		"check": "tsc -p . && node --import ./test/windows-links.mjs ./node_modules/@earendil-works/pi-roam/dist/pi-roam.js plugin check .",
+		"test": "node --import ./test/windows-links.mjs test/toggle.mjs",
+		"test:ui": "npm test -- --ui"
+	},
+	"exports": { "./contract.ts": "./contract.ts" }
+}

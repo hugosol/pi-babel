@@ -284,8 +284,12 @@ The framework's single harness-independent channel through which an extension pu
 _Avoid_: raw native notify, tool output, injected prompt, extension-owned widget
 
 **Injected prompt（注入提示词）**:
-Extension-provided text made available to the model under declared activation and delivery rules. Its visibility to the user, delivered authority, and retention are distinct properties.
+Extension-provided text made available to the model under declared activation and delivery rules. It remains distinct from what the user wrote even when both share a message. Visibility, delivered authority, and retention are independent of that distinction.
 _Avoid_: instruction contribution (legacy name), hidden developer message (as a synonym for all prompts), raw text insertion, system prompt
+
+**Original user input（用户原始输入）**:
+The content the user submitted, excluding any injected prompt. A conversation can show the original user input while the model receives both.
+_Avoid_: the entire model-facing user message
 
 **History preservation（历史保护）**:
 A policy under which framework-managed behavior preserves existing conversation entries and their order in history-derived request content. New recorded messages may be appended; separate non-persisted contributions have their own placement rules, and cache hits are not guaranteed.

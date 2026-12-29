@@ -154,10 +154,14 @@ class MarkerArea {
 			lines.push({ id, text: speaker.text });
 		}
 
-		return lines
-			.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
-			.map(line => line.text);
+		return orderedMarkerLines(lines);
 	}
+}
+
+export function orderedMarkerLines(lines: { readonly id: string; readonly text: string }[]): readonly string[] {
+	return lines
+		.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+		.map(line => line.text);
 }
 
 /**
