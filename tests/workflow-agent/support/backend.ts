@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "../../harness-dock/baseline";
@@ -32,10 +32,8 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	const cli = join(root.path, basename(fixture));
 	copyFileSync(fixture, cli);
 	for (const dir of ["maps", "behaviors"]) mkdirSync(join(root.path, dir));
-	const catalog = readFileSync(join(source, "meta-data/task-options.toml"), "utf8");
-	// All catalog file-existence checks target the actual delivered node entrypoint; the controlled
-	// Herdr fixture does not load these files or pretend to be the manager extension.
-	writeFileSync(join(root.path, "options.toml"), catalog.replace(/^entrypoint = .*$/gm, `entrypoint = '${join(REPO_ROOT, "entrypoints/omp-auto/node-agent.ts")}'`));
+	copyFileSync(join(source, "meta-data/task-options.toml"), join(root.path, "options.toml"));
+	cpSync(join(source, "lib/extensions"), join(root.path, "lib/extensions"), { recursive: true });
 	const tomlPath = (value: string) => JSON.stringify(value.replace(/\\/g, "/"));
 	const config = join(root.path, "pi-argonauts.toml");
 	const node = Bun.which("node");
@@ -49,7 +47,6 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 		"core.roots.data = '.'",
 		`environment.core.node.executable = { type = 'file', entry = ${tomlPath(node)} }`,
 		`core.agent.pi-durable.auth_file = ${tomlPath(join(root.path, "auth.json"))}`,
-		`core.agent.pi-durable.native_workflow = { module = ${tomlPath(peer)} }`,
 		"[core.server]", 'listen_addr = "127.0.0.1:0"',
 		"[core.agent_host]", "active = 'tui'",
 		`implementations.tui.entry = ${tomlPath(join(source, "agent-host/herdr-tui/index.mts"))}`,
@@ -57,8 +54,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 		"[tasks]", `metadata_file = ${tomlPath(join(root.path, "options.toml"))}`, `storage_file = ${tomlPath(join(root.path, "tasks.json"))}`,
 		"[scheduler]", "map_directory = 'maps'", "behavior_directory = 'behaviors'",
 		`run_instructions = ${tomlPath(join(source, "docs/workflow-runtime.md"))}`, `collect_wait_seconds = ${collectWaitSeconds}`,
-		"[operations.start]", "script = 'unused.bat'", "working_directory = '.'",
-		"[operations.stop]", "script = 'unused.bat'", "working_directory = '.'", "[mdns]", "enabled = false", "",
+		"[mdns]", "enabled = false", "",
 	].join("\n"));
 	writeFileSync(join(root.path, "workspaces.json"), JSON.stringify([{ workspace_id: "w-node-dock", label: basename(root.path) }]));
 	const child = Bun.spawn([binary, "--config", config], { cwd: root.path, env: { ...process.env, HERDR_FIXTURE_DIR: root.path }, stdout: "pipe", stderr: "pipe" });
