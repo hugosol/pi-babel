@@ -22,7 +22,7 @@ const context = { executionId: "independent-1", autoApproved: false, approved: f
 const grant = { executionId: context.executionId, approved: true, approvalSource: "manual" };
 const body = {
 	background: "Create a reusable invoice capability; do not execute invoices.",
-	execution: "Capability creation Bot / independent Task",
+	execution: "Capability creation Behavior / independent Task",
 	summary: "Template saved as requested.",
 	deliverables: ["E:/owned/template.md"], pendingDecisions: ["Approve publication access?"],
 };

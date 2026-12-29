@@ -4,6 +4,10 @@ A chief delegates Tasks and Maps. Managers coordinate Map node work and review t
 
 ## Language
 
+**Behavior**:
+A reusable business capability. A Behavior can refer to a Task, a Map or a TypeScript script, or have no target yet.
+_Avoid_: Agent, execution, Map invocation
+
 **Task delegation**:
 An approved chief assignment to start an independent Pi or OMP Task Agent. A startup receipt does not mean that the work is complete or that the chief received a report.
 _Avoid_: Map invocation, node dispatch

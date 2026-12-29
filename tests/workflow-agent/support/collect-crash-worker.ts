@@ -71,8 +71,8 @@ async function loadMap(name: string) {
 const runtime = createNativeWorkflow(sdk, context, {
 	...nativeFiles(directory),
 	loadMap,
-	async prepareDelegation({ botId, input }) {
-		return { kind: "map", title: "Confirm Bot delegation", message: input, map: botId, definition: await loadMap(botId), request: input };
+	async prepareDelegation({ behaviorId, input }) {
+		return { kind: "map", title: "Confirm Behavior delegation", message: input, map: behaviorId, definition: await loadMap(behaviorId), request: input };
 	},
 	model: { provider: provider.provider.id, modelId: provider.getModel().id },
 });

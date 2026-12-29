@@ -31,7 +31,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 	const root = createRunRoot("workflow-backend");
 	const cli = join(root.path, basename(fixture));
 	copyFileSync(fixture, cli);
-	for (const dir of ["maps", "bots"]) mkdirSync(join(root.path, dir));
+	for (const dir of ["maps", "behaviors"]) mkdirSync(join(root.path, dir));
 	const catalog = readFileSync(join(source, "meta-data/task-options.toml"), "utf8");
 	// All catalog file-existence checks target the actual delivered node entrypoint; the controlled
 	// Herdr fixture does not load these files or pretend to be the manager extension.
@@ -55,7 +55,7 @@ export async function workflowBackend(collectWaitSeconds = 1): Promise<WorkflowB
 		`implementations.tui.entry = ${tomlPath(join(source, "agent-host/herdr-tui/index.mts"))}`,
 		`implementations.tui.config = { workspace_name = '${basename(root.path)}', executable = ${tomlPath(cli)} }`,
 		"[tasks]", `metadata_file = ${tomlPath(join(root.path, "options.toml"))}`, `storage_file = ${tomlPath(join(root.path, "tasks.json"))}`,
-		"[scheduler]", "map_directory = 'maps'", "bot_directory = 'bots'",
+		"[scheduler]", "map_directory = 'maps'", "behavior_directory = 'behaviors'",
 		`run_instructions = ${tomlPath(join(source, "docs/workflow-runtime.md"))}`, `collect_wait_seconds = ${collectWaitSeconds}`,
 		"[operations.start]", "script = 'unused.bat'", "working_directory = '.'",
 		"[operations.stop]", "script = 'unused.bat'", "working_directory = '.'", "[mdns]", "enabled = false", "",
