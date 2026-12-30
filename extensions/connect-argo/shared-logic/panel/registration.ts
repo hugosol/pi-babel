@@ -96,6 +96,12 @@ export class PanelRegistrations {
 		return this.#attempt?.ownerKey === ownerKey ? this.#attempt.reports : this.#activeRecord(ownerKey)?.reports;
 	}
 
+	reportsForSession(sessionId: string): SessionReports | undefined {
+		const record = this.#record;
+		const reports = this.#attempt?.reports ?? (record && argoSessions.has(record) ? record.reports : undefined);
+		return reports?.facts.sessionId === sessionId ? reports : undefined;
+	}
+
 	ready(delivery: SessionEventDelivery): void {
 		if (delivery.owner.kind !== "owner" || delivery.session.kind !== "main") return;
 		this.#readyOwner = delivery.owner.key;

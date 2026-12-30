@@ -75,9 +75,9 @@ test("AH04 bind denied leaves an ordinary registration reporting rounds and hear
 	await nextTask();
 	expect(peer.events.map(e => [e.kind, e.data])).toEqual([
 		["full", expect.objectContaining({ business: false })],
-		["compact", { value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number) }],
-		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }],
-		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number) }],
+		["compact", { value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number), contextUsage: null }],
+		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number), contextUsage: null }],
+		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number), contextUsage: null }],
 	]);
 });
 

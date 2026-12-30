@@ -25,7 +25,7 @@
  * that relative path belongs to — its own module location does, so the root it derives is supplied
  * to the adapter as a plain directory string.
  */
-import { type OmpExtensionApi, type OmpSessionContext, ompAdapter } from "../../../adapters/omp";
+import { type OmpExtensionApi, type OmpSessionContext, ompAdapter, onOmpModelChange } from "../../../adapters/omp";
 import { type DirectedCommandImplementation } from "../../../framework/interface/command";
 import { readSessionName } from "../../../framework/interface/general/session-name";
 import { defineImplementation } from "../../../framework/interface";
@@ -37,6 +37,7 @@ import type { InputReadinessHandle } from "../../../framework/interface";
 import { PanelRegistrations, type ReleaseResult } from "../shared-logic/panel/registration";
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
+import { contextReader, observeContextUsage } from "./context-usage";
 import { EXTENSION_REPOSITORY_ROOT, connectArgoStartupMode } from "./startup-modes";
 
 /**
@@ -45,13 +46,9 @@ import { EXTENSION_REPOSITORY_ROOT, connectArgoStartupMode } from "./startup-mod
  * The framework's port names only the members its own mapping uses; the session facts a wire
  * protocol needs are read here, where reaching the native surface is allowed.
  */
-interface ConnectArgoSessionContext {
+interface ConnectArgoSessionContext extends Pick<OmpSessionContext, "agent" | "getContextUsage"> {
 	readonly mode?: OmpSessionContext["mode"];
-	readonly sessionManager: {
-		getSessionId(): string;
-		getSessionFile?(): string | undefined;
-		getSessionName?(): string | undefined;
-	};
+	readonly sessionManager: OmpSessionContext["sessionManager"] & { getSessionFile?(): string | undefined };
 	/** The session's working directory. */
 	readonly cwd: string;
 	/** The session's current model, or `undefined` when none is set. */
@@ -90,12 +87,14 @@ function managedTimersOf(ctx: ConnectArgoSessionContext): ManagedTimers {
 }
 
 /** The facts one invocation's context reports, as the plain data shared logic consumes. */
-function sessionFactsOf(ctx: ConnectArgoSessionContext, resumed = false): SessionFacts {
+function sessionFactsOf(pi: OmpExtensionApi, ctx: ConnectArgoSessionContext, resumed = false): SessionFacts {
 	const sessionId = ctx.sessionManager.getSessionId();
 	return {
 		harness: "omp",
 		sessionId,
 		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
+		readContextUsage: contextReader(ctx, sessionId),
+		onModelChange: changed => onOmpModelChange(pi, ctx, changed),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
 		// The session_start context was captured before directory preparation.
 		cwd: resumed ? process.cwd() : ctx.cwd,
@@ -186,8 +185,7 @@ function observeSessionContext(pi: OmpExtensionApi): {
  * The round axis reaches shared logic as the framework's semantic edges: this assembly subscribes
  * `round_start`/`round_end` and hands each delivery's owner to the state machine (`../state-machine`),
  * so what moves the panel's state is the semantic kind alone. Which native events synthesize those
- * edges — and when a settle is quiescence — stays the adapter's business, and no native event name
- * appears here.
+ * edges — and when a settle is quiescence — stays the adapter's business. Native context readings do not synthesize round edges.
  *
  * The session axis reaches it the same way: `session_end` is subscribed for the connection this
  * extension drives for the session being left (`../session-end`), and nothing is subscribed for
@@ -211,6 +209,7 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 			? process.argv.find(arg => arg.startsWith("--cwd="))?.slice(6) : undefined;
 		let directoryReady = !directory;
 		const observed = observeSessionContext(pi);
+		const registrations = new PanelRegistrations();
 		let readiness: InputReadinessHandle | undefined;
 		let input: InputBinding;
 		const implementation = defineImplementation<{
@@ -225,10 +224,9 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 			// boundary cannot stop effects an in-flight register is about to create. Building either
 			// has no effect of its own, so a refused binding leaves no resource of the extension's behind.
 			create: context => {
-				const registrations = new PanelRegistrations();
 				const command = createConnectArgoCommand(
 					{
-						sessionFacts: () => sessionFactsOf(observed.current()),
+						sessionFacts: () => sessionFactsOf(pi, observed.current()),
 						readSource: context.session.forkSource,
 						input: () => input,
 						roleTools: sessionId => readiness?.roleTools(sessionId),
@@ -246,7 +244,7 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 					enable: (delivery, admission, priorRelease) => {
 						const ctx = observed.current();
 						command.enable(delivery, {
-							sessionFacts: sessionFactsOf(ctx, !!admission && !!directory),
+							sessionFacts: sessionFactsOf(pi, ctx, !!admission && !!directory),
 							managedTimers: managedTimersOf(ctx),
 							canAcceptInput: () => ctx.isIdle?.(),
 							launch: admission,
@@ -262,7 +260,7 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 						session_start: (state, delivery) => {
 							const ctx = observed.current();
 							if (!directoryReady) return;
-							const facts = sessionFactsOf(ctx, !!directory);
+							const facts = sessionFactsOf(pi, ctx, !!directory);
 							const priorRelease = state.registrations.ownerEntered(delivery);
 							if (priorRelease) state.enable(delivery, undefined, priorRelease);
 							state.launch.started(delivery, () => ctx.mode === "tui" ? facts : undefined);
@@ -314,6 +312,7 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 		if (binding.bound) {
 			readiness = binding.inputReadiness;
 			input = binding;
+			observeContextUsage(pi.on.bind(pi) as Parameters<typeof observeContextUsage>[0], registrations, ["auto_compaction_end"]);
 		}
 	};
 

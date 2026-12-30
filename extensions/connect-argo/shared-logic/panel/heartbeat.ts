@@ -1,6 +1,6 @@
 import type { AgentConnection } from "../../../agent-connection";
 import type { ManagedTimers, TimerCancel } from "../managed-timer";
-import type { SessionFacts } from "../session/session";
+import type { ContextUsage, SessionFacts } from "../session/session";
 import type { SessionState } from "../session/session-state";
 import { eventAccepted, eventRejection, PanelRequestError, pushEvent, readRegisterOutcome, type PushOutcome } from "./client";
 import type { ConnectArgoConfig } from "./config";
@@ -36,6 +36,8 @@ export class SessionReports {
 	roundSequence = 0;
 	#timestamp = -1;
 	#confirmedName: string | null | undefined;
+	#readContextUsage: SessionFacts["readContextUsage"];
+	#contextUsage: ContextUsage | null;
 	#authenticated: { connection: AgentConnection; observe: (outcome: PushOutcome | undefined) => void } | undefined;
 	#sending = false;
 	#dirty = false;
@@ -47,15 +49,32 @@ export class SessionReports {
 		public state: SessionState,
 		public ready: boolean,
 		private deadline: number | undefined,
-	) {}
+	) {
+		this.#readContextUsage = facts.readContextUsage;
+		this.#contextUsage = this.#readContextUsage();
+	}
+
+	contextChanged(read = this.#readContextUsage): void {
+		this.#readContextUsage = read;
+		const usage = read();
+		if (usage?.tokens === this.#contextUsage?.tokens && usage?.contextWindow === this.#contextUsage?.contextWindow) return;
+		this.#contextUsage = usage;
+		this.publish();
+	}
 
 	full(data: Record<string, unknown>, signal: AbortSignal) {
 		return this.#send(signal, data);
 	}
 
 	start(connection: AgentConnection, observe: (outcome: PushOutcome | undefined) => void): TimerCancel {
+		const unwatch = this.facts.onModelChange?.(() => this.contextChanged());
+		if (unwatch) connection.signal.addEventListener("abort", unwatch, { once: true });
+		this.#contextUsage = this.#readContextUsage();
 		this.#authenticated = { connection, observe };
-		const stop = this.timers.every(HEARTBEAT_INTERVAL_MS, () => this.publish());
+		const stop = this.timers.every(HEARTBEAT_INTERVAL_MS, () => {
+			this.#contextUsage = this.#readContextUsage();
+			this.publish();
+		});
 		this.publish();
 		return stop;
 	}
@@ -93,6 +112,7 @@ export class SessionReports {
 			const name = this.facts.readSessionName();
 			const data = {
 				...registration, value: this.state, roundSequence: this.roundSequence, ready: this.ready, timestamp,
+				contextUsage: this.#contextUsage,
 				...(name !== this.#confirmedName && name !== undefined ? { sessionName: name } : {}),
 				...(lastError ? { retryCount, lastError } : {}),
 			};

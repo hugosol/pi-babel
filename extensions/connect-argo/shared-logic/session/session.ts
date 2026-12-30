@@ -4,6 +4,11 @@ import type { SessionReports } from "../panel/heartbeat";
 import type { ConnectionHealth } from "../panel/failure-budget";
 import type { TimerCancel } from "../managed-timer";
 
+export interface ContextUsage {
+	readonly tokens: number;
+	readonly contextWindow: number;
+}
+
 /**
  * The facts of the session being served, as the harness assembly reads them natively.
  *
@@ -22,6 +27,8 @@ export interface SessionFacts {
 	readonly model?: string | undefined;
 	/** Read this owner's current name. Null means unnamed, undefined means unavailable. */
 	readonly readSessionName: () => string | null | undefined;
+	readonly readContextUsage: () => ContextUsage | null;
+	readonly onModelChange?: (changed: () => void) => (() => void) | undefined;
 }
 
 /** One native Session admission and its owner-scoped local effects. */

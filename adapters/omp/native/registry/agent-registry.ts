@@ -24,8 +24,22 @@ export interface OmpAgentRef {
 	/** The live session, or null once the agent is parked and only its history remains. */
 	readonly session?: {
 		readonly sessionManager?: Pick<OmpSessionContext["sessionManager"], "getSessionId" | "getSessionName" | "getHeader">;
+		subscribe?(listener: (event: { readonly type: string }) => void): () => void;
 	} | null;
 	readonly sessionFile?: string | null;
+}
+
+/** OMP emits model_changed on the live session, not on ExtensionAPI.on. */
+export function onOmpModelChange(
+	pi: OmpExtensionApi,
+	ctx: Pick<OmpSessionContext, "agent" | "sessionManager">,
+	changed: () => void,
+): (() => void) | undefined {
+	const session = pi.pi?.AgentRegistry?.global().get(ctx.agent.id)?.session;
+	if (session?.sessionManager !== ctx.sessionManager) return;
+	return session.subscribe?.(event => {
+		if (event.type === "model_changed") changed();
+	});
 }
 
 /** The harness's process-wide agent registry: the official graph of who spawned whom. */

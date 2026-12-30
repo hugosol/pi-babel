@@ -12,6 +12,7 @@ import type { InputReadinessHandle } from "../../../framework/interface";
 import { PanelRegistrations, type RegistrationTransfer, type ReleaseResult } from "../shared-logic/panel/registration";
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
+import { contextReader, observeContextUsage } from "./context-usage";
 import { EXTENSION_REPOSITORY_ROOT, connectArgoStartupMode } from "./startup-modes";
 
 /** Pi's native context also publishes the working directory and model display name. */
@@ -27,6 +28,7 @@ function sessionFactsOf(ctx: ConnectArgoPiContext, managed = false): SessionFact
 		harness: "pi",
 		sessionId,
 		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
+		readContextUsage: contextReader(ctx, sessionId),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
 		// Pi may keep the saved session header's cwd in ctx after Resume.
 		// Managed proof must describe the process that the launcher owns.
@@ -71,6 +73,7 @@ export function connectArgoPi(startupPolicy: string, entrypoint?: string): (pi: 
 		const mode = connectArgoStartupMode(entrypoint, launch.launchId);
 		if (mode === "skip") return;
 		const observed = observeSessionContext(pi);
+		const registrations = new PanelRegistrations();
 		let readiness: InputReadinessHandle | undefined;
 		let input: InputBinding;
 		const managedTimers: ManagedTimers = {
@@ -86,7 +89,6 @@ export function connectArgoPi(startupPolicy: string, entrypoint?: string): (pi: 
 			readonly enable: (delivery: ConnectArgoActivation, admission?: LaunchReports, priorRelease?: Promise<ReleaseResult>) => void;
 		}>({
 			create: context => {
-				const registrations = new PanelRegistrations();
 				const command = createConnectArgoCommand({
 					sessionFacts: () => sessionFactsOf(observed.current()),
 					readSource: context.session.forkSource,
@@ -163,6 +165,7 @@ export function connectArgoPi(startupPolicy: string, entrypoint?: string): (pi: 
 		if (binding.bound) {
 			readiness = binding.inputReadiness;
 			input = binding;
+			observeContextUsage(pi.on.bind(pi) as Parameters<typeof observeContextUsage>[0], registrations, ["model_select", "agent_settled"]);
 		}
 	};
 }

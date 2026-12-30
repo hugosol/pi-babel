@@ -98,7 +98,7 @@ test("session-identity-fork-groups P24/P30/P47: managed admission uses launch pr
 		host.startSession(ctx);
 		await observations.firstState;
 		expect(observations.events.find(event => event.kind === "full")).toEqual({
-			kind: "full", sessionId: "resume-native", data: { ready: expect.any(Boolean), timestamp: expect.any(Number), value: "idle", roundSequence: 0, harness: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
+			kind: "full", sessionId: "resume-native", data: { ready: expect.any(Boolean), timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0, harness: "omp", cwd: "E:/owned/resume", pid: process.pid, business: false, inputPort: expect.any(Number),
 				sessionFile: "E:/owned/resume/history.jsonl", sessionName: null, forkSources: [{ kind: "unknown", sessionId: "resume-native", reason: "unreadable" }], launch: { launchId: "toolkit-owned-launch" } },
 		});
 		const old = currentAgentConnection(nativeSessionScope(ctx.sessionManager), "resume-native");

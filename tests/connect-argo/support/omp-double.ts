@@ -164,6 +164,7 @@ export interface OmpDouble {
 	 * prompt. The framework synthesizes `round_start` from it, so this is how a test opens a round.
 	 */
 	startRun(ctx: OmpCommandContext): void;
+	contextEvent(type: "message_end" | "turn_end" | "session_compact" | "auto_compaction_end", ctx: OmpCommandContext): void;
 	/**
 	 * Delivers the native run-end event, as the harness does when a run settles, and reaches the
 	 * host's next task.
@@ -220,7 +221,9 @@ export function ompDouble(options: OmpDoubleOptions = {}): OmpDouble {
 		session_shutdown: [],
 	};
 	/** The native message facts the axes subscribe to, recorded so this surface stays the whole of one. */
-	const messageHandlers: Array<(event: unknown, ctx: OmpSessionContext) => void> = [];
+	const contextHandlers: Record<string, Array<(event: unknown, ctx: OmpSessionContext) => void>> = {
+		message_end: [], turn_end: [], session_compact: [], auto_compaction_end: [],
+	};
 	const inputHandlers: Array<(event: OmpInputEvent, ctx: OmpSessionContext) => unknown> = [];
 	const promptHandlers: OmpRunInitiationHandler[] = [];
 
@@ -250,8 +253,8 @@ export function ompDouble(options: OmpDoubleOptions = {}): OmpDouble {
 			// The round axis reads how an activity ended from the finalized message, exactly as the Turn
 			// axis does: a native fact this surface holds for the tests that drive one, and one no
 			// command of this extension's depends on.
-			if (event === "message_end") {
-				messageHandlers.push(handler as (event: unknown, ctx: OmpSessionContext) => void);
+			if (event in contextHandlers) {
+				contextHandlers[event].push(handler);
 				return;
 			}
 			sessionHandlers[event].push(handler as SessionHandler);
@@ -372,6 +375,9 @@ export function ompDouble(options: OmpDoubleOptions = {}): OmpDouble {
 			const registration = registrations.get(name);
 			if (registration === undefined) throw new Error(`command "${name}" was not registered`);
 			registration.handler(args, ctx);
+		},
+		contextEvent(type, ctx) {
+			for (const handler of contextHandlers[type]) handler({ type, message: { role: "user" } }, ctx);
 		},
 		startRun(ctx) {
 			for (const handler of roundHandlers.agent_start) handler({ type: "agent_start" }, ctx as unknown as OmpSessionContext);
