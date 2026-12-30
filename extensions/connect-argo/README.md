@@ -235,8 +235,8 @@ included. Every event uses `POST /api/sessions/events`.
 
 | Event | Envelope |
 | --- | --- |
-| Full `report` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?,value,roundSequence,ready,timestamp}}` |
-| Compact `report` | `{kind,agentId,data:{value,roundSequence,ready,timestamp,sessionName?}}` |
+| Full `report` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?,value,roundSequence,ready,timestamp,contextUsage}}` |
+| Compact `report` | `{kind,agentId,data:{value,roundSequence,ready,timestamp,sessionName?,contextUsage}}` |
 | `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
 | `unregister` | `{kind,agentId}` |
 
@@ -244,6 +244,10 @@ The full report and withdrawal carry no token. The full response must contain
 `{outcome:"registered",agentId,token,onlineCount,historySaved:true}`. Compact reports and
 unregister send `x-argo-agent-id` and `Authorization: Bearer <token>`. The server confirms them
 with `{outcome:"accepted"}`. An invalid token ends local reporting without a new registration.
+
+`contextUsage` contains `{tokens,contextWindow,provider?}` from the active model. A provider
+change triggers a report even when both counts stay the same. If the host has no valid
+reading, `contextUsage` is `null`. The window is the host's full window, not a display budget.
 
 `timestamp` is the sender's monotonic `performance.now()` reading in milliseconds, not wall
 time. If calls share a clock tick, the next timestamp advances by one microsecond. Startup

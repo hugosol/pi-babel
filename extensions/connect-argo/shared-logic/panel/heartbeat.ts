@@ -57,7 +57,8 @@ export class SessionReports {
 	contextChanged(read = this.#readContextUsage): void {
 		this.#readContextUsage = read;
 		const usage = read();
-		if (usage?.tokens === this.#contextUsage?.tokens && usage?.contextWindow === this.#contextUsage?.contextWindow) return;
+		if (usage?.tokens === this.#contextUsage?.tokens && usage?.contextWindow === this.#contextUsage?.contextWindow &&
+			usage?.provider === this.#contextUsage?.provider) return;
 		this.#contextUsage = usage;
 		this.publish();
 	}

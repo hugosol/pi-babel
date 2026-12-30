@@ -52,7 +52,7 @@ interface ConnectArgoSessionContext extends Pick<OmpSessionContext, "agent" | "g
 	/** The session's working directory. */
 	readonly cwd: string;
 	/** The session's current model, or `undefined` when none is set. */
-	readonly model?: { readonly name?: string };
+	readonly model?: OmpSessionContext["model"] & { readonly name?: string };
 	/**
 	 * Whether the agent is idle — not working on a run — as the harness's own context reports it.
 	 *

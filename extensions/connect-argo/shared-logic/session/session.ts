@@ -7,6 +7,7 @@ import type { TimerCancel } from "../managed-timer";
 export interface ContextUsage {
 	readonly tokens: number;
 	readonly contextWindow: number;
+	readonly provider?: string;
 }
 
 /**
