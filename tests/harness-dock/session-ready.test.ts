@@ -35,6 +35,11 @@ function readyReport(event: PanelMessage) {
 	return event.kind === "report" && event.agentId && data && typeof data === "object" && "ready" in data && data.ready === true;
 }
 
+function firstRoundReport({ kind, data }: PanelMessage) {
+	return kind === "report" && data && typeof data === "object" && "value" in data && data.value === "awaiting-input"
+		&& "roundSequence" in data && data.roundSequence === 1;
+}
+
 function nativeUserMessage(root: RunRoot, marker: string) {
 	for (const file of listSessionFiles(root.sessionDir)) {
 		const log = readSessionLog(root.sessionDir, file);
@@ -235,9 +240,8 @@ test("AH16 AH18 AH30 AH33 installed OMP reports session ready while a later star
 			})).toEqual({ status: "submitted" });
 			await run.until("managed OMP input at provider", () => capture.requests().find(request => request.raw.includes(marker)));
 			// A panel state can arrive before the TUI has returned to its composer.
-			await run.until("managed OMP round completion", () => messages.find(({ kind, data }) =>
-				kind === "report" && data && typeof data === "object" && "value" in data && data.value === "awaiting-input"
-				&& "roundSequence" in data && data.roundSequence === 1));
+			const settled = await run.until("managed OMP round completion", () => messages.find(firstRoundReport));
+			expect(settled.data).toMatchObject({ contextUsage: { tokens: expect.any(Number), contextWindow: 128000 } });
 			expect(messages.filter(message => message.kind === "report" && message.sessionId)).toEqual([registration]);
 			expect(run.observations().filter(event => event.kind === "session_ready")).toEqual([ready]);
 			run.type("/connect-argo off\r");
@@ -382,6 +386,8 @@ test("AH16 AH18 AH34 AH36 installed Pi releases managed admission before registe
 			const expected = { ...launch, harness: "pi", pid: run.pid, cwd: root.workDir, sessionFile: log.file };
 			expect(registration).toMatchObject({ sessionId: nativeId, data: { launch, harness: "pi", pid: run.pid, cwd: root.workDir, sessionFile: log.file } });
 			await run.until("settled initial Pi request", () => run.outputContains("dock-capture-reply") || undefined);
+			const settled = await run.until("managed Pi round completion", () => messages.find(firstRoundReport));
+			expect(settled.data).toMatchObject({ contextUsage: { tokens: expect.any(Number), contextWindow: 128000 } });
 			run.type("/new\r");
 			const replacement = await run.until("replacement owner starts", () => run.observations().find(event => event.kind === "session_start" && event.session !== nativeId));
 			const withdrawal = await run.until("production launch withdrawal", () => messages.find(message => message.kind === "launch_ended"));
