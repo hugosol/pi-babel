@@ -3,6 +3,7 @@ import type { SessionFacts } from "../shared-logic/session/session";
 
 interface NativeContext {
 	readonly sessionManager: { getSessionId(): string };
+	readonly model?: { readonly provider?: string };
 	getContextUsage?(): { readonly tokens?: number | null; readonly contextWindow?: number } | undefined;
 }
 
@@ -15,7 +16,8 @@ export function contextReader(ctx: NativeContext, sessionId: string): SessionFac
 			const contextWindow = usage?.contextWindow;
 			if (tokens == null || !Number.isSafeInteger(tokens) || tokens < 0 ||
 				contextWindow === undefined || !Number.isSafeInteger(contextWindow) || contextWindow <= 0) return null;
-			return { tokens, contextWindow };
+			const provider = ctx.model?.provider?.trim();
+			return provider ? { tokens, contextWindow, provider } : { tokens, contextWindow };
 		} catch {
 			// A host can lose its live context while switching sessions.
 			return null;

@@ -13,10 +13,11 @@ import { PanelRegistrations, type RegistrationTransfer, type ReleaseResult } fro
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
 import { contextReader, observeContextUsage } from "./context-usage";
+import { compactBinding, observeCompaction, type NativeCompactContext } from "./compaction";
 import { EXTENSION_REPOSITORY_ROOT, connectArgoStartupMode } from "./startup-modes";
 
 /** Pi's native context also publishes the working directory and model display name. */
-type ConnectArgoPiContext = PiExtensionContext & {
+type ConnectArgoPiContext = PiExtensionContext & NativeCompactContext & {
 	readonly cwd: string;
 	readonly sessionManager: { getSessionFile?(): string | undefined };
 	readonly model?: { readonly name?: string };
@@ -29,6 +30,7 @@ function sessionFactsOf(ctx: ConnectArgoPiContext, managed = false): SessionFact
 		sessionId,
 		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
 		readContextUsage: contextReader(ctx, sessionId),
+		compact: compactBinding(ctx, sessionId),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
 		// Pi may keep the saved session header's cwd in ctx after Resume.
 		// Managed proof must describe the process that the launcher owns.
@@ -165,6 +167,7 @@ export function connectArgoPi(startupPolicy: string, entrypoint?: string): (pi: 
 		if (binding.bound) {
 			readiness = binding.inputReadiness;
 			input = binding;
+			observeCompaction(pi.on.bind(pi) as Parameters<typeof observeCompaction>[0], registrations, "pi");
 			observeContextUsage(pi.on.bind(pi) as Parameters<typeof observeContextUsage>[0], registrations, ["model_select", "agent_settled"]);
 		}
 	};

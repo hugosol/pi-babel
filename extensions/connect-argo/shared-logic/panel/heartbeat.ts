@@ -4,6 +4,7 @@ import type { ContextUsage, SessionFacts } from "../session/session";
 import type { SessionState } from "../session/session-state";
 import { eventAccepted, eventRejection, PanelRequestError, pushEvent, readRegisterOutcome, type PushOutcome } from "./client";
 import type { ConnectArgoConfig } from "./config";
+import { Compaction } from "./compaction";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const STARTUP_REQUEST_MS = 3_000;
@@ -33,6 +34,7 @@ function waitForRetry(timers: ManagedTimers, signal: AbortSignal): Promise<void>
 
 /** One live snapshot per admission. Only the full receipt can start authenticated reporting. */
 export class SessionReports {
+	readonly compaction = new Compaction(this);
 	roundSequence = 0;
 	#timestamp = -1;
 	#confirmedName: string | null | undefined;
@@ -57,7 +59,8 @@ export class SessionReports {
 	contextChanged(read = this.#readContextUsage): void {
 		this.#readContextUsage = read;
 		const usage = read();
-		if (usage?.tokens === this.#contextUsage?.tokens && usage?.contextWindow === this.#contextUsage?.contextWindow) return;
+		if (usage?.tokens === this.#contextUsage?.tokens && usage?.contextWindow === this.#contextUsage?.contextWindow &&
+			usage?.provider === this.#contextUsage?.provider) return;
 		this.#contextUsage = usage;
 		this.publish();
 	}
@@ -113,6 +116,7 @@ export class SessionReports {
 			const data = {
 				...registration, value: this.state, roundSequence: this.roundSequence, ready: this.ready, timestamp,
 				contextUsage: this.#contextUsage,
+				compactStatus: this.compaction.status, compactSequence: this.compaction.sequence,
 				...(name !== this.#confirmedName && name !== undefined ? { sessionName: name } : {}),
 				...(lastError ? { retryCount, lastError } : {}),
 			};

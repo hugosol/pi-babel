@@ -45,17 +45,22 @@ test("Pi reports native counts without estimating or retaining the pre-compactio
 	try {
 		await connected;
 		expect(events[0]?.data).toMatchObject({ contextUsage: { tokens: 0, contextWindow: 32000 } });
-		const emit = async (type: string, tokens: number | null, contextWindow: number) => {
-			const ctx = Object.assign(host.contextOf(native), { hasUI: false, getContextUsage: () => ({ tokens, contextWindow, percent: 42 }) });
+		const emit = async (type: string, tokens: number | null, contextWindow: number, provider?: string) => {
+			const ctx = Object.assign(host.contextOf(native), {
+				hasUI: false, getContextUsage: () => ({ tokens, contextWindow, percent: 42 }),
+				...(provider && { model: { provider } }),
+			});
 			for (const handle of listeners.get(type) ?? []) await handle({ type, message: { role: "user" } }, ctx);
 			await nextTask();
-			expect(current()).toEqual(tokens === null ? null : { tokens, contextWindow });
+			expect(current()).toEqual(tokens === null ? null : { tokens, contextWindow, ...(provider && { provider }) });
 		};
 		await emit("message_end", 800, 32000);
 		await emit("turn_end", 850, 32000);
 		await emit("agent_end", 870, 32000);
 		await emit("session_compact", null, 32000);
 		await emit("agent_settled", 120, 32000);
+		await emit("model_select", 120, 128000, "openai-codex");
+		await emit("model_select", 120, 128000, "deepseek");
 		await emit("model_select", 120, 128000);
 	} finally {
 		await host.sessionShutsDown(native, "quit");
@@ -84,6 +89,11 @@ test("OMP reports changes from the active native session, including the SDK mode
 	const before = events.length;
 	host.contextEvent("message_end", ctx);
 	expect(events).toHaveLength(before);
+	Object.assign(ctx, { model: { provider: "deepseek" } });
+	for (const listener of listeners) listener({ type: "model_changed" });
+	await nextTask();
+	expect(current()).toEqual({ tokens: 1234, contextWindow: 8000, provider: "deepseek" });
+	Object.assign(ctx, { model: undefined });
 	usage = { tokens: 1234, contextWindow: 16000 };
 	for (const listener of listeners) listener({ type: "model_changed" });
 	await nextTask();

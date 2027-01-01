@@ -23,6 +23,8 @@ export interface OmpAgentRef {
 	readonly parentId?: string;
 	/** The live session, or null once the agent is parked and only its history remains. */
 	readonly session?: {
+		readonly isCompacting?: boolean;
+		readonly isBackgroundCompacting?: boolean;
 		readonly sessionManager?: Pick<OmpSessionContext["sessionManager"], "getSessionId" | "getSessionName" | "getHeader">;
 		subscribe?(listener: (event: { readonly type: string }) => void): () => void;
 	} | null;

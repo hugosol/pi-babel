@@ -7,7 +7,7 @@ export async function sealInput(token: string, body: unknown) {
 	const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: Buffer.from("connect-argo/input/v1") }, key, Buffer.from(JSON.stringify(body)));
 	const packet = Buffer.concat([iv, new Uint8Array(sealed)]);
 	return {
-		post: (port: number, headers = {}) => fetch(`http://127.0.0.1:${port}/input`, {
+		post: (port: number, headers = {}, path: "/input" | "/compact" = "/input") => fetch(`http://127.0.0.1:${port}${path}`, {
 			method: "POST", headers: { "content-type": "application/octet-stream", ...headers }, body: packet,
 			redirect: "error", keepalive: false, signal: AbortSignal.timeout(8_000),
 		}),
