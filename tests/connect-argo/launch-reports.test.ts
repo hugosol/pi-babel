@@ -14,7 +14,7 @@ const accepted = () => ({ ok: true as const, response: Response.json({ outcome: 
 const receipt = () => ({ ok: true as const, response: Response.json(registered()) });
 const dropped = (): HttpRequestResult => ({ ok: false, failure: { kind: "timeout", error: new Error("private transport detail") } });
 
-type Report = { kind: string; sessionId?: string; agentId?: string; data: { timestamp: number; ready: boolean; inputPort?: number; value: string; roundSequence: number; contextUsage: { tokens: number; contextWindow: number } | null } };
+type Report = { kind: string; sessionId?: string; agentId?: string; data: { timestamp: number; ready: boolean; inputPort?: number; value: string; roundSequence: number; compactStatus: "idle" | "compacting"; compactSequence: number; contextUsage: { tokens: number; contextWindow: number } | null } };
 function managed(id: string, answer: (event: Report, index: number) => HttpRequestResult | Promise<HttpRequestResult>) {
 	const clock = new ControlledClock();
 	const host = ompDouble({ timers: { kind: "controlled", clock } });
@@ -102,7 +102,7 @@ test("delayed ready and round changes wait for the in-flight compact and coalesc
 		expect(peer.events).toHaveLength(2);
 		pending.resolve(accepted());
 		await nextTask();
-		expect(peer.events.slice(2)).toEqual([{ kind: "report", agentId: "test-agent", data: { ready: true, value: "working", roundSequence: 1, timestamp: expect.any(Number), contextUsage: null } }]);
+		expect(peer.events.slice(2)).toEqual([{ kind: "report", agentId: "test-agent", data: { ready: true, value: "working", roundSequence: 1, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null } }]);
 		await peer.clock.advanceBy(10_000);
 		expect(peer.events[3]?.data.ready).toBe(true);
 		expect(peer.budgets[3]).toBe(1000);

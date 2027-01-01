@@ -1,6 +1,7 @@
 import type { OwnerCapabilityHandle } from "../../../../framework/interface/state";
 import type { AgentConnection } from "../../../agent-connection";
 import type { SessionReports } from "../panel/heartbeat";
+import type { CompactBinding } from "../panel/compaction";
 import type { ConnectionHealth } from "../panel/failure-budget";
 import type { TimerCancel } from "../managed-timer";
 
@@ -29,6 +30,7 @@ export interface SessionFacts {
 	/** Read this owner's current name. Null means unnamed, undefined means unavailable. */
 	readonly readSessionName: () => string | null | undefined;
 	readonly readContextUsage: () => ContextUsage | null;
+	readonly compact: CompactBinding | undefined;
 	readonly onModelChange?: (changed: () => void) => (() => void) | undefined;
 }
 

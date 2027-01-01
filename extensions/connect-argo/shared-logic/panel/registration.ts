@@ -306,6 +306,7 @@ export class PanelRegistrations {
 		const port = await receiver.port;
 		if (signal.aborted) return "not-needed";
 		if (port) data.inputPort = port;
+		data.compactModes = port ? reports.compaction.modes : [];
 		const { result, timeoutMs, receipt } = await reports.full(data, signal);
 		const outcome = result instanceof PanelRequestError ? undefined : result;
 		if (receipt === undefined) {
@@ -341,7 +342,7 @@ export class PanelRegistrations {
 
 		const authority = openAgentConnection(roleTools.nativeScope, facts.sessionId, credentials,
 			business ? { business: true, roleReadiness: launch ? "required" : "discover" } : { business: false }, roleTools.changed);
-		if (port) receiver.admit(authority.connection, token, facts.harness, delivery.input);
+		if (port) receiver.admit(authority.connection, token, facts.harness, delivery.input, reports.compaction);
 		const admission = business ? new AdmissionHealth(authority.connection) : undefined;
 		this.#confirmed = admission;
 		authority.connection.signal.addEventListener("abort", () => {

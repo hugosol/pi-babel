@@ -245,10 +245,10 @@ describe("the beat is the extension's own 10s cadence, whatever the request budg
 		// the protocol answers it, with each beat carrying the state the session holds.
 		expect(panel.requests.map(request => request.kind)).toEqual(kindsOf(report));
 		expect(envelopesOf(report).slice(1)).toEqual([
-			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
-			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
-			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
-			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
+			{ agentId: "budget-agent", kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
 			{ agentId: "budget-agent", kind: "unregister" },
 		]);
 		expect(ofKind(report, "full")[0]?.answerBody).toEqual({ outcome: "registered", onlineCount: 1, agentId: "budget-agent", historySaved: true });
@@ -422,16 +422,16 @@ describe("the protocol the actual pi-argonauts panel receives is the frozen one 
 					sessionId: "budget-interop",
 					kind: "report",
 					data: {
-						ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0,
-						cwd: "E:/work/interop", harness: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false, inputPort: expect.any(Number),
+						ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0,
+						cwd: "E:/work/interop", harness: "omp", sessionName: "interop", model: "interop-model", pid: report.pid, business: false, inputPort: expect.any(Number), compactModes: [],
 						forkSources: [{ kind: "root", sessionId: "budget-interop" }],
 					},
 				},
-				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
-				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
-				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0 } },
-				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "working", roundSequence: 1 } },
-				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), contextUsage: null, value: "awaiting-input", roundSequence: 1 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "working", roundSequence: 1 } },
+				{ agentId, kind: "report", data: { ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "awaiting-input", roundSequence: 1 } },
 				{ agentId, kind: "unregister" },
 			]);
 

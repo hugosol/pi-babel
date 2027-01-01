@@ -176,8 +176,8 @@ describe("an armed session beats on its one managed interval with the state it h
 
 		// One beat: the protocol's route, a fixed envelope, and the state this idle session holds.
 		expect(requests.slice(1).map(envelopeOf)).toEqual([
-			{ agentId: "test-agent", kind: "compact", data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number), contextUsage: null } },
-			{ agentId: "test-agent", kind: "compact", data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number), contextUsage: null } },
+			{ agentId: "test-agent", kind: "compact", data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null } },
+			{ agentId: "test-agent", kind: "compact", data: { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null } },
 		]);
 		expect(requests[2]?.url).toBe(`${ENDPOINT}${EVENTS_PATH}`);
 		expect(requests[2]?.init.method).toBe("POST");
@@ -205,7 +205,7 @@ describe("an armed session beats on its one managed interval with the state it h
 		// The beat carries the state the record holds — and the arm's own report said the same thing.
 		const beats = requests.slice(2).filter(request => envelopeOf(request).kind === "compact");
 		expect(beats).toHaveLength(1);
-		expect(envelopeOf(beats[0]!).data).toEqual({ value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number), contextUsage: null });
+		expect(envelopeOf(beats[0]!).data).toEqual({ value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null });
 	});
 });
 
@@ -222,7 +222,7 @@ describe("native session names on the existing heartbeat", () => {
 	}
 
 	const beats = (peer: Panel) => peer.requests.slice(2).map(envelopeOf).filter(event => event.kind === "compact").map(event => event.data);
-	const idle = { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number), contextUsage: null };
+	const idle = { value: "idle", roundSequence: 0, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null };
 
 	test("reports renames and clears once, never a replacement owner's name", async () => {
 		const peer = reachablePanel();

@@ -138,7 +138,7 @@ describe("native Pi registration facts", () => {
 			expect(envelopeOf(requests[0]!)).toEqual({
 				sessionId: "pi-native-registration",
 				kind: "full",
-				data: { ready: expect.any(Boolean), timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0, cwd: "E:/work/pi-native", harness: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
+				data: { ready: expect.any(Boolean), timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0, cwd: "E:/work/pi-native", harness: "pi", ...(mode === "named" ? { sessionName: "omp" } : {}), model: "omp", pid: process.pid, business: false, inputPort: expect.any(Number), compactModes: [], forkSources: [{ kind: "unknown", sessionId: "pi-native-registration", reason: "unreadable" }] },
 			});
 		} finally {
 			await command.handler("off", ctx);
@@ -172,7 +172,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 		expect(JSON.parse(requests[0]?.init.body ?? "")).toEqual({
 			sessionId: "arm-1",
 			kind: "report",
-			data: { ready: expect.any(Boolean), timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0, cwd: "E:/work/alpha", harness: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
+			data: { ready: expect.any(Boolean), timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0, cwd: "E:/work/alpha", harness: "omp", sessionName: "alpha", model: "deepseek", pid: process.pid, business: false, inputPort: expect.any(Number), compactModes: [], forkSources: [{ kind: "unknown", sessionId: "arm-1", reason: "unreadable" }] },
 		});
 
 		// The receipt's online count is what the operator is told, and the area shows the marker.
@@ -198,7 +198,7 @@ describe("an empty argument arms this session (E2, E17, E18)", () => {
 
 		const envelope = JSON.parse(requests[0]?.init.body ?? "") as Record<string, unknown>;
 		expect(Object.keys(envelope).sort()).toEqual(["data", "kind", "sessionId"]);
-		expect(envelope.data).toEqual({ ready: expect.any(Boolean), timestamp: expect.any(Number), contextUsage: null, value: "idle", roundSequence: 0, cwd: "E:/work/empty", harness: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
+		expect(envelope.data).toEqual({ ready: expect.any(Boolean), timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null, value: "idle", roundSequence: 0, cwd: "E:/work/empty", harness: "omp", sessionName: null, pid: process.pid, business: false, inputPort: expect.any(Number), compactModes: [], forkSources: [{ kind: "unknown", sessionId: "arm-2", reason: "unreadable" }] });
 	});
 });
 

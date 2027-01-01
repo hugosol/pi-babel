@@ -235,8 +235,8 @@ included. Every event uses `POST /api/sessions/events`.
 
 | Event | Envelope |
 | --- | --- |
-| Full `report` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,sessionFile?,sessionName?,model?,forkSources,launch?,value,roundSequence,ready,timestamp,contextUsage}}` |
-| Compact `report` | `{kind,agentId,data:{value,roundSequence,ready,timestamp,sessionName?,contextUsage}}` |
+| Full `report` | `{kind,sessionId,data:{harness,cwd,pid,business,inputPort?,compactModes,sessionFile?,sessionName?,model?,forkSources,launch?,value,roundSequence,ready,timestamp,contextUsage,compactStatus,compactSequence}}` |
+| Compact `report` | `{kind,agentId,data:{value,roundSequence,ready,timestamp,sessionName?,contextUsage,compactStatus,compactSequence}}` |
 | `launch_ended` | `{kind,sessionId,data}` with the launch evidence above |
 | `unregister` | `{kind,agentId}` |
 
@@ -299,6 +299,26 @@ Interoperability example (test token `fixture-only`, fixed test nonces only; hex
 {"status":"submitted"}
 0c0d0e0f1011121314151617f34d07c941eb6ad3cd034926372ced957d1f0f371e62c29be9c2cbd1f2a97092b9790069c217
 ```
+
+### Native context compaction
+
+The full report lists `compactModes`. Pi supports `default`. OMP supports `soft` and
+`snapcompact`. An empty list means that this admission cannot start a compaction.
+
+Send one `POST /compact` to the same listener with the same encryption, target checks,
+and replay protection as `/input`. The JSON body contains only `{agentId,harness,sessionId,mode}`.
+The extension checks the live session, activity, pending input, and compaction state before
+it calls the host. It never sends a command as input, retries, or switches modes.
+
+`submitted` means the extension invoked the host. It does not confirm a new history entry.
+`rejected` reports a refusal. `unavailable` means the extension cannot use the native capability.
+Treat an ambiguous result or a missing receipt as `unknown`.
+
+Both report forms carry `compactStatus` and `compactSequence`, independent of Round state.
+`compacting` means the extension observed a start. `idle` means it sees no active compaction.
+The sequence starts at zero per admission and counts observed ends, including failures and
+cancellations. OMP can report a terminal compaction entry without a matching start. Check
+the native history for the result.
 
 ## Configuration
 

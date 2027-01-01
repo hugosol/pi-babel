@@ -75,10 +75,23 @@ test("AH04 bind denied leaves an ordinary registration reporting rounds and hear
 	await nextTask();
 	expect(peer.events.map(e => [e.kind, e.data])).toEqual([
 		["full", expect.objectContaining({ business: false })],
-		["compact", { value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number), contextUsage: null }],
-		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number), contextUsage: null }],
-		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number), contextUsage: null }],
+		["compact", { value: "working", roundSequence: 0, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null }],
+		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null }],
+		["compact", { value: "working", roundSequence: 1, ready: false, timestamp: expect.any(Number), compactStatus: "idle", compactSequence: 0, contextUsage: null }],
 	]);
+});
+
+test("a host without Compact can still receive ordinary input", async () => {
+	const peer = fixture();
+	const port = await peer.connect("ordinary");
+	const packet = await sealInput("ordinary", { ...target, mode: "soft" });
+	try {
+		expect(peer.events[0]?.data).toMatchObject({ compactModes: [] });
+		expect(await packet.result(await packet.post(port, {}, "/compact"))).toMatchObject({ status: "unavailable" });
+		expect(peer.calls).toEqual([]);
+		expect(await deliver(port, "ordinary", { ...target, input: "reply" })).toEqual({ status: "submitted" });
+		expect(peer.calls).toMatchObject([{ text: "reply" }]);
+	} finally { peer.pending.resolve(); }
 });
 
 // S3/P22, P27: possessing the port, a different admission or a replay must not authorize input.

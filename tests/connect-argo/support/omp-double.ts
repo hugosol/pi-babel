@@ -164,7 +164,7 @@ export interface OmpDouble {
 	 * prompt. The framework synthesizes `round_start` from it, so this is how a test opens a round.
 	 */
 	startRun(ctx: OmpCommandContext): void;
-	contextEvent(type: "message_end" | "turn_end" | "session_compact" | "auto_compaction_end", ctx: OmpCommandContext): void;
+	contextEvent(type: "message_end" | "turn_end" | "session_before_compact" | "session_compact" | "auto_compaction_start" | "auto_compaction_end", ctx: OmpCommandContext): void;
 	/**
 	 * Delivers the native run-end event, as the harness does when a run settles, and reaches the
 	 * host's next task.
@@ -222,7 +222,7 @@ export function ompDouble(options: OmpDoubleOptions = {}): OmpDouble {
 	};
 	/** The native message facts the axes subscribe to, recorded so this surface stays the whole of one. */
 	const contextHandlers: Record<string, Array<(event: unknown, ctx: OmpSessionContext) => void>> = {
-		message_end: [], turn_end: [], session_compact: [], auto_compaction_end: [],
+		message_end: [], turn_end: [], session_before_compact: [], session_compact: [], auto_compaction_start: [], auto_compaction_end: [],
 	};
 	const inputHandlers: Array<(event: OmpInputEvent, ctx: OmpSessionContext) => unknown> = [];
 	const promptHandlers: OmpRunInitiationHandler[] = [];

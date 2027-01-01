@@ -38,6 +38,7 @@ import { PanelRegistrations, type ReleaseResult } from "../shared-logic/panel/re
 import { LaunchReports } from "../shared-logic/panel/launch-reports";
 import type { SessionFacts } from "../shared-logic/session/session";
 import { contextReader, observeContextUsage } from "./context-usage";
+import { compactBinding, observeCompaction, type NativeCompactContext } from "./compaction";
 import { EXTENSION_REPOSITORY_ROOT, connectArgoStartupMode } from "./startup-modes";
 
 /**
@@ -46,7 +47,7 @@ import { EXTENSION_REPOSITORY_ROOT, connectArgoStartupMode } from "./startup-mod
  * The framework's port names only the members its own mapping uses; the session facts a wire
  * protocol needs are read here, where reaching the native surface is allowed.
  */
-interface ConnectArgoSessionContext extends Pick<OmpSessionContext, "agent" | "getContextUsage"> {
+interface ConnectArgoSessionContext extends NativeCompactContext, Pick<OmpSessionContext, "agent" | "getContextUsage"> {
 	readonly mode?: OmpSessionContext["mode"];
 	readonly sessionManager: OmpSessionContext["sessionManager"] & { getSessionFile?(): string | undefined };
 	/** The session's working directory. */
@@ -60,6 +61,7 @@ interface ConnectArgoSessionContext extends Pick<OmpSessionContext, "agent" | "g
 	 * stated, and the panel state derived from it is the same fact a command invocation asks for.
 	 */
 	isIdle?(): boolean;
+	hasPendingMessages?(): boolean;
 	/**
 	 * The harness's managed interval: a timer the harness owns, unref'd and cleared with the
 	 * session, returning the handle {@link ConnectArgoSessionContext.clearTimer} takes back.
@@ -94,6 +96,10 @@ function sessionFactsOf(pi: OmpExtensionApi, ctx: ConnectArgoSessionContext, res
 		sessionId,
 		readSessionName: () => readSessionName(ctx.sessionManager, sessionId),
 		readContextUsage: contextReader(ctx, sessionId),
+		compact: compactBinding(ctx, sessionId, () => {
+			const session = pi.pi?.AgentRegistry?.global().get(ctx.agent.id)?.session;
+			return session?.sessionManager === ctx.sessionManager && (session.isCompacting === true || session.isBackgroundCompacting === true);
+		}),
 		onModelChange: changed => onOmpModelChange(pi, ctx, changed),
 		sessionFile: ctx.sessionManager.getSessionFile?.(),
 		// The session_start context was captured before directory preparation.
@@ -312,6 +318,7 @@ export function connectArgoOmp(startupPolicy: string, entrypoint?: string): (pi:
 		if (binding.bound) {
 			readiness = binding.inputReadiness;
 			input = binding;
+			observeCompaction(pi.on.bind(pi) as Parameters<typeof observeCompaction>[0], registrations, "omp");
 			observeContextUsage(pi.on.bind(pi) as Parameters<typeof observeContextUsage>[0], registrations, ["auto_compaction_end"]);
 		}
 	};
